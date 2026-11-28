@@ -128,6 +128,10 @@ if (existsSync(ANDROID)) {
     if (!out.includes('"android.hardware.camera"')) {
       out = out.replace(/<\/manifest>\s*$/, '    <uses-feature android:name="android.hardware.camera" android:required="false" />\n</manifest>\n');
     }
+    // CAMERA da por EXIGIDO también el autoenfoque (Play: «Funciones obligatorias: 2» en el AAB 117): opcional.
+    if (!out.includes('"android.hardware.camera.autofocus"')) {
+      out = out.replace(/<\/manifest>\s*$/, '    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />\n</manifest>\n');
+    }
     return out;
   });
   //  b) El icono pequeño de la barra de estado (capacitor.config.json → LocalNotifications.smallIcon):
