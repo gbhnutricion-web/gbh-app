@@ -7,7 +7,8 @@
 export function fotoDisponible(win) {
   if (!win) return false;
   const cap = win.Capacitor;
-  if (cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform()) return false;   // tiendas: con su versión
+  // Tiendas (28-nov, por orden de Alejandro): también en las apps nativas. La foto entra por el
+  // <input type=file> de siempre; los permisos de cámara los pone scripts/prep-native.mjs (rama tiendas).
   return !!(win.document && typeof win.FileReader === 'function');
 }
 

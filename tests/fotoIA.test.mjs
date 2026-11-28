@@ -44,7 +44,7 @@ test('respuestas vacías o rotas no rompen', () => {
 test('solo en la web: en las apps de las tiendas queda oculto', () => {
   const doc = {}; const FR = function () {};
   assert.equal(fotoDisponible({ document: doc, FileReader: FR }), true);
-  assert.equal(fotoDisponible({ document: doc, FileReader: FR, Capacitor: { isNativePlatform: () => true } }), false);
+  assert.equal(fotoDisponible({ document: doc, FileReader: FR, Capacitor: { isNativePlatform: () => true } }), true);   // tiendas: sí (28-nov)
   assert.equal(fotoDisponible(null), false);
 });
 

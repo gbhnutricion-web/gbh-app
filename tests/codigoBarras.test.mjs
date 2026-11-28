@@ -58,6 +58,6 @@ test('el escáner se ofrece en la web con cámara, nunca dentro de las apps de l
   const nav = { mediaDevices: { getUserMedia: () => {} } };
   assert.equal(escanerDisponible({ navigator: nav }), true);
   assert.equal(escanerDisponible({ navigator: {} }), false);
-  assert.equal(escanerDisponible({ navigator: nav, Capacitor: { isNativePlatform: () => true } }), false);
+  assert.equal(escanerDisponible({ navigator: nav, Capacitor: { isNativePlatform: () => true } }), true);   // tiendas: sí (28-nov)
   assert.equal(escanerDisponible({ navigator: nav, Capacitor: { isNativePlatform: () => false } }), true);
 });

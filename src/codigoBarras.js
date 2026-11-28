@@ -70,11 +70,9 @@ export function itemDesdeProducto(prod, gramos) {
   };
 }
 
-// El escáner solo se ofrece en la web: las apps de las tiendas necesitan antes el permiso
-// de cámara en su propia versión (una sola revisión con lo demás pendiente).
+// El escáner se ofrece donde haya getUserMedia: la web y, desde la versión de tiendas del 28-nov
+// (por orden de Alejandro), las apps nativas, con el permiso de cámara de scripts/prep-native.mjs.
 export function escanerDisponible(win = typeof window !== 'undefined' ? window : undefined) {
   if (!win) return false;
-  const cap = win.Capacitor;
-  if (cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform()) return false;
   return !!(win.navigator && win.navigator.mediaDevices && typeof win.navigator.mediaDevices.getUserMedia === 'function');
 }
