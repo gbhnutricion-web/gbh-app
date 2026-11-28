@@ -1,6 +1,11 @@
 import React from "react";
 import { createPortal } from "react-dom";
 import { kcalItem, sumaItems, fmtKcal, num } from "./kcalDia";
+import { escanerDisponible } from "./codigoBarras";
+import { fotoDisponible, estadoFoto, avisarGuardado, leerMisPlatos } from "./fotoIA";
+// El escáner (cámara + lector) se descarga solo al pulsar 📷 (MAESTRO-2026-1627).
+const Escaner = React.lazy(() => import("./Escaner").then((m) => ({ default: m.Escaner })));
+const FotoPlato = React.lazy(() => import("./FotoPlato").then((m) => ({ default: m.FotoPlato })));
 
 // ─── «¿Qué comiste?» (Kcal reales, fase 2) ──────────────────────────────────────
 // Hoja inferior que cuantifica una toma marcada «la cambié» / «comí fuera» (modo
@@ -47,7 +52,7 @@ function buscar(q, recetas, nutri, estado) {
   return grupos;
 }
 
-export function QueComiste({ T, lang, toma, modo = 'sustituir', estado, cargarRecetas, nutri, inicial = [], onGuardar, onCerrar }) {
+export function QueComiste({ T, lang, toma, modo = 'sustituir', estado, cargarRecetas, nutri, inicial = [], onGuardar, onCerrar, fotoIA = null, abrirFoto = false }) {
   const EN = lang === 'en';
   const [q, setQ] = React.useState('');
   const [items, setItems] = React.useState(() => (Array.isArray(inicial) ? inicial.map((x) => ({ ...x })) : []));
@@ -55,6 +60,32 @@ export function QueComiste({ T, lang, toma, modo = 'sustituir', estado, cargarRe
   const [libre, setLibre] = React.useState(false);
   const [libreN, setLibreN] = React.useState(''); const [libreK, setLibreK] = React.useState('');
   const [cargando, setCargando] = React.useState(true);
+  const [escaner, setEscaner] = React.useState(false);
+  const conEscaner = React.useMemo(() => escanerDisponible(), []);
+  // Foto con IA (MAESTRO-2026-1629): el botón solo sale si el servidor dice que este paciente la tiene
+  // (mientras no se abra, solo las cuentas de administración). Una pregunta por sesión de la app.
+  const [foto, setFoto] = React.useState(false);
+  const [fotoEst, setFotoEst] = React.useState(null);
+  const [fotoRef, setFotoRef] = React.useState(null);          // {id, plato} de la última foto: al guardar se avisa al servidor
+  const [misPlatos, setMisPlatos] = React.useState([]);        // «Mis platos»: lo ya guardado desde una foto
+  const sesionFoto = () => (fotoIA ? (typeof fotoIA.sesion === 'function' ? fotoIA.sesion() : fotoIA.sesion) : null);
+  React.useEffect(() => {
+    let vivo = true;
+    if (fotoIA && fotoIA.url) leerMisPlatos(fotoIA.url, sesionFoto()).then((xs) => { if (vivo) setMisPlatos(xs); });
+    return () => { vivo = false; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const guardar = () => {
+    if (fotoRef && fotoRef.id && fotoIA) avisarGuardado(fotoIA.url, sesionFoto(), fotoRef.id, toma, items, fotoRef.plato || '');
+    onGuardar(items, true);
+  };
+  React.useEffect(() => {
+    let vivo = true;
+    if (fotoIA && fotoIA.url && fotoDisponible(typeof window !== 'undefined' ? window : null)) {
+      estadoFoto(fotoIA.url, typeof fotoIA.sesion === 'function' ? fotoIA.sesion() : fotoIA.sesion)
+        .then((d) => { if (vivo && d && d.ia) { setFotoEst(d); if (abrirFoto) setFoto(true); } });
+    }
+    return () => { vivo = false; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   React.useEffect(() => {
     let vivo = true;
     Promise.resolve(typeof cargarRecetas === 'function' ? cargarRecetas() : null)
@@ -92,7 +123,7 @@ export function QueComiste({ T, lang, toma, modo = 'sustituir', estado, cargarRe
   }));
   const quitar = (i) => setItems((xs) => xs.filter((_, j) => j !== i));
   const cantTxt = (x) => x.t === 'rec' ? `${x.q === 0.5 ? '½' : x.q} ${EN ? (x.q > 1 ? 'servings' : 'serving') : (x.q > 1 ? 'raciones' : 'ración')}`
-    : x.t === 'ing' ? (x.u === 'g' ? `${x.q} g` : `${x.q} × ${x.u} (${Math.round(num(x.ug) * num(x.q))} g)`) : (EN ? 'kcal by hand' : 'kcal a mano');
+    : x.t === 'ing' ? (x.u === 'g' ? `${x.q} g` : `${x.q} × ${x.u} (${Math.round(num(x.ug) * num(x.q))} g${/^cocido /.test(x.u) ? (EN ? ' raw' : ' en crudo') : ''})`) : (EN ? 'kcal by hand' : 'kcal a mano');
 
   const btn = { fontFamily: FT, fontWeight: 900, fontSize: 13, padding: '11px 12px', borderRadius: 13, cursor: 'pointer', border: '2px solid rgba(255,255,255,0.12)', background: 'transparent', color: T.t2, flex: 1 };
   const inputSty = { font: `700 14px ${FT}`, color: T.t1, background: 'rgba(255,255,255,0.06)', border: '2px solid rgba(255,255,255,0.12)', borderRadius: 12, padding: '10px 12px', width: '100%', boxSizing: 'border-box', outline: 'none' };
@@ -106,8 +137,10 @@ export function QueComiste({ T, lang, toma, modo = 'sustituir', estado, cargarRe
           <b style={{ fontSize: 18, fontWeight: 900, fontFamily: FT }}>≈ {fmtKcal(total.kcal, lang)} kcal</b>
           <span style={{ fontSize: 11, color: T.t2, fontFamily: FD }}>{total.conMacros ? `P ${Math.round(total.p)} · H ${Math.round(total.h)} · G ${Math.round(total.g)}` : (EN ? 'no macros (kcal by hand)' : 'sin macros (kcal a mano)')}</span>
         </div>
-        <div style={{ marginTop: 8 }}>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={EN ? 'Search… (chicken, egg, pasta)' : 'Buscar… (pechuga, huevo, pasta)'} autoComplete="off" style={inputSty} />
+        <div style={{ marginTop: 8, display: 'flex', gap: 6 }}>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={EN ? 'Search… (chicken, egg, pasta)' : 'Buscar… (pechuga, huevo, pasta)'} autoComplete="off" style={{ ...inputSty, flex: 1, width: 'auto', minWidth: 0 }} />
+          {conEscaner && <button onClick={() => setEscaner(true)} aria-label={EN ? 'Scan barcode' : 'Escanear código de barras'} title={EN ? 'Scan barcode' : 'Escanear código de barras'} style={{ ...btn, flex: '0 0 auto', padding: '8px 12px', fontSize: 18, color: T.t1 }}>📷</button>}
+          {fotoEst && <button onClick={() => setFoto(true)} aria-label={EN ? 'Photo of your plate' : 'Foto de tu plato'} title={EN ? 'Photo of your plate' : 'Foto de tu plato'} style={{ ...btn, flex: '0 0 auto', padding: '8px 12px', fontSize: 18, color: T.t1 }}>📸</button>}
         </div>
         <div style={{ overflowY: 'auto', flex: 1, minHeight: 120, marginTop: 6, display: 'flex', flexDirection: 'column', gap: 6, scrollbarWidth: 'none' }}>
           {items.length > 0 && (<>
@@ -119,6 +152,7 @@ export function QueComiste({ T, lang, toma, modo = 'sustituir', estado, cargarRe
                   <div style={{ fontSize: 10.5, color: T.t2, fontFamily: FD }}>{cantTxt(x)}</div>
                   {x.t === 'ing' && e && Array.isArray(e.u) && (e.u.length > 1 || x.u !== 'g') && (
                     <select value={x.u === 'g' ? '__g' : x.u} onChange={(ev) => unidad(i, ev.target.value)} style={{ marginTop: 3, font: `700 11px ${FD}`, color: T.t1, background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 8, padding: '3px 6px' }}>
+                      {x.u !== 'g' && !e.u.some((uu) => uu[0] === x.u) && <option value={x.u}>{x.u} ({Math.round(num(x.ug))} g)</option>}
                       {e.u.map((uu) => <option key={uu[0]} value={uu[0]}>{uu[0]} ({uu[1]} g)</option>)}
                       <option value="__g">{EN ? 'grams' : 'gramos'}</option>
                     </select>)}
@@ -130,6 +164,17 @@ export function QueComiste({ T, lang, toma, modo = 'sustituir', estado, cargarRe
                 <span style={{ fontSize: 12, fontWeight: 900, minWidth: 62, textAlign: 'right', fontFamily: FT }}>{fmtKcal(v.kcal, lang)} kcal</span>
                 <button onClick={() => quitar(i)} aria-label={EN ? 'Remove' : 'Quitar'} style={{ font: `900 13px ${FT}`, width: 28, height: 28, borderRadius: 8, border: '1.5px solid rgba(255,255,255,0.18)', background: 'transparent', color: T.t2, cursor: 'pointer' }}>✕</button>
               </div>); })}
+          </>)}
+          {!q.trim() && misPlatos.length > 0 && (<>
+            <div style={{ fontSize: 10, color: T.au1, fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.1em', marginTop: 6, fontFamily: FT }}>📸 {EN ? 'My dishes' : 'Mis platos'}</div>
+            {misPlatos.map((mp, i) => { const s2 = sumaItems(mp.items); return (
+              <button key={'mp' + i} onClick={() => setItems((xs) => [...xs, ...mp.items.map((x) => ({ ...x }))])} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 11, background: 'rgba(255,255,255,0.04)', border: '1.5px solid transparent', cursor: 'pointer', textAlign: 'left', color: T.t1 }}>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: 'block', fontSize: 12.5, fontWeight: 800, fontFamily: FT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{mp.plato}</span>
+                  <span style={{ display: 'block', fontSize: 10.5, color: T.t3, fontFamily: FD, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{mp.items.map((x) => x.n).join(' · ')}</span>
+                </span>
+                <span style={{ fontSize: 12, fontWeight: 900, color: T.g2, fontFamily: FT, whiteSpace: 'nowrap' }}>{fmtKcal(s2.kcal, lang)} kcal</span>
+              </button>); })}
           </>)}
           {grupos.map((gr) => (
             <React.Fragment key={gr.k}>
@@ -167,8 +212,19 @@ export function QueComiste({ T, lang, toma, modo = 'sustituir', estado, cargarRe
           <button onClick={() => setLibre((v) => !v)} style={btn}>{EN ? 'Other (kcal by hand)' : 'Otro (kcal a mano)'}</button>
           {modo === 'sustituir' && <button onClick={() => onGuardar([], false)} style={btn}>{EN ? "I don't know" : 'No lo sé'}</button>}
           <button onClick={onCerrar} style={btn}>{EN ? 'Not now' : 'Ahora no'}</button>
-          <button onClick={() => onGuardar(items, true)} style={{ ...btn, flex: '1 1 100%', border: `3px solid ${T.g3}`, background: `linear-gradient(135deg,${T.g1},${T.g2})`, color: T.wh, boxShadow: `0 4px 0 ${T.g3}` }}>{EN ? 'Save' : 'Guardar'}</button>
+          <button onClick={guardar} style={{ ...btn, flex: '1 1 100%', border: `3px solid ${T.g3}`, background: `linear-gradient(135deg,${T.g1},${T.g2})`, color: T.wh, boxShadow: `0 4px 0 ${T.g3}` }}>{EN ? 'Save' : 'Guardar'}</button>
         </div>
+        {escaner && (
+          <React.Suspense fallback={null}>
+            <Escaner T={T} lang={lang} onAnadir={(it) => { setItems((xs) => [...xs, it]); setEscaner(false); }} onCerrar={() => setEscaner(false)} />
+          </React.Suspense>
+        )}
+        {foto && fotoEst && (
+          <React.Suspense fallback={null}>
+            <FotoPlato T={T} lang={lang} servidor={fotoIA.url} sesion={typeof fotoIA.sesion === 'function' ? fotoIA.sesion() : fotoIA.sesion}
+              estado={fotoEst} nutri={nutri} onAnadir={(its, ref) => { setItems((xs) => [...xs, ...its]); if (ref && ref.id) setFotoRef(ref); setFoto(false); }} onCerrar={() => setFoto(false)} />
+          </React.Suspense>
+        )}
       </div>
     </div>,
     document.body);

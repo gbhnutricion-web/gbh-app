@@ -11,6 +11,7 @@ import { SelectorMedidas, MedidasCorporales } from "./MedidasCorporales";
 const CicloPeso = React.lazy(() => import("./CicloPeso.jsx").then(m => ({ default: m.CicloPeso })));
 const GraficaPeso = React.lazy(() => import("./GraficaPeso.jsx"));
 const JuegoOveja = React.lazy(() => import("./JuegoOveja.jsx"));
+const FotoPlatoInicio = React.lazy(() => import("./FotoPlato.jsx").then(m => ({ default: m.FotoPlato })));   // 📸 en Inicio
 const PlanTab = React.lazy(() => import("./PlanTab.jsx"));
 const QuizModal = React.lazy(() => import("./QuizModal.jsx"));
 // Inglés bajo demanda (MAESTRO-2026-1238): TRANS.en llega de transEn.js; mientras, t() usa el español.
@@ -26,7 +27,8 @@ import { SelectorPrograma, BotonPrograma } from "./SelectorPrograma";
 import { SemaforoDensidad, BotonDensidad, leerDensidad, escribirDensidad } from "./SemaforoDensidad"; // densidad calórica con Bo de policía (1-nov-2026)
 import { TuDia } from "./TuDia";                                              // Kcal reales, fase 1
 import { FRACCIONES_MENOS, FRAC_MENOS_DEFECTO, fraccionValida, previstoToma, realToma, sumaItems } from "./kcalDia";
-import { QueComiste } from "./QueComiste";                                    // Kcal reales, fase 2: la hoja «¿Qué comiste?»
+import { QueComiste } from "./QueComiste";
+import { fotoDisponible, estadoFoto, leerMisPlatos, marcarPlato } from "./fotoIA";                          // 📸 en Inicio (MAESTRO-2026-1629)                                    // Kcal reales, fase 2: la hoja «¿Qué comiste?»
 import { _NUTRI_ING } from "./nutriIng";                                     // diccionario de alimentos (GENERADO, no editar)
 import { esDiaDeMedicion, ventanaKeys, proximoDiaMedicion } from "./ventanaMedicion"; // peso y medidas: miércoles + fin de semana (15-sep-2026)
 import { TOPE_PUNTOS, clasificarRespuesta, yaEstaEnElServidor, opDePartidaCaducada, esPendienteDeHoy } from "./partidaPendiente"; // la partida es del paciente hasta que el servidor la confirma (26-sep-2026)
@@ -1476,6 +1478,16 @@ export const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch{
 try{
   const urlLang=new URLSearchParams(window.location.search).get("lang");
   if(urlLang==="es"||urlLang==="en") lsSet("gbh:lang",urlLang);
+}catch{}
+
+// ?from=… (o utm_source) en la URL: de dónde llega quien abre la app. Gana el
+// PRIMER contacto: si ya hay uno guardado, no se pisa. El perfil lo recibe una
+// sola vez, al darse de alta (efecto «origen» junto al de la plataforma).
+// B de wiki/inversiones-2026-11.md, por orden de Alejandro (18-nov-2026).
+try{
+  const pq=new URLSearchParams(window.location.search);
+  const fo=String(pq.get("from")||pq.get("utm_source")||"").toLowerCase().replace(/[^a-z0-9_-]/g,"").slice(0,40);
+  if(fo && !lsGet("gbh:origen",null)) lsSet("gbh:origen",{o:fo,t:new Date().toISOString()});
 }catch{}
 
 // Cookie helpers — sobreviven al borrado de caché del navegador
@@ -8965,6 +8977,27 @@ export function GBHApp(){
   // ── Desglose de dieta por tomas ──────────────────────────────────────────────
   // Tomas que el paciente tiene HOY según su pauta (una toma al 0% no genera
   // recetas en el plan y por tanto no aparece). null → botón clásico de dieta.
+  // 📸 Foto del plato en Inicio (26-nov, Alejandro: «que salga en la pantalla principal»). Sale solo si el
+  // servidor dice que este paciente la tiene (hoy, administración); lleva al plan de hoy con la cámara abierta.
+  const [fotoInicio,setFotoInicio]=useState(false);
+  const [fotoHoja,setFotoHoja]=useState(null);
+  // 📸 «Mis platos de fotos» en Recetas: APARTE de las guardadas (saved_recipes, que usa el plan). 28-nov.
+  const [platosFoto,setPlatosFoto]=useState([]);
+  const cargarPlatosFoto=()=>{ if(profile?.id) leerMisPlatos(GBH_SERVER_URL, getSesion()).then(xs=>setPlatosFoto(xs)); };
+  const marcarPlatoFoto=(mp, accion)=>{
+    sfx("tap");
+    setPlatosFoto(xs=> accion==='quitar' ? xs.filter(x=>x.id!==mp.id) : xs.map(x=>x.id===mp.id?{...x, pedida:accion==='pedir'}:x));
+    marcarPlato(GBH_SERVER_URL, getSesion(), mp.id, accion).then(ok=>{ if(!ok) cargarPlatosFoto(); });
+  };   // {estado, toma} con la foto abierta en Inicio
+  // Se vuelve a preguntar cada vez que se entra en Inicio sin el botón (28-nov: si al abrir la app la
+  // sesión aún no estaba escrita, la primera respuesta era «sin sesión» y el botón no salía ya nunca).
+  // Una respuesta buena queda recordada por estadoFoto: no cuesta otra petición.
+  useEffect(()=>{ let vivo=true;
+    if(profile?.id && tab==="home" && !fotoInicio && fotoDisponible(typeof window!=='undefined'?window:null))
+      estadoFoto(GBH_SERVER_URL, getSesion()).then(d=>{ if(vivo) setFotoInicio(d&&d.ia ? d : false); });
+    return ()=>{ vivo=false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[profile?.id, tab]);
   const tomasHoy = React.useMemo(()=>{
     if(!planTomas) return null;
     const dowJS=new Date(hoyKey+"T12:00:00").getDay(); const d=String(dowJS===0?7:dowJS);
@@ -8979,6 +9012,19 @@ export function GBHApp(){
   // en el último cálculo y pasada la medianoche este memo seguía devolviendo
   // las comidas de AYER (los ✅ fantasma que reportó un paciente el 24-ago).
   const mealsHoy = React.useMemo(()=>logs.find(l=>l.date===hoyKey)?.meals||{},[logs,hoyKey]);
+  const abrirFotoInicio=()=>{
+    const ahora=new Date(); const dowJS=ahora.getDay(); const dia=dowJS===0?7:dowJS;
+    const ts=tomasHoy||PLAN_TOMAS; const h=ahora.getHours()+ahora.getMinutes()/60;
+    let toma=ts[0]; ts.forEach(tm=>{ if(h>=(PLAN_TOMA_HORA[tm]??0)) toma=tm; });
+    sfx("tap");
+    // 28-nov: la foto se hace aquí, en Inicio; tras ella sale la ficha (kcal, macros, nombre) y se elige
+    // qué toma de hoy sustituye. Entonces va al plan de hoy, ya guardada en esa toma.
+    estadoFoto(GBH_SERVER_URL, getSesion()).then(d=>{ if(d&&d.ia) setFotoHoja({estado:d, toma, dia}); else setFotoInicio(false); });
+  };
+  const ponerFotoEnToma=(toma, items, ref)=>{
+    const dia=fotoHoja?.dia; setFotoHoja(null); sfx("step");
+    setTab("plan"); setPlanVista({vista:'daily', dia, toma, foto:{items, ref}});
+  };
 
   // ── Recordatorio diario 20:00 — registro pendiente ─────────────────────────
   // Mismo mecanismo que el aviso de nueva programación: a partir de las 20:00,
@@ -9135,6 +9181,26 @@ export function GBHApp(){
     if(lsGet(k,false)) return;
     lsSet(k,true);
     sbReq("PATCH",`profiles?id=eq.${profile.id}`,{plataforma:ES_NATIVO?plataformaNativa():'web', plataforma_at:new Date().toISOString()});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[profile?.id]);
+  // Origen del alta, una vez por cuenta y dispositivo: solo en cuentas de menos de
+  // 7 días y solo si la base no tiene ya uno (a una cuenta vieja no se le inventa).
+  // Sin respuesta de la base no se marca nada: se reintenta en la próxima apertura.
+  useEffect(()=>{
+    if(!profile?.id) return;
+    const k=`gbh:origenHecho:${profile.id}`;
+    if(lsGet(k,false)) return;
+    sbReq("GET",`profiles?id=eq.${profile.id}&select=origen,created_at&limit=1`).then(rows=>{
+      const r=Array.isArray(rows)?rows[0]:null;
+      if(!r) return;
+      lsSet(k,true);
+      if(r.origen) return;
+      const alta=new Date(r.created_at||0).getTime();
+      if(!(Date.now()-alta < 7*24*60*60*1000)) return;
+      const g=lsGet("gbh:origen",null);
+      const o=(g&&g.o) || (ES_NATIVO ? "app_"+plataformaNativa() : "directo");
+      sbReq("PATCH",`profiles?id=eq.${profile.id}`,{origen:o, origen_at:new Date().toISOString()});
+    }).catch(()=>{});
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[profile?.id]);
 
@@ -9939,6 +10005,7 @@ export function GBHApp(){
   // Cargar ranking cuando se activa la pestaña
   useEffect(()=>{ if(tab==="progreso"&&progVista==="ranking") loadRanking(); },[tab,progVista]);
   useEffect(()=>{ if(tab==="receta"&&!dailyRecipe&&!recipeLoading) fetchDailyRecipe(); },[tab]);
+  useEffect(()=>{ if(tab==="receta") cargarPlatosFoto(); },[tab]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{ if(tab==="receta"){ setRecipeView("menu"); setCompletoCat(null); setBusqTexto(""); setBusqResults(null); setBusqLoading(false); } },[tab]);
   // Cuenta de recetas por categoría (consulta ligera: solo tipo+categoria, una vez).
   // Se muestra en los botones del recetario y como total, y se actualiza sola al
@@ -11583,6 +11650,25 @@ export function GBHApp(){
               ? <MealBtns tomas={tomasHoy} meals={mealsHoy} done={tLog.diet} lang={lang} onTap={marcarTomaHome}/>
               : <BigBtn icon="🍽️" label={t("dietBtn")} done={tLog.diet} onClick={()=>toggleM("diet")}/>}
           </div>
+          {fotoHoja&&(
+            <React.Suspense fallback={null}>
+              <FotoPlatoInicio T={T} lang={lang} servidor={GBH_SERVER_URL} sesion={getSesion()} estado={fotoHoja.estado} nutri={_NUTRI_ING}
+                tomas={tomasHoy||PLAN_TOMAS} tomaSugerida={fotoHoja.toma} onPoner={ponerFotoEnToma}
+                onAnadir={()=>setFotoHoja(null)} onCerrar={()=>setFotoHoja(null)}/>
+            </React.Suspense>
+          )}
+          {fotoInicio&&(
+            <button onClick={abrirFotoInicio} className="stagger-in" style={{animationDelay:escalon(0),width:"100%",boxSizing:"border-box",
+              display:"flex",alignItems:"center",gap:14,padding:"14px 16px",marginBottom:12,borderRadius:20,cursor:"pointer",textAlign:"left",
+              background:`linear-gradient(135deg,${T.g1},${T.g2})`,border:`3px solid ${T.g3}`,boxShadow:`0 6px 0 ${T.g3}`,color:T.wh}}>
+              <span style={{fontSize:34,lineHeight:1}}>📸</span>
+              <span style={{flex:1,minWidth:0}}>
+                <span style={{display:"block",fontSize:15.5,fontWeight:900,fontFamily:"'Nunito',sans-serif"}}>{lang==='en'?'Snap your plate':'Hazle una foto a tu plato'}</span>
+                <span style={{display:"block",fontSize:11.5,fontWeight:700,opacity:0.9,fontFamily:"'DM Sans',sans-serif"}}>{lang==='en'?'We estimate what it has and log it':'Calculamos lo que lleva y lo apuntamos'}</span>
+              </span>
+              <span style={{fontSize:22,fontWeight:900}}>›</span>
+            </button>
+          )}
 
           <div data-tuto="sueno" className="stagger-in" style={{animationDelay:escalon(1)}}><MRow num="2" icon="🌙" label={t("sleepLabel")} done={tLog.sleep} onToggle={()=>toggleM("sleep")} xpR={5}/></div>
           <div data-tuto="pasos" className="stagger-in" style={{animationDelay:escalon(2)}} onClickCapture={()=>tutoTapAvanza('B1_pasos')}><StepsWidget done={tLog.steps} stepCount={pasosVista} onToggle={()=>toggleM("steps")} onUpdateSteps={updSteps}
@@ -12004,6 +12090,17 @@ export function GBHApp(){
                     </div>
                     <div style={{color:T.platos,fontSize:20,flexShrink:0}}>›</div>
                   </button>
+                  {/* 📸 Platos de fotos: aparte de «Mi recetario» (las guardadas, que usa el plan). 28-nov. */}
+                  {(platosFoto.length>0||fotoInicio)&&(
+                  <button onClick={()=>{sfx("tap");setRecipeView("fotos");}} style={{background:'rgba(45,155,90,0.10)',border:'2px solid rgba(45,155,90,0.35)',borderRadius:20,padding:'20px',textAlign:'left',cursor:'pointer',display:'flex',alignItems:'center',gap:16,boxShadow:'0 4px 0 rgba(0,0,0,0.3)'}}>
+                    <div style={{fontSize:40,flexShrink:0}}>📸</div>
+                    <div style={{flex:1,minWidth:0}}>
+                      <div style={{fontWeight:900,fontSize:16,color:T.t1,marginBottom:4,fontFamily:"'Nunito',sans-serif"}}>{lang==='en'?'My photo dishes':'Mis platos de fotos'}{platosFoto.length>0?` (${platosFoto.length})`:""}</div>
+                      <div style={{fontSize:12,color:T.t2,fontFamily:"'DM Sans',sans-serif",lineHeight:1.5}}>{lang==='en'?'What you saved from a photo. They are not your saved recipes.':'Lo que has guardado desde una foto. No son tus recetas guardadas.'}</div>
+                    </div>
+                    <div style={{color:T.g1,fontSize:20,flexShrink:0}}>›</div>
+                  </button>
+                  )}
                   {/* Recetario completo (bloqueado para free). En iOS se ocultó a quien no lo tenía del 7 al
                       11-nov-2026; desde la compra de Apple del Estándar se enseña también allí. */}
                   {(
@@ -12166,6 +12263,38 @@ export function GBHApp(){
               </>)}
 
               {/* ══════════════ VISTA: MI RECETARIO ══════════════ */}
+              {recipeView==="fotos"&&(
+                <div style={{display:"flex",flexDirection:"column",gap:10,paddingTop:4}}>
+                  <div style={{fontSize:12,color:T.t2,fontFamily:"'DM Sans',sans-serif",lineHeight:1.5,padding:'0 2px'}}>
+                    {lang==='en'
+                      ? 'Dishes you saved from a photo. They stay here, apart from your saved recipes, so they do not get into your plan. Tap ⭐ if you want it as a recipe: when your dietitian approves it, it will appear in My recipe book.'
+                      : 'Los platos que has guardado desde una foto. Se quedan aquí, aparte de tus recetas guardadas, y no entran en tu plan. Toca ⭐ si la quieres como receta: cuando tu nutricionista la apruebe, aparecerá en Mi recetario.'}
+                  </div>
+                  {platosFoto.length===0&&(
+                    <div style={{textAlign:"center",padding:"30px 16px",fontSize:13,color:T.t2,fontFamily:"'DM Sans',sans-serif"}}>
+                      <div style={{fontSize:48,marginBottom:10}}>📸</div>
+                      {lang==='en'?'Nothing yet. Snap your plate from Home and save it.':'Aún no hay ninguno. Hazle una foto a tu plato desde Inicio y guárdalo.'}
+                    </div>)}
+                  {platosFoto.map(mp=>{ const s2=sumaItems(mp.items); return (
+                    <div key={mp.id} style={{background:T.bgWood,border:`2px solid ${T.bW}`,borderRadius:16,padding:'12px 14px',display:'flex',flexDirection:'column',gap:6}}>
+                      <div style={{display:'flex',alignItems:'baseline',justifyContent:'space-between',gap:8}}>
+                        <div style={{fontWeight:900,fontSize:14.5,color:T.t1,fontFamily:"'Nunito',sans-serif",minWidth:0,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{mp.plato}</div>
+                        <div style={{fontWeight:900,fontSize:14,color:T.g2,fontFamily:"'Nunito',sans-serif",whiteSpace:'nowrap'}}>≈ {Math.round(s2.kcal)} kcal</div>
+                      </div>
+                      <div style={{fontSize:11.5,color:T.t2,fontFamily:"'DM Sans',sans-serif"}}>P {Math.round(s2.p)} g · H {Math.round(s2.h)} g · G {Math.round(s2.g)} g{mp.veces>1?(lang==='en'?` · ${mp.veces} times`:` · ${mp.veces} veces`):''}</div>
+                      <div style={{fontSize:11,color:T.t3,fontFamily:"'DM Sans',sans-serif",lineHeight:1.45}}>{mp.items.map(x=>x.n).join(' · ')}</div>
+                      <div style={{display:'flex',gap:6,marginTop:2}}>
+                        {mp.en_recetario
+                          ? <div style={{flex:1,fontSize:12,fontWeight:800,color:T.g2,fontFamily:"'Nunito',sans-serif",padding:'8px 4px'}}>{lang==='en'?'✓ Already a recipe in the book':'✓ Ya es una receta del recetario'}</div>
+                          : <button onClick={()=>marcarPlatoFoto(mp, mp.pedida?'no_pedir':'pedir')} style={{flex:1,fontFamily:"'Nunito',sans-serif",fontWeight:900,fontSize:12.5,padding:'9px 8px',borderRadius:11,cursor:'pointer',
+                              border:`2px solid ${mp.pedida?T.au1:'rgba(255,255,255,0.14)'}`,background:mp.pedida?alpha(T.au1,0.14):'transparent',color:mp.pedida?T.au1:T.t2}}>
+                              {mp.pedida?(lang==='en'?'⭐ Requested as a recipe':'⭐ Pedida como receta'):(lang==='en'?'⭐ I want it as a recipe':'⭐ La quiero como receta')}
+                            </button>}
+                        <button onClick={()=>marcarPlatoFoto(mp,'quitar')} style={{flex:'0 0 auto',fontFamily:"'Nunito',sans-serif",fontWeight:900,fontSize:12.5,padding:'9px 12px',borderRadius:11,cursor:'pointer',border:'2px solid rgba(255,255,255,0.14)',background:'transparent',color:T.t3}}>{lang==='en'?'Remove':'Quitar'}</button>
+                      </div>
+                    </div>); })}
+                </div>
+              )}
               {recipeView==="book"&&(<>
                 {savedRecipes.length===0?(
                   <div style={{textAlign:"center",padding:"40px 20px"}}>
@@ -12807,8 +12936,8 @@ function TarjetaInvitarAmigo({profile,lang,sfx}){
   const [msgEd,setMsgEd]=React.useState(null);
   if(!profile?.referral_code) return null;
   const msgBase = lang==='en'
-    ? `I'm following my nutrition plan with GBH Nutrición 🌱 Sign up with my code ${profile.referral_code} and your first month of Premium is half price (€17.50): https://app.gbhnutricion.es`
-    : `Estoy siguiendo mi plan de nutrición con GBH Nutrición 🌱 Regístrate con mi código ${profile.referral_code} y tu primer mes de Premium te sale a mitad de precio (17,50 €): https://app.gbhnutricion.es`;
+    ? `I'm following my nutrition plan with GBH Nutrición 🌱 Sign up with my code ${profile.referral_code} and your first month of Premium is half price (€17.50): https://app.gbhnutricion.es/?from=ref`
+    : `Estoy siguiendo mi plan de nutrición con GBH Nutrición 🌱 Regístrate con mi código ${profile.referral_code} y tu primer mes de Premium te sale a mitad de precio (17,50 €): https://app.gbhnutricion.es/?from=ref`;
   const compartir=async()=>{
     sfx&&sfx("tap");
     const msg = (msgEd??msgBase).trim()||msgBase;
