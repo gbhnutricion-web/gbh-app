@@ -2,7 +2,7 @@
 // La respuesta imita la de gbh_foto.validar() en el servidor.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fotoDisponible, itemsDesdeFoto, mensajeFoto, estadoFoto, olvidarEstadoFoto, avisarGuardado, leerMisPlatos } from '../src/fotoIA.js';
+import { fotoDisponible, itemsDesdeFoto, mensajeFoto, estadoFoto, olvidarEstadoFoto, avisarGuardado, leerMisPlatos, marcarPlato } from '../src/fotoIA.js';
 import { kcalItem, sumaItems } from '../src/kcalDia.js';
 
 const NUTRI = { 'Arroz blanco cocido': { k: 130, p: 2.7, h: 28, g: 0.3, u: [['plato', 200]], id: 77 }, 'Aceite de oliva': { k: 883.4, p: 0, h: 0, g: 99.9, u: [['cucharada', 10]], id: 2543 } };
@@ -92,4 +92,15 @@ test('leerMisPlatos: solo platos con nombre e ítems; si falla, lista vacía', a
   assert.equal(xs[0].plato, 'Lentejas');
   assert.deepEqual(await leerMisPlatos('https://s', { token: 'T' }, () => Promise.reject(new Error('red'))), []);
   assert.deepEqual(await leerMisPlatos('https://s', null, f), []);
+});
+
+test('marcarPlato: solo pedir, no_pedir o quitar, con id y sesión', async () => {
+  const ll = [];
+  const f = (url, op) => { ll.push([url, JSON.parse(op.body)]); return Promise.resolve({ ok: true }); };
+  assert.equal(await marcarPlato('https://s', { token: 'T' }, 4, 'pedir', f), true);
+  assert.deepEqual(ll[0], ['https://s/foto/plato_marca', { id: 4, accion: 'pedir' }]);
+  assert.equal(await marcarPlato('https://s', { token: 'T' }, 4, 'borrar', f), false);
+  assert.equal(await marcarPlato('https://s', { token: 'T' }, 0, 'quitar', f), false);
+  assert.equal(await marcarPlato('https://s', null, 4, 'quitar', f), false);
+  assert.equal(ll.length, 1);
 });

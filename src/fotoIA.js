@@ -79,3 +79,13 @@ export function leerMisPlatos(url, sesion, fetcher = (typeof fetch === 'function
     .then((d) => (d && Array.isArray(d.platos) ? d.platos.filter((x) => x && x.plato && Array.isArray(x.items) && x.items.length) : []))
     .catch(() => []);
 }
+
+// ⭐ pedir que un plato de foto sea receta (o dejar de pedirlo) y quitarlo de «Mis platos» (28-nov).
+// Los platos de foto NO son recetas guardadas: no entran en las favoritas que usa el plan.
+export function marcarPlato(url, sesion, id, accion, fetcher = (typeof fetch === 'function' ? fetch : null)) {
+  const token = sesion && sesion.token;
+  if (!token || !url || !fetcher || !(Number(id) > 0) || !['pedir', 'no_pedir', 'quitar'].includes(accion)) return Promise.resolve(false);
+  return fetcher(`${url}/foto/plato_marca`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-GBH-Sesion': token },
+    body: JSON.stringify({ id: Number(id), accion }) })
+    .then((r) => !!(r && r.ok)).catch(() => false);
+}
