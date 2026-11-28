@@ -8979,11 +8979,15 @@ export function GBHApp(){
   // 📸 Foto del plato en Inicio (26-nov, Alejandro: «que salga en la pantalla principal»). Sale solo si el
   // servidor dice que este paciente la tiene (hoy, administración); lleva al plan de hoy con la cámara abierta.
   const [fotoInicio,setFotoInicio]=useState(false);
+  // Se vuelve a preguntar cada vez que se entra en Inicio sin el botón (28-nov: si al abrir la app la
+  // sesión aún no estaba escrita, la primera respuesta era «sin sesión» y el botón no salía ya nunca).
+  // Una respuesta buena queda recordada por estadoFoto: no cuesta otra petición.
   useEffect(()=>{ let vivo=true;
-    if(profile?.id && fotoDisponible(typeof window!=='undefined'?window:null))
+    if(profile?.id && tab==="home" && !fotoInicio && fotoDisponible(typeof window!=='undefined'?window:null))
       estadoFoto(GBH_SERVER_URL, getSesion()).then(d=>{ if(vivo) setFotoInicio(!!(d&&d.ia)); });
     return ()=>{ vivo=false; };
-  },[profile?.id]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[profile?.id, tab]);
   const tomasHoy = React.useMemo(()=>{
     if(!planTomas) return null;
     const dowJS=new Date(hoyKey+"T12:00:00").getDay(); const d=String(dowJS===0?7:dowJS);
