@@ -5,7 +5,7 @@ import { limpiarCodigo, codigoValido, urlProducto, leerProducto, itemDesdeProduc
 // ─── Escáner de código de barras (MAESTRO-2026-1627) ───────────────────────────
 // Se abre desde «¿Qué comiste?». Cámara trasera → código → Open Food Facts → gramos → ítem.
 // El lector es el BarcodeDetector del navegador si sabe EAN (Chrome en Android); si no
-// (Safari en iPhone), el mismo API hecho con ZXing en WebAssembly, que solo se descarga
+// (Safari en iPhone), el mismo API hecho con ZXing en WebAssembly (va en el paquete), que solo se carga
 // al abrir el escáner. Siempre se puede teclear el número. No guarda nada por su cuenta:
 // devuelve el ítem por onAnadir y «¿Qué comiste?» lo suma como un alimento más.
 const FT = "'Nunito',sans-serif", FD = "'DM Sans',sans-serif";
@@ -18,7 +18,14 @@ async function crearDetector() {
       if (sop.includes('ean_13')) return new window.BarcodeDetector({ formats: FORMATOS.filter((f) => sop.includes(f)) });
     } catch { /* se usa el de abajo */ }
   }
-  const { BarcodeDetector } = await import("barcode-detector/ponyfill");
+  // El lector de WebAssembly va DENTRO del paquete (28-nov): sin esto, la librería lo bajaba de un CDN,
+  // y la app de las tiendas no descarga código de fuera (notas a Apple). Misma versión que pide
+  // barcode-detector 3.2.3 (zxing-wasm 3.1.6, fijada en package.json).
+  const [{ BarcodeDetector, prepareZXingModule }, { default: wasmUrl }] = await Promise.all([
+    import("barcode-detector/ponyfill"),
+    import("zxing-wasm/reader/zxing_reader.wasm?url"),
+  ]);
+  prepareZXingModule({ overrides: { locateFile: (ruta, prefijo) => (ruta.endsWith(".wasm") ? wasmUrl : prefijo + ruta) } });
   return new BarcodeDetector({ formats: FORMATOS });
 }
 
