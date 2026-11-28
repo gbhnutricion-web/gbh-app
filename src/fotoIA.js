@@ -60,12 +60,13 @@ export function olvidarEstadoFoto() { _memo = { token: null, prom: null }; }
 
 // Aprender de las fotos (anexo 5 de MAESTRO-2026-1629): al guardar, la app dice al servidor qué quedó
 // de la foto `id` (corregido o no). No bloquea nada: si falla, el registro del día ya está guardado.
-export function avisarGuardado(url, sesion, id, toma, items, fetcher = (typeof fetch === 'function' ? fetch : null)) {
+export function avisarGuardado(url, sesion, id, toma, items, plato = '', fetcher = (typeof fetch === 'function' ? fetch : null)) {
+  if (typeof plato === 'function') { fetcher = plato; plato = ''; }
   const token = sesion && sesion.token;
   const its = Array.isArray(items) ? items.filter((x) => x && x.n) : [];
   if (!token || !url || !fetcher || !(Number(id) > 0) || !its.length) return Promise.resolve(false);
   return fetcher(`${url}/foto/guardado`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-GBH-Sesion': token },
-    body: JSON.stringify({ id: Number(id), toma: toma || '', items: its }) })
+    body: JSON.stringify({ id: Number(id), toma: toma || '', items: its, plato: String(plato || '').trim().slice(0, 60) }) })
     .then((r) => !!(r && r.ok)).catch(() => false);
 }
 

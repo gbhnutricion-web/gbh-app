@@ -9,6 +9,7 @@ import { FRACCIONES_MENOS, FRAC_MENOS_DEFECTO, fraccionValida, previstoToma, rea
 import { QueComiste } from "./QueComiste";
 import { TuDia } from "./TuDia";
 import { _NUTRI_ING } from "./nutriIng";
+import { avisarGuardado } from "./fotoIA";
 import { bloque } from "./juego32";
 import { boActivo, contieneIngrediente, filaMomento, firmaTema, marcarMomentoVisto, momentoVisto, planBo, textoTema } from "./boLogica";
 import { claveMemoriaCambio, elegirPlatoMenu, elegirRecetaCambio, guardarMemoriaCambio, leerMemoriaCambio, listasPlatoMenu, normNombreCambio, permitidasDePlanes, recomponerMenu, rolPlatoMenu } from "./cambioReceta";
@@ -37,7 +38,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
     // 'config' (desde «Pregúntale a Bo»): la pantalla «Configura tu plan», solo del estándar.
     // {vista:'daily', dia, toma, bo} (Bo con IA desde Inicio): esa comida, con el cambio ya preparado.
     if(vistaInicial){
-      if(typeof vistaInicial==='object'){ setView('daily'); setBoNav({dia:vistaInicial.dia, toma:vistaInicial.toma, bo:vistaInicial.bo||null, foto:!!vistaInicial.foto}); }
+      if(typeof vistaInicial==='object'){ setView('daily'); setBoNav({dia:vistaInicial.dia, toma:vistaInicial.toma, bo:vistaInicial.bo||null, foto:vistaInicial.foto||null}); }
       else if(vistaInicial==='config'){ if(isStandard) setConfigView(true); }
       else setView(vistaInicial);
       onVistaConsumida&&onVistaConsumida(); }
@@ -450,6 +451,15 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
     if(view!=='daily'){ setView('daily'); return; }
     if(selDay!==boNav.dia){ setSelDay(boNav.dia); return; }
     const nav = boNav; setBoNav(null);
+    if(nav.foto && Array.isArray(nav.foto.items)){                 // 📸 desde la ficha de Inicio: ya elegida la toma, se guarda
+      const its = nav.foto.items, s = sumaItems(its);
+      if(regDia[selDateKey]?.meals?.[nav.toma]!=='fuera') persistDia(selDateKey,{toma:nav.toma, estado:'fuera'});
+      persistDia(selDateKey,{real:{toma:nav.toma, detalle:{items:its, conocido:true, kcal:Math.round(s.kcal), p:+s.p.toFixed(1), h:+s.h.toFixed(1), g:+s.g.toFixed(1), conMacros:s.conMacros}}});
+      const ref = nav.foto.ref||{};
+      if(ref.id) avisarGuardado(GBH_SERVER_URL, getSesion(), ref.id, nav.toma, its, ref.plato||'');
+      showT&&showT({icon:"📸",title:lang==='en'?'Meal replaced':'Comida sustituida',
+        sub:(ref.plato?ref.plato+' · ':'')+Math.round(s.kcal)+' kcal'+(lang==='en'?' — tap the meal to adjust it':' — toca la comida para ajustarla')});
+      return; }
     if(nav.foto){ setHoja({toma:nav.toma, modo:'sustituir', foto:true}); return; }   // 📸 desde Inicio: la hoja con la cámara ya abierta
     (async()=>{ await abrirToma(nav.toma); setBoPendiente(nav.bo||null); setBoHoja(true); })();
   // eslint-disable-next-line react-hooks/exhaustive-deps

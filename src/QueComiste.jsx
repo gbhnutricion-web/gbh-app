@@ -75,7 +75,7 @@ export function QueComiste({ T, lang, toma, modo = 'sustituir', estado, cargarRe
     return () => { vivo = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const guardar = () => {
-    if (fotoRef && fotoRef.id && fotoIA) avisarGuardado(fotoIA.url, sesionFoto(), fotoRef.id, toma, items);
+    if (fotoRef && fotoRef.id && fotoIA) avisarGuardado(fotoIA.url, sesionFoto(), fotoRef.id, toma, items, fotoRef.plato || '');
     onGuardar(items, true);
   };
   React.useEffect(() => {

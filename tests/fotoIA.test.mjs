@@ -74,7 +74,10 @@ test('avisarGuardado: manda id, toma e ítems con la sesión; sin id o sin ítem
   assert.equal(llamadas.length, 1);
   assert.equal(llamadas[0][0], 'https://s/foto/guardado');
   assert.equal(llamadas[0][1].headers['X-GBH-Sesion'], 'T');
-  assert.deepEqual(JSON.parse(llamadas[0][1].body), { id: 7, toma: 'Comida', items: [{ t: 'ing', n: 'Arroz', ug: 80, q: 1 }] });
+  assert.deepEqual(JSON.parse(llamadas[0][1].body), { id: 7, toma: 'Comida', items: [{ t: 'ing', n: 'Arroz', ug: 80, q: 1 }], plato: '' });
+  await avisarGuardado('https://s', { token: 'T' }, 8, '', [{ n: 'A' }], '  Arroz con pollo ', f);
+  assert.equal(JSON.parse(llamadas[1][1].body).plato, 'Arroz con pollo');
+  llamadas.length = 1;
   assert.equal(await avisarGuardado('https://s', { token: 'T' }, null, 'Comida', [{ n: 'A' }], f), false);
   assert.equal(await avisarGuardado('https://s', { token: 'T' }, 7, 'Comida', [], f), false);
   assert.equal(llamadas.length, 1);

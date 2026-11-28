@@ -1,6 +1,7 @@
 import React from "react";
 import { createPortal } from "react-dom";
-import { itemsDesdeFoto, mensajeFoto, olvidarEstadoFoto } from "./fotoIA";
+import { itemsDesdeFoto, mensajeFoto, olvidarEstadoFoto, avisarGuardado } from "./fotoIA";
+import { sumaItems, kcalItem, fmtKcal, num } from "./kcalDia";
 
 // ─── «¿Qué comiste?» con foto (MAESTRO-2026-1629, por orden de Alejandro) ──────
 // El paciente hace (o elige) la foto del plato; la app la reduce a ≤ 1024 px y la manda a
@@ -10,6 +11,9 @@ import { itemsDesdeFoto, mensajeFoto, olvidarEstadoFoto } from "./fotoIA";
 // la foto va a Anthropic (base legal: política de privacidad, encargado Anthropic desde la v4).
 const FT = "'Nunito',sans-serif", FD = "'DM Sans',sans-serif";
 const LADO = 1024;
+const TOMA_TXT = { es: { Desayuno: 'Desayuno', Almuerzo: 'Almuerzo', Comida: 'Comida', Merienda: 'Merienda', Cena: 'Cena' },
+                   en: { Desayuno: 'Breakfast', Almuerzo: 'Snack 1', Comida: 'Lunch', Merienda: 'Snack 2', Cena: 'Dinner' } };
+const TOMA_IC = { Desayuno: '☕', Almuerzo: '🍎', Comida: '🍽️', Merienda: '🥪', Cena: '🌙' };
 
 function reducir(file) {
   return new Promise((ok, mal) => {
@@ -31,11 +35,17 @@ function reducir(file) {
   });
 }
 
-export function FotoPlato({ T, lang, servidor, sesion, estado, nutri, onAnadir, onCerrar }) {
+// Desde Inicio (28-nov, por orden de Alejandro: «que te dé una descripción de los macros y calorías, y
+// puedas guardarla con un nombre de receta; luego, un botón para poner esa comida en una de las tomas»):
+// con `tomas`, tras la foto sale la FICHA (nombre editable, kcal, macros y alimentos) y un botón por toma
+// del día; `onPoner(toma, items, {id, plato})` la sustituye. Sin `tomas`, todo vuelve a «¿Qué comiste?».
+export function FotoPlato({ T, lang, servidor, sesion, estado, nutri, onAnadir, onCerrar, tomas = null, tomaSugerida = null, onPoner = null }) {
   const EN = lang === 'en';
   const [consentido, setConsentido] = React.useState(!!(estado && estado.consentido));
   const [fase, setFase] = React.useState(consentido ? 'elegir' : 'permiso');   // permiso · elegir · enviando · error
   const [aviso, setAviso] = React.useState('');
+  const [res, setRes] = React.useState(null);            // {items, id, nombre} tras la foto (modo ficha)
+  const [guardado, setGuardado] = React.useState(false);
   const inputRef = React.useRef(null);
   const vivo = React.useRef(true);
   React.useEffect(() => () => { vivo.current = false; }, []);
@@ -65,6 +75,7 @@ export function FotoPlato({ T, lang, servidor, sesion, estado, nutri, onAnadir, 
       const its = itemsDesdeFoto(d, nutri);
       if (!its.length) { setFase('error'); setAviso(mensajeFoto('sin_comida', EN)); return; }
       olvidarEstadoFoto();                         // «quedan_hoy» ha cambiado
+      if (Array.isArray(tomas) && tomas.length && onPoner) { setRes({ items: its, id: d.id || null, nombre: d.plato || '' }); setFase('resultado'); return; }
       onAnadir(its, { id: d.id || null, plato: d.plato || '' });
     } catch { if (vivo.current) { setFase('error'); setAviso(mensajeFoto('red', EN)); } }
     finally { clearTimeout(tope); }
@@ -73,6 +84,10 @@ export function FotoPlato({ T, lang, servidor, sesion, estado, nutri, onAnadir, 
   const btn = { fontFamily: FT, fontWeight: 900, fontSize: 14, padding: '12px 14px', borderRadius: 13, cursor: 'pointer', border: '2px solid rgba(255,255,255,0.14)', background: 'transparent', color: T.t2, width: '100%' };
   const prim = { ...btn, border: `3px solid ${T.g3}`, background: `linear-gradient(135deg,${T.g1},${T.g2})`, color: T.wh, boxShadow: `0 4px 0 ${T.g3}` };
   const quedan = estado && Number.isFinite(estado.quedan_hoy) ? estado.quedan_hoy : null;
+  const tot = res ? sumaItems(res.items) : null;
+  const nombreRes = res ? (res.nombre || '').trim().slice(0, 60) : '';
+  const soloGuardar = () => { if (!res) return; avisarGuardado(servidor, sesion, res.id, '', res.items, nombreRes); setGuardado(true); };
+  const inp = { font: `800 15px ${FT}`, color: T.t1, background: 'rgba(255,255,255,0.06)', border: '2px solid rgba(255,255,255,0.14)', borderRadius: 12, padding: '10px 12px', width: '100%', boxSizing: 'border-box', outline: 'none' };
 
   return createPortal(
     <div onClick={onCerrar} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.78)', zIndex: 2100, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
@@ -100,6 +115,36 @@ export function FotoPlato({ T, lang, servidor, sesion, estado, nutri, onAnadir, 
         {fase === 'enviando' && (
           <div style={{ padding: '22px 0', textAlign: 'center', fontSize: 14, fontWeight: 800, fontFamily: FT, color: T.t2 }}>{EN ? 'Looking at your plate…' : 'Mirando tu plato…'}</div>
         )}
+        {fase === 'resultado' && res && (<>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <label style={{ fontSize: 10.5, color: T.au1, fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.1em', fontFamily: FT }}>{EN ? 'Name of the dish' : 'Nombre del plato'}</label>
+            <input value={res.nombre} onChange={(e) => setRes((r) => ({ ...r, nombre: e.target.value }))} maxLength={60} placeholder={EN ? 'e.g. Chicken and rice' : 'p. ej. Arroz con pollo'} style={inp} />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', padding: '10px 12px', borderRadius: 14, background: 'rgba(45,155,90,0.14)', border: '1.5px solid rgba(45,155,90,0.45)' }}>
+            <b style={{ fontSize: 24, fontWeight: 900, fontFamily: FT }}>≈ {fmtKcal(tot.kcal, lang)} kcal</b>
+            <span style={{ fontSize: 12.5, color: T.t2, fontFamily: FD, fontWeight: 700 }}>P {Math.round(tot.p)} g · H {Math.round(tot.h)} g · G {Math.round(tot.g)} g</span>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 3, maxHeight: 170, overflowY: 'auto' }}>
+            {res.items.map((x, i) => { const v = kcalItem(x); return (
+              <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12.5, fontFamily: FD, color: T.t2 }}>
+                <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><b style={{ color: T.t1 }}>{x.n}</b> · {/^cocido /.test(x.u || '') ? x.u.replace(/^cocido /, '') + (EN ? ' cooked' : ' cocido') : `${Math.round(num(x.ug) * (num(x.q) || 1))} g`}</span>
+                <span style={{ whiteSpace: 'nowrap', fontWeight: 800, color: T.t1 }}>{fmtKcal(v.kcal, lang)} kcal</span>
+              </div>); })}
+          </div>
+          <div style={{ fontSize: 11, color: T.t3, fontFamily: FD }}>{EN ? 'An estimate: you can fix the grams later in your plan.' : 'Es una estimación: puedes ajustar los gramos luego en tu plan.'}</div>
+          <div style={{ fontSize: 12.5, fontWeight: 900, fontFamily: FT, marginTop: 2 }}>{EN ? 'Which meal does it replace today?' : '¿Qué comida de hoy sustituye?'}</div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {tomas.map((tm) => (
+              <button key={tm} onClick={() => onPoner(tm, res.items, { id: res.id, plato: nombreRes })}
+                style={{ ...(tm === tomaSugerida ? prim : btn), width: 'auto', flex: '1 1 30%', padding: '11px 8px', fontSize: 13 }}>
+                {TOMA_IC[tm] || '🍽️'} {(TOMA_TXT[EN ? 'en' : 'es'][tm]) || tm}
+              </button>))}
+          </div>
+          <button onClick={soloGuardar} disabled={guardado} style={{ ...btn, color: guardado ? T.g2 : T.t2 }}>
+            {guardado ? (EN ? '✓ Saved in My dishes' : '✓ Guardado en Mis platos') : (EN ? 'Just save it in My dishes' : 'Solo guardarlo en Mis platos')}
+          </button>
+          <button onClick={onCerrar} style={btn}>{guardado ? (EN ? 'Close' : 'Cerrar') : (EN ? 'Cancel' : 'Cancelar')}</button>
+        </>)}
         {fase === 'error' && (<>
           <div style={{ fontSize: 13, color: T.t1, fontFamily: FD, lineHeight: 1.45, padding: '8px 10px', borderRadius: 11, background: 'rgba(201,162,39,0.10)', border: '1.5px solid rgba(201,162,39,0.4)' }}>{aviso}</div>
           <button onClick={() => { setFase(consentido ? 'elegir' : 'permiso'); setAviso(''); }} style={prim}>{EN ? 'Try again' : 'Volver a probar'}</button>

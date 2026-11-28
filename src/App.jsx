@@ -11,6 +11,7 @@ import { SelectorMedidas, MedidasCorporales } from "./MedidasCorporales";
 const CicloPeso = React.lazy(() => import("./CicloPeso.jsx").then(m => ({ default: m.CicloPeso })));
 const GraficaPeso = React.lazy(() => import("./GraficaPeso.jsx"));
 const JuegoOveja = React.lazy(() => import("./JuegoOveja.jsx"));
+const FotoPlatoInicio = React.lazy(() => import("./FotoPlato.jsx").then(m => ({ default: m.FotoPlato })));   // 📸 en Inicio
 const PlanTab = React.lazy(() => import("./PlanTab.jsx"));
 const QuizModal = React.lazy(() => import("./QuizModal.jsx"));
 // Inglés bajo demanda (MAESTRO-2026-1238): TRANS.en llega de transEn.js; mientras, t() usa el español.
@@ -8979,12 +8980,13 @@ export function GBHApp(){
   // 📸 Foto del plato en Inicio (26-nov, Alejandro: «que salga en la pantalla principal»). Sale solo si el
   // servidor dice que este paciente la tiene (hoy, administración); lleva al plan de hoy con la cámara abierta.
   const [fotoInicio,setFotoInicio]=useState(false);
+  const [fotoHoja,setFotoHoja]=useState(null);   // {estado, toma} con la foto abierta en Inicio
   // Se vuelve a preguntar cada vez que se entra en Inicio sin el botón (28-nov: si al abrir la app la
   // sesión aún no estaba escrita, la primera respuesta era «sin sesión» y el botón no salía ya nunca).
   // Una respuesta buena queda recordada por estadoFoto: no cuesta otra petición.
   useEffect(()=>{ let vivo=true;
     if(profile?.id && tab==="home" && !fotoInicio && fotoDisponible(typeof window!=='undefined'?window:null))
-      estadoFoto(GBH_SERVER_URL, getSesion()).then(d=>{ if(vivo) setFotoInicio(!!(d&&d.ia)); });
+      estadoFoto(GBH_SERVER_URL, getSesion()).then(d=>{ if(vivo) setFotoInicio(d&&d.ia ? d : false); });
     return ()=>{ vivo=false; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[profile?.id, tab]);
@@ -9006,7 +9008,14 @@ export function GBHApp(){
     const ahora=new Date(); const dowJS=ahora.getDay(); const dia=dowJS===0?7:dowJS;
     const ts=tomasHoy||PLAN_TOMAS; const h=ahora.getHours()+ahora.getMinutes()/60;
     let toma=ts[0]; ts.forEach(tm=>{ if(h>=(PLAN_TOMA_HORA[tm]??0)) toma=tm; });
-    sfx("tap"); setTab("plan"); setPlanVista({vista:'daily', dia, toma, foto:true});
+    sfx("tap");
+    // 28-nov: la foto se hace aquí, en Inicio; tras ella sale la ficha (kcal, macros, nombre) y se elige
+    // qué toma de hoy sustituye. Entonces va al plan de hoy, ya guardada en esa toma.
+    estadoFoto(GBH_SERVER_URL, getSesion()).then(d=>{ if(d&&d.ia) setFotoHoja({estado:d, toma, dia}); else setFotoInicio(false); });
+  };
+  const ponerFotoEnToma=(toma, items, ref)=>{
+    const dia=fotoHoja?.dia; setFotoHoja(null); sfx("step");
+    setTab("plan"); setPlanVista({vista:'daily', dia, toma, foto:{items, ref}});
   };
 
   // ── Recordatorio diario 20:00 — registro pendiente ─────────────────────────
@@ -11632,6 +11641,13 @@ export function GBHApp(){
               ? <MealBtns tomas={tomasHoy} meals={mealsHoy} done={tLog.diet} lang={lang} onTap={marcarTomaHome}/>
               : <BigBtn icon="🍽️" label={t("dietBtn")} done={tLog.diet} onClick={()=>toggleM("diet")}/>}
           </div>
+          {fotoHoja&&(
+            <React.Suspense fallback={null}>
+              <FotoPlatoInicio T={T} lang={lang} servidor={GBH_SERVER_URL} sesion={getSesion()} estado={fotoHoja.estado} nutri={_NUTRI_ING}
+                tomas={tomasHoy||PLAN_TOMAS} tomaSugerida={fotoHoja.toma} onPoner={ponerFotoEnToma}
+                onAnadir={()=>setFotoHoja(null)} onCerrar={()=>setFotoHoja(null)}/>
+            </React.Suspense>
+          )}
           {fotoInicio&&(
             <button onClick={abrirFotoInicio} className="stagger-in" style={{animationDelay:escalon(0),width:"100%",boxSizing:"border-box",
               display:"flex",alignItems:"center",gap:14,padding:"14px 16px",marginBottom:12,borderRadius:20,cursor:"pointer",textAlign:"left",
