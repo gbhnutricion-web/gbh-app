@@ -115,6 +115,21 @@ if (existsSync(ANDROID)) {
     }
     return out;
   });
+  //  a2) Cámara (28-nov-2026, anexo 13 de MAESTRO-2026-1629): el escáner de código de barras abre la
+  //      cámara con getUserMedia, y el WebView de Capacitor solo la concede si CAMERA está en el
+  //      manifiesto (BridgeWebChromeClient la pide en ese momento). La foto del plato y la de perfil
+  //      van por el <input type=file> de siempre. uses-feature required=false: los móviles sin
+  //      cámara siguen pudiendo instalar la app. codemagic.yaml lo comprueba en el APK.
+  editar(join(ANDROID, "app", "src", "main", "AndroidManifest.xml"), (t) => {
+    let out = t;
+    if (!out.includes('"android.permission.CAMERA"')) {
+      out = out.replace(/<\/manifest>\s*$/, '    <uses-permission android:name="android.permission.CAMERA" />\n</manifest>\n');
+    }
+    if (!out.includes('"android.hardware.camera"')) {
+      out = out.replace(/<\/manifest>\s*$/, '    <uses-feature android:name="android.hardware.camera" android:required="false" />\n</manifest>\n');
+    }
+    return out;
+  });
   //  b) El icono pequeño de la barra de estado (capacitor.config.json → LocalNotifications.smallIcon):
   //     blanco sobre transparente. Sin él, Android pinta una «i» genérica del sistema.
   //     Es la campana de Material Icons («notifications», licencia Apache 2.0).
@@ -179,9 +194,9 @@ if (existsSync(PLIST)) {
     CFBundleShortVersionString: VERSION_NAME,
     CFBundleVersion: BUILD_NUMBER,
     NSCameraUsageDescription:
-      "GBH usa la cámara solo si eliges hacerte una foto de perfil. La imagen se queda en tu cuenta y no se comparte.",
+      "GBH usa la cámara cuando tú lo eliges: para tu foto de perfil, para hacerle una foto a tu plato y calcular sus calorías, o para leer el código de barras de un producto. La foto del plato se analiza y no se guarda.",
     NSPhotoLibraryUsageDescription:
-      "GBH accede a tus fotos solo cuando eliges una como foto de perfil.",
+      "GBH accede a tus fotos solo cuando eliges una: como foto de perfil o para calcular las calorías de un plato.",
     NSPhotoLibraryAddUsageDescription:
       "GBH guarda en tu carrete las imágenes que decides descargar desde la app.",
     // Pasos del móvil (30-sep-2026): el podómetro de CoreMotion (@capgo/capacitor-pedometer). Sin

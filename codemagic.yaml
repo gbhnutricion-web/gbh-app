@@ -109,6 +109,9 @@ workflows:
       - name: Pasos · ACTIVITY_RECOGNITION (sensor en vivo)
         script: |
           grep -q "android.permission.ACTIVITY_RECOGNITION" android/app/build/outputs/diagnostico/permisos.txt
+      - name: Camara · CAMERA en el APK (escaner de codigo de barras, 28-nov)
+        script: |
+          grep -q "android.permission.CAMERA" android/app/build/outputs/diagnostico/permisos.txt
       - name: Pasos · sin alarmas exactas
         script: |
           ! grep -q "SCHEDULE_EXACT_ALARM\|USE_EXACT_ALARM" android/app/build/outputs/diagnostico/permisos.txt
