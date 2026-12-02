@@ -28,6 +28,7 @@ import { SemaforoDensidad, BotonDensidad, leerDensidad, escribirDensidad } from 
 import { TuDia } from "./TuDia";                                              // Kcal reales, fase 1
 import { FRACCIONES_MENOS, FRAC_MENOS_DEFECTO, fraccionValida, previstoToma, realToma, sumaItems } from "./kcalDia";
 import { QueComiste } from "./QueComiste";
+import { escanerDisponible } from "./codigoBarras";   // tour B4_comida: nombra el 📷 solo si hay cámara
 import { fotoDisponible, estadoFoto, leerMisPlatos, marcarPlato } from "./fotoIA";                          // 📸 en Inicio (MAESTRO-2026-1629)                                    // Kcal reales, fase 2: la hoja «¿Qué comiste?»
 import { _NUTRI_ING } from "./nutriIng";                                     // diccionario de alimentos (GENERADO, no editar)
 import { esDiaDeMedicion, ventanaKeys, proximoDiaMedicion } from "./ventanaMedicion"; // peso y medidas: miércoles + fin de semana (15-sep-2026)
@@ -3175,7 +3176,9 @@ function TutoCierre({nombre, boNombre, boColor, boEquipados, lang, onFin, sinPla
 }
 
 // Máquina de estados del tour (persistencia: localStorage gbh:tuto:{profileId})
-const TUTO_ORDEN=['B1_agua','B1_pasos','B1_sueno','B1_cierre','B2_objetivo','B2_racha',
+// B1_foto (2-dic-2026): el botón 📸 de Inicio, solo a quien lo tiene (el servidor lo da al plan de
+// pago y a la prueba); quien no lo tiene se lo salta. No se hace la foto: gasta la del día.
+const TUTO_ORDEN=['B1_agua','B1_pasos','B1_sueno','B1_foto','B1_cierre','B2_objetivo','B2_racha',
   // La 🛒 Lista de la compra va DESPUÉS de registrar el plato: antes obligaba
   // a salir de Platos diarios y volver a entrar (ida y vuelta que rompía el
   // ritmo). Ahora el bloque B4 es un solo movimiento: receta → registro → lista.
@@ -7410,6 +7413,7 @@ export function GBHApp(){
     return ()=>window.removeEventListener("gbh:fuentes",h);
   },[]);
   const tutoTapRef=useRef(false);
+  const fotoInicioRef=useRef(false);   // ¿sale el 📸 en Inicio? Lo escribe el efecto de fotoInicio (más abajo)
   const tutoIr=(p)=>{ try{ if(profile?.id) lsSet(`gbh:tuto:${profile.id}`,p); }catch{} setTutoPaso(p); };
   const tutoTerminar=()=>{ try{ if(profile?.id) lsSet(`gbh:tuto:${profile.id}`,'done'); }catch{} setTutoPaso(null); };
   // En iOS, quien no es Premium no tiene programación (vistaTienda): el tour se salta los pasos del
@@ -7417,11 +7421,12 @@ export function GBHApp(){
   // Desde el 11-nov el Estándar de Apple también la tiene.
   const tutoSinPlan = ES_IOS_NATIVO && profile?.plan!=='premium' && profile?.plan!=='standard';
   const tutoPasoValido=(p)=> (tutoSinPlan && /^B[34]_/.test(p)) ? 'B5_peso' : p;
+  const tutoSeSalta=(p)=> (tutoSinPlan && /^B[34]_/.test(p)) || (p==='B1_foto' && !fotoInicioRef.current);
   const tutoAvanzar=()=>{
     const i=TUTO_ORDEN.indexOf(tutoPaso);
     if(i<0) return;
     let j=i+1;
-    while(tutoSinPlan && TUTO_ORDEN[j] && /^B[34]_/.test(TUTO_ORDEN[j])) j++;
+    while(TUTO_ORDEN[j] && tutoSeSalta(TUTO_ORDEN[j])) j++;
     const sig=TUTO_ORDEN[j];
     if(!sig){ tutoTerminar(); return; }
     tutoIr(sig);
@@ -8994,10 +8999,21 @@ export function GBHApp(){
   // Una respuesta buena queda recordada por estadoFoto: no cuesta otra petición.
   useEffect(()=>{ let vivo=true;
     if(profile?.id && tab==="home" && !fotoInicio && fotoDisponible(typeof window!=='undefined'?window:null))
-      estadoFoto(GBH_SERVER_URL, getSesion()).then(d=>{ if(vivo) setFotoInicio(d&&d.ia ? d : false); });
+      // Un «sí» se guarda aunque ya se haya salido de Inicio (el tour, al retomarse, salta de pestaña
+      // antes de que llegue la respuesta y sus textos de 📸 se perdían); un «no» solo si se sigue aquí.
+      estadoFoto(GBH_SERVER_URL, getSesion()).then(d=>{ if(d&&d.ia) setFotoInicio(d); else if(vivo) setFotoInicio(false); });
     return ()=>{ vivo=false; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[profile?.id, tab]);
+  fotoInicioRef.current=!!fotoInicio;
+  // Tour, paso B1_foto: si el 📸 no ha salido (sin plan de pago, foto cerrada o sin red), el paso se
+  // salta solo. Se espera un poco: la respuesta del servidor puede llegar después de entrar en el paso.
+  useEffect(()=>{
+    if(tutoPaso!=='B1_foto' || fotoInicio) return;
+    const id=setTimeout(()=>{ if(!fotoInicioRef.current) tutoAvanzar(); },2500);
+    return ()=>clearTimeout(id);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[tutoPaso, fotoInicio]);
   const tomasHoy = React.useMemo(()=>{
     if(!planTomas) return null;
     const dowJS=new Date(hoyKey+"T12:00:00").getDay(); const d=String(dowJS===0?7:dowJS);
@@ -10971,6 +10987,7 @@ export function GBHApp(){
           B1_agua:{sel:'agua',tx:EN?'This is your day-to-day. Let’s start easy: have you drunk water? Tap it.':'Esto es tu día a día. Empecemos por lo fácil: ¿has bebido agua? Tócalo.'},
           B1_pasos:{sel:'pasos',tx:EN?'Now your steps: add them as you move those legs.':'Ahora tus pasos: súmalos cuando muevas las patas.'},
           B1_sueno:{sel:'sueno',tx:EN?'And sleep: tick it if you slept well.':'Y el sueño: márcalo si has dormido bien.'},
+          B1_foto:{sel:'foto',next:true,tx:EN?'And if you eat something that isn’t on your plan, snap your plate here: I estimate what it has and log it in your day. No need to try it now.':'Y si comes algo que no está en tu plan, hazle una foto al plato aquí: calculo lo que lleva y lo apunto en tu día. No hace falta probarlo ahora.'},
           B1_cierre:{sel:null,next:true,tx:EN?'You don’t need to complete everything today — what matters is starting. Tomorrow this fills itself in with your real day.':'Hoy no hace falta completarlo todo — lo importante es empezar. Mañana esto se rellena solo con tu día real.'},
           B2_objetivo:{sel:'objetivo',tx:EN?'Here, inside Progress, lives your goal. Let’s set it: fill in your details and hit calculate — I’ll handle the maths.':'Aquí, dentro de Progreso, vive tu objetivo. Vamos a ponerlo: rellena tus datos y pulsa calcular — de las cuentas me encargo yo.'},
           B2_racha:{sel:'objetivo',racha:true,tx:(kcalObj?(EN?`${kcalObj} kcal a day to get there in about 3 months. `:`${kcalObj} kcal al día para llegar en unos 3 meses. `):'')+(EN?'Will you commit to logging a few days in a row? Pick your goal — and if you miss a day, nothing happens: that’s what pauses are for.':'¿Te comprometes a registrar unos días seguidos? Elige tu meta — y si fallas un día no pasa nada, para eso están las pausas.')},
@@ -10979,11 +10996,12 @@ export function GBHApp(){
           B3_generar:{sel:'plan-zona',tx:EN?'Set your calorie split and how often you cook if you like, and press GUARDAR Y GENERAR at the bottom.':'Ajusta el reparto de calorías y cuántas veces cocinas si quieres, y pulsa GUARDAR Y GENERAR abajo del todo.'},
           B3_listo:{sel:'plan-zona',next:true,tx:EN?'Done. And if something doesn’t convince you, you can regenerate it or swap recipes for free while the trial lasts: it’s on the house.':'Hecha. Y si algo no te convence, puedes regenerarla o cambiar recetas gratis mientras dure la prueba: invita la casa.'},
           B4_receta:{sel:'plan-zona',tx:EN?'Go into 🍽️ Daily Meals and open one of today’s recipes.':'Entra en 🍽️ Platos diarios y abre una receta de hoy.'},
-          B4_info:{sel:'plan-zona',next:true,tx:EN?'The amounts already come adjusted to YOUR portion. From here you can swap it for free during the trial, save it to favourites or discard it.':'Las cantidades ya vienen ajustadas a TU ración. Desde aquí puedes cambiarla gratis durante la prueba, guardarla en favoritas o quitarla.'},
+          B4_info:{sel:'plan-zona',next:true,tx:EN?'The amounts already come adjusted to YOUR portion. Some lunches and dinners come as a dish + side, or as a first and second course: you swap each part on its own. From here you can swap it for free during the trial, save it to your book or mark that you don’t like it.':'Las cantidades ya vienen ajustadas a TU ración. Algunas comidas y cenas vienen como plato + guarnición, o con primero y segundo: cada parte se cambia por separado. Desde aquí puedes cambiarla gratis durante la prueba, guardarla en tu recetario o marcar que no te gusta.'},
           B4_lista:{sel:'plan-zona',tx:EN?'Last thing here: open the 🛒 Shopping List. It builds itself from your week — tick off ingredients as you shop.':'Y lo último de tu plan: entra en la 🛒 Lista de la compra. Se hace sola con tu semana — marca los ingredientes mientras compras.'},
-          B4_comida:{sel:'plan-zona',tx:EN?'Go back to 🍽️ Daily Meals and log today’s meal with one of the 5 states (followed · less · added · swapped · skipped). It doesn’t need to be perfect. Log what you actually did: what counts is logging, not complying. An average day, logged, is worth more than a perfect day unlogged. At the bottom, «Your day» shows the calories you have logged against your plan.':'Vuelve atrás a 🍽️ Platos diarios y marca tu comida de hoy con uno de los 5 estados (seguida · menos · añadí · la cambié · me la salté). No hace falta que salga perfecto. Marca lo que has hecho de verdad: lo que cuenta es registrar, no cumplir. Un día regular, registrado, vale más que un día perfecto sin registrar. Abajo del todo, «Tu día» te enseña las kcal que llevas frente a tu programación.'},
+          B4_comida:{sel:'plan-zona',tx:EN?`Go back to 🍽️ Daily Meals and log today’s meal with one of the 5 states (followed · less · added · swapped · skipped). It doesn’t need to be perfect: what counts is logging what you actually did, not complying. If you ate something else, «swapped» lets you search for it${escanerDisponible()?', scan its barcode 📷':''}${fotoInicio?' or snap it 📸':''}. At the bottom, «Your day» shows the calories you have logged against your plan.`:`Vuelve atrás a 🍽️ Platos diarios y marca tu comida de hoy con uno de los 5 estados (seguida · menos · añadí · la cambié · me la salté). No hace falta que salga perfecto: lo que cuenta es registrar lo que has hecho de verdad, no cumplir. Si comiste otra cosa, «la cambié» te deja buscarla${escanerDisponible()?', escanear su código 📷':''}${fotoInicio?' o hacerle una foto 📸':''}. Abajo del todo, «Tu día» te enseña las kcal que llevas frente a tu programación.`},
           B5_peso:{sel:null,next:true,tx:(EN?`I already have today’s weight from sign-up${pesoUlt?` (${pesoUlt} kg)`:''}. Here you’ll see the trend; up top you switch between Weight, Goal and Ranking. The scale opens on Wednesdays and at the weekend. A tip: weigh yourself always at the same time, fasted — and look at the line over several weeks, never a single day.`:`Tu peso de hoy ya lo tengo del registro${pesoUlt?` (${pesoUlt} kg)`:''}. Aquí verás la evolución; arriba cambias entre Peso, Objetivo y Ranking. La báscula se abre los miércoles y el fin de semana. Un consejo: pésate siempre a la misma hora, en ayunas — y mira la línea de varias semanas, nunca un solo día.`)},
-          B6_recetas:{sel:null,next:true,tx:tutoSinPlan?(EN?'Here is the GBH recipe of the day, with its ingredients and how to make it; the ones you save stay in My recipe book.':'Aquí tienes la receta del día de GBH, con sus ingredientes y su preparación; las que guardes se quedan en Mi recetario.'):EN?'The whole GBH recipe book. Search, open, and save the ones you like with the star — yours live in Favourites.':'Todo el recetario GBH. Busca, abre, y guarda las que te gusten con la estrella — las tuyas quedan en Favoritas.'},
+          B6_recetas:{sel:null,next:true,tx:(tutoSinPlan?(EN?'Here is the GBH recipe of the day, with its ingredients and how to make it; the ones you save stay in My recipe book.':'Aquí tienes la receta del día de GBH, con sus ingredientes y su preparación; las que guardes se quedan en Mi recetario.'):EN?'The whole GBH recipe book. Search, open, and save the ones you like with 📖 Save — they stay in My book.':'Todo el recetario GBH. Busca, abre, y guarda las que te gusten con 📖 Guardar — se quedan en Mi recetario.')
+            +(fotoInicio?(EN?' Your photos have their own corner, «My photo dishes»: tap ⭐ on one and I’ll turn it into a recipe.':' Tus fotos tienen su rincón, «Mis platos de fotos»: toca ⭐ en una y la convierto en receta.'):'')},
           B7_consulta:{sel:null,next:true,tx:ES_IOS_NATIVO?(profile?.plan==='premium'
             ?(EN?'This tab is you: your profile up top and, right below, the direct line to Alejandro: your consultation, weekly follow-up and his WhatsApp. Further down, your settings: reminders, sounds, language and PIN.':'Esta pestaña eres tú: arriba tu perfil y, justo debajo, la línea directa con Alejandro: tu consulta, el seguimiento semanal y su WhatsApp. Más abajo tienes tus ajustes: avisos, sonidos, idioma y PIN.')
             :(EN?'This tab is you: your profile up top and, further down, your settings: reminders, sounds, language and PIN.':'Esta pestaña eres tú: arriba tu perfil y, más abajo, tus ajustes: avisos, sonidos, idioma y PIN.'))
@@ -10991,6 +11009,7 @@ export function GBHApp(){
           B8_ranking:{sel:null,next:true,tx:EN?`And here, inside Progress, is the whole flock. Your ${bn} competes with its XP. No pressure — the ranking is the least of it; your week is what matters.`:`Y aquí, dentro de Progreso, el rebaño entero. Tu ${bn} compite con su XP. Sin presión — el ranking es lo de menos; tu semana es lo de más.`},
         };
         const TD=D[tutoPaso]; if(!TD) return null;
+        if(tutoPaso==='B1_foto' && !fotoInicio) return null;   // sin 📸 el paso se salta solo (efecto de B1_foto)
         return(
           <TutorialOverlay targetSel={TD.sel} texto={TD.tx} lang={lang} boNombre={bn}
             avatar={<Sheep estado="feliz" equipados={boEquipados} color={boColor} size={48}/>}
@@ -11658,7 +11677,7 @@ export function GBHApp(){
             </React.Suspense>
           )}
           {fotoInicio&&(
-            <button onClick={abrirFotoInicio} className="stagger-in" style={{animationDelay:escalon(0),width:"100%",boxSizing:"border-box",
+            <button data-tuto="foto" onClick={()=>{ if(tutoPaso==='B1_foto'){ tutoAvanzar(); return; } abrirFotoInicio(); }} className="stagger-in" style={{animationDelay:escalon(0),width:"100%",boxSizing:"border-box",
               display:"flex",alignItems:"center",gap:14,padding:"14px 16px",marginBottom:12,borderRadius:20,cursor:"pointer",textAlign:"left",
               background:`linear-gradient(135deg,${T.g1},${T.g2})`,border:`3px solid ${T.g3}`,boxShadow:`0 6px 0 ${T.g3}`,color:T.wh}}>
               <span style={{fontSize:34,lineHeight:1}}>📸</span>
