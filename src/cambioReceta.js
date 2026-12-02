@@ -57,6 +57,7 @@ export function permitidasDePlanes(planes, toma) {
 
 const catBucket = (r) => {
   const c = String(r.categoria || r.Categoria || r['categoría'] || '').toLowerCase();
+  if (/guarnici/.test(c)) return 'g';                 // 2-dic-2026: su propia franja
   if (/comida|cena/.test(c)) return 'cd';
   if (/desayuno|almuerzo|merienda/.test(c)) return 'dam';
   return null;
@@ -92,7 +93,7 @@ export function elegirRecetaCambio({ recetas, actual, ancla = null, toma, permit
   const ref = ancla || actual || {};
   const tipoRef = String(ref.tipo || '');
   const perfilRef = perfilReceta(ref);
-  const bucket = (toma === 'Comida' || toma === 'Cena') ? 'cd' : 'dam';
+  const bucket = toma === 'Guarnición' ? 'g' : (toma === 'Comida' || toma === 'Cena') ? 'cd' : 'dam';
   const hayCategorias = lista.some((r) => catBucket(r) !== null);   // red por si faltara el dato
   const nom = (r) => normNombreCambio(r.nombre || r.nombre_receta || '');
   const escala = (r) => {
@@ -162,6 +163,7 @@ export function rolPlatoMenu(etiquetas, i) {
   if (et === '2º') return 'segundo';
   if (et === 'Postre') return 'postre';
   if (et === 'Plato') return 'principal';
+  if (et === 'Guarnición') return 'guarnicion';   // 2-dic-2026: «Plato + Guarnición»
   return i === 0 ? 'entrante' : 'segundo';      // sin etiquetas: el menú clásico
 }
 
@@ -170,6 +172,9 @@ export function rolPlatoMenu(etiquetas, i) {
 export function listasPlatoMenu(planes, rol) {
   const c = cambioReciente(planes);
   if (rol === 'postre') return { permitidas: comoSet(c && c.ligera), entrantes: null };
+  // Guarnición (2-dic-2026): solo de la lista 'guarnicion' del servidor; sin
+  // ella (planes de antes) no se ofrece nada, nunca un plato principal.
+  if (rol === 'guarnicion') return { permitidas: comoSet((c && c.guarnicion) || []), entrantes: null };
   return { permitidas: comoSet(c && c.principal), entrantes: rol === 'entrante' ? comoSet(c && c.entrante) : null };
 }
 
@@ -189,11 +194,12 @@ export function elegirPlatoMenu({ rol, entrantes = null, otro = null, rechazada 
   const encaja = rol === 'entrante' ? (entrantes ? (r) => entrantes.has(idReceta(r)) : (r) => TIPOS_ENTRANTE.has(tipo(r)))
     : rol === 'segundo' ? (r) => !TIPOS_ENTRANTE.has(tipo(r))
     : rol === 'postre' ? (r) => tipo(r) === 'Postre'
+    : rol === 'guarnicion' ? (r) => /guarnici/i.test(String(r.categoria || r.Categoria || ''))
     : () => true;
   const nomOtro = normNombreCambio(otro);
   const veta = (r) => rechazada(r) || !encaja(r)
     || (!!nomOtro && normNombreCambio(r.nombre || r.nombre_receta) === nomOtro);
-  const toma = rol === 'postre' ? 'Merienda' : 'Comida';
+  const toma = rol === 'postre' ? 'Merienda' : rol === 'guarnicion' ? 'Guarnición' : 'Comida';
   if (rol === 'segundo') {
     const proteica = elegirRecetaCambio({ ...resto, toma, rechazada: (r) => veta(r) || !esProteica(r) });
     if (proteica.receta) return proteica;
@@ -213,10 +219,14 @@ export function recomponerMenu(celda, i, plato) {
   const et = (Array.isArray(celda.etiquetas) && celda.etiquetas.length >= 2) ? celda.etiquetas : ['1º', '2º'];
   const [a, b] = platos;
   const na = a.Nombre_Receta || '', nb = b.Nombre_Receta || '';
+  // «Plato + Guarnición» se nombra como el servidor: «Plato + guarnición».
+  const nombre = et[1] === 'Guarnición'
+    ? `${na} + ${nb.charAt(0).toLowerCase()}${nb.slice(1)}`
+    : `${et[0]} ${na} · ${et[1]} ${nb}`;
   return {
     ...celda,
-    Nombre_Receta: `${et[0]} ${na} · ${et[1]} ${nb}`,
-    Tipo: (et[1] === 'Postre' ? a.Tipo : b.Tipo) || '',
+    Nombre_Receta: nombre,
+    Tipo: ((et[1] === 'Postre' || et[1] === 'Guarnición') ? a.Tipo : b.Tipo) || '',
     Calorias_Totales: Math.round(numero(a.Calorias_Totales) + numero(b.Calorias_Totales)),
     Proteinas_g: decima(numero(a.Proteinas_g) + numero(b.Proteinas_g)),
     Hidratos_g: decima(numero(a.Hidratos_g) + numero(b.Hidratos_g)),

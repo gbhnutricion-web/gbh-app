@@ -325,6 +325,31 @@ export const CASOS = [
     igual([mismo.Nombre_Receta, mismo.Calorias_Totales, mismo.Proteinas_g, mismo.Ingredientes, mismo.Instrucciones],
       [CELDA.Nombre_Receta, CELDA.Calorias_Totales, CELDA.Proteinas_g, CELDA.Ingredientes, CELDA.Instrucciones], 'recomponer sin cambiar nada');
   } },
+  // ── Plato + Guarnición (2-dic-2026) ──
+  { que: 'guarnición: su rol, su lista del servidor y nunca un plato principal', prueba: () => {
+    igual([0, 1].map((i) => rolPlatoMenu(['Plato', 'Guarnición'], i)), ['principal', 'guarnicion']);
+    const G = (id, nombre, kc, extra = {}) => R(id, nombre, 'Vegana', { categoria: 'Guarnición', calorias: kc,
+      proteinas_g: 3, hidratos_g: 30, grasas_g: 5, ...extra });
+    const recetas = [...MENU, G('G1', 'Patata cocida', 200), G('G2', 'Boniato asado', 200),
+      G('G3', 'Brócoli al vapor', 96), G('G4', 'Cuscús', 233)];
+    const actual = { nombre: 'Patata cocida', tipo: 'Vegana', calorias: 200, proteinas_g: 4, hidratos_g: 34, grasas_g: 5.2, kcal_objetivo: 200 };
+    const planes = [{ fecha_gen: '2026-12-05T10:00:00Z', plan_json: { cambio_receta: { v: 1, principal: ['S1'], guarnicion: ['G1', 'G2', 'G3'] } } }];
+    const { permitidas } = listasPlatoMenu(planes, 'guarnicion');
+    const salen = new Set();
+    for (let i = 0; i < 40; i++) {
+      const r = elegirPlatoMenu({ rol: 'guarnicion', recetas, actual, permitidas, otro: 'Pollo al curry', azar: () => i / 40 });
+      salen.add(r.receta && r.receta.id_receta);
+    }
+    igual([...salen], ['G2'], 'G1 es la actual, G3 no escala (96 kcal para 200), G4 no está en la lista');
+    igual([...listasPlatoMenu([], 'guarnicion').permitidas], [], 'sin lista: nada, nunca un plato');
+    igual(elegirPlatoMenu({ rol: 'guarnicion', recetas, actual, permitidas: new Set() }).motivo, 'sin_alternativa');
+  } },
+  { que: 'guarnición: la celda se nombra «Plato + guarnición», como el servidor', prueba: () => {
+    const celda = { ...CELDA, etiquetas: ['Plato', 'Guarnición'] };
+    const c = recomponerMenu(celda, 1, { Nombre_Receta: 'Boniato asado', Tipo: 'Vegana', Calorias_Totales: 200 });
+    igual(c.Nombre_Receta, `${CELDA.platos[0].Nombre_Receta} + boniato asado`);
+    igual(c.Tipo, CELDA.platos[0].Tipo, 'el tipo (color) de la celda es el del plato, como en el servidor');
+  } },
   { que: 'menú con postre: el tipo de la celda es el del plato; sin etiquetas, «1º» y «2º»', prueba: () => {
     const conPostre = { ...CELDA, etiquetas: ['Plato', 'Postre'] };
     const c = recomponerMenu(conPostre, 1, { Nombre_Receta: 'Tarta de queso', Tipo: 'Postre', Calorias_Totales: 250 });
