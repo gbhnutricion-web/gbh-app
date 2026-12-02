@@ -8999,7 +8999,9 @@ export function GBHApp(){
   // Una respuesta buena queda recordada por estadoFoto: no cuesta otra petición.
   useEffect(()=>{ let vivo=true;
     if(profile?.id && tab==="home" && !fotoInicio && fotoDisponible(typeof window!=='undefined'?window:null))
-      estadoFoto(GBH_SERVER_URL, getSesion()).then(d=>{ if(vivo) setFotoInicio(d&&d.ia ? d : false); });
+      // Un «sí» se guarda aunque ya se haya salido de Inicio (el tour, al retomarse, salta de pestaña
+      // antes de que llegue la respuesta y sus textos de 📸 se perdían); un «no» solo si se sigue aquí.
+      estadoFoto(GBH_SERVER_URL, getSesion()).then(d=>{ if(d&&d.ia) setFotoInicio(d); else if(vivo) setFotoInicio(false); });
     return ()=>{ vivo=false; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[profile?.id, tab]);
