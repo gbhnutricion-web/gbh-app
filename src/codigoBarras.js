@@ -31,7 +31,60 @@ export function codigoValido(s) {
 export function urlProducto(codigo) {
   const c = limpiarCodigo(codigo);
   return `https://world.openfoodfacts.org/api/v2/product/${c}.json`
-    + '?fields=code,product_name,product_name_es,generic_name_es,brands,serving_quantity,nutriments';
+    + '?fields=code,product_name,product_name_es,generic_name_es,brands,serving_quantity,nutriments,nutriscore_grade,nova_group';
+}
+
+// Nota del producto (anexo 10 de MAESTRO-2026-1685, idea de Yuka y MyRealFood): Nutri-Score (a-e) y grado
+// de procesado NOVA (1-4), tal como los trae Open Food Facts. Sin dato, null: no se inventa nada.
+export function notaProducto(json) {
+  const p = (json && json.product) || {};
+  const ns = String(p.nutriscore_grade || '').toLowerCase();
+  const nova = parseInt(p.nova_group, 10);
+  return {
+    nutriscore: /^[a-e]$/.test(ns) ? ns : null,
+    nova: nova >= 1 && nova <= 4 ? nova : null,
+  };
+}
+export const notaMala = (prod) => !!prod && (prod.nutriscore === 'd' || prod.nutriscore === 'e' || prod.nova === 4);
+
+// Una receta GBH parecida al producto, solo cuando su nota es mala: se buscan en el nombre del producto
+// dos palabras juntas («crema de cacao») antes que una sola, salvo las ambiguas («crema» daría cremas de
+// verdura), y siempre con la primera palabra por delante. De las que encajan, la de menos kcal por ración.
+const nrm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const sing = (w) => (w.length > 5 && w.endsWith('es') ? w.slice(0, -2) : w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w);
+const VACIAS = new Set(['sabor', 'original', 'clasico', 'clasica', 'pack', 'light', 'zero', 'natural', 'receta', 'tradicional',
+  'estilo', 'mini', 'maxi', 'extra', 'premium', 'gourmet', 'ecologico', 'ecologica', 'azucar', 'azucares', 'sin', 'con', 'para',
+  'tipo', 'formato', 'familiar', 'unidades', 'paquete', 'bolsa', 'gramos', 'integral', 'hacendado', 'producto']);
+const AMBIGUAS = new Set(['crema', 'salsa', 'bebida', 'preparado', 'mezcla', 'base', 'masa', 'relleno', 'snack', 'postre']);
+const palabras = (s) => nrm(s).split(/[^a-zñ]+/).filter((w) => w.length >= 4 && !VACIAS.has(w)).map(sing);
+
+export function alternativaGBH(prod, recetas) {
+  if (!notaMala(prod)) return null;
+  const lista = Array.isArray(recetas) ? recetas : Object.values(recetas || {});
+  if (!lista.length) return null;
+  const marca = new Set(palabras(prod.marca));
+  const ws = palabras(prod.nombre).filter((w) => !marca.has(w));
+  if (!ws.length) return null;
+  const idx = lista.map((r) => ({ r, w: new Set(palabras(r.nombre || r.nombre_receta || r.Nombre_Receta)) }))
+    .filter((x) => x.w.size && Number(x.r.calorias ?? x.r.Calorias_Totales) > 0);
+  const mejor = (filtro) => {
+    const c = idx.filter(filtro).map((x) => x.r);
+    c.sort((a, b) => Number(a.calorias ?? a.Calorias_Totales) - Number(b.calorias ?? b.Calorias_Totales)
+      || String(a.nombre || '').localeCompare(String(b.nombre || '')));
+    return c[0] || null;
+  };
+  // Manda la primera palabra con contenido, que en español nombra el producto («Galletas digestive chocolate
+  // con leche» son galletas, no arroz con leche): sus parejas, luego ella sola, y solo después el resto.
+  const pruebas = [];
+  for (let j = 1; j < Math.min(ws.length, 3); j++) pruebas.push([ws[0], ws[j]]);
+  if (!AMBIGUAS.has(ws[0])) pruebas.push([ws[0]]);
+  for (let i = 1; i + 1 < Math.min(ws.length, 3); i++) pruebas.push([ws[i], ws[i + 1]]);
+  for (const w of ws.slice(1, 3)) if (!AMBIGUAS.has(w)) pruebas.push([w]);
+  for (const p of pruebas) {
+    const r = mejor((x) => p.every((w) => x.w.has(w)));
+    if (r) return r;
+  }
+  return null;
 }
 
 // Respuesta de Open Food Facts → producto listo para apuntar, o el motivo por el que no.
@@ -55,6 +108,7 @@ export function leerProducto(json, codigo) {
     nombre: nombre || 'Producto sin nombre', marca,
     k: r1(k), p: r1(pr), h: r1(hc), g: r1(gr),
     porcion: porcion >= 1 && porcion <= 1000 ? Math.round(porcion) : null,
+    ...notaProducto(json),
   };
 }
 

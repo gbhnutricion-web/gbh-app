@@ -1,6 +1,6 @@
 import React from "react";
 import { createPortal } from "react-dom";
-import { limpiarCodigo, codigoValido, urlProducto, leerProducto, itemDesdeProducto } from "./codigoBarras";
+import { limpiarCodigo, codigoValido, urlProducto, leerProducto, itemDesdeProducto, alternativaGBH } from "./codigoBarras";
 
 // ─── Escáner de código de barras (MAESTRO-2026-1627) ───────────────────────────
 // Se abre desde «¿Qué comiste?». Cámara trasera → código → Open Food Facts → gramos → ítem.
@@ -29,7 +29,12 @@ async function crearDetector() {
   return new BarcodeDetector({ formats: FORMATOS });
 }
 
-export function Escaner({ T, lang, onAnadir, onCerrar }) {
+// Nota del producto (anexo 10 de MAESTRO-2026-1685): colores oficiales del Nutri-Score y nombre del grado NOVA.
+const NS_COLOR = { a: '#038141', b: '#85BB2F', c: '#FECB02', d: '#EE8100', e: '#E63E11' };
+const NOVA_ES = { 1: 'sin procesar', 2: 'ingrediente culinario', 3: 'procesado', 4: 'ultraprocesado' };
+const NOVA_EN = { 1: 'unprocessed', 2: 'culinary ingredient', 3: 'processed', 4: 'ultra-processed' };
+
+export function Escaner({ T, lang, onAnadir, onCerrar, recetas = null }) {
   const EN = lang === 'en';
   const videoRef = React.useRef(null);
   const streamRef = React.useRef(null);
@@ -112,6 +117,7 @@ export function Escaner({ T, lang, onAnadir, onCerrar }) {
   const g = parseFloat(String(gramos).replace(',', '.'));
   const gOk = g > 0 && g <= 3000;
   const kcalPorcion = prod && gOk ? Math.round(prod.k * g / 100) : null;
+  const alt = React.useMemo(() => (prod ? alternativaGBH(prod, recetas) : null), [prod, recetas]);
 
   const btn = { fontFamily: FT, fontWeight: 900, fontSize: 13, padding: '11px 12px', borderRadius: 13, cursor: 'pointer', border: '2px solid rgba(255,255,255,0.12)', background: 'transparent', color: T.t2, flex: 1 };
   const btnOk = { ...btn, border: `3px solid ${T.g3}`, background: `linear-gradient(135deg,${T.g1},${T.g2})`, color: T.wh, boxShadow: `0 4px 0 ${T.g3}` };
@@ -137,6 +143,15 @@ export function Escaner({ T, lang, onAnadir, onCerrar }) {
             <div style={{ fontSize: 14, fontWeight: 900, fontFamily: FT }}>{prod.nombre}</div>
             {prod.marca && <div style={{ fontSize: 11.5, color: T.t2, fontFamily: FD }}>{prod.marca}</div>}
             <div style={{ fontSize: 11.5, color: T.t2, fontFamily: FD, marginTop: 4 }}>{EN ? 'Per 100 g' : 'Por 100 g'}: <b style={{ color: T.t1 }}>{Math.round(prod.k)} kcal</b> · P {prod.p} · H {prod.h} · G {prod.g}</div>
+            {(prod.nutriscore || prod.nova) && (
+              <div data-nota style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 7, flexWrap: 'wrap' }}>
+                {prod.nutriscore && <span title="Nutri-Score" style={{ font: `900 11px ${FT}`, color: '#fff', background: NS_COLOR[prod.nutriscore], borderRadius: 7, padding: '2px 7px', letterSpacing: '0.04em' }}>Nutri-Score {prod.nutriscore.toUpperCase()}</span>}
+                {prod.nova && <span style={{ font: `800 11px ${FD}`, color: prod.nova === 4 ? '#FFB199' : T.t2 }}>NOVA {prod.nova} · {(EN ? NOVA_EN : NOVA_ES)[prod.nova]}</span>}
+              </div>)}
+            {alt && (
+              <div data-alt style={{ marginTop: 8, padding: '7px 10px', borderRadius: 10, background: 'rgba(45,155,90,0.12)', border: '1px solid rgba(45,155,90,0.35)', fontSize: 11.5, fontFamily: FD, color: T.t2, lineHeight: 1.4 }}>
+                💡 {EN ? 'A similar homemade option in your recipe book, for another day:' : 'Para otro día, en tu recetario hay una opción casera parecida:'} <b style={{ color: T.t1 }}>{alt.nombre || alt.nombre_receta}</b> · {Math.round(Number(alt.calorias ?? alt.Calorias_Totales))} kcal {EN ? 'per serving' : 'por ración'}
+              </div>)}
             <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 10, flexWrap: 'wrap' }}>
               <input value={gramos} onChange={(e) => setGramos(e.target.value)} type="number" inputMode="decimal" style={{ ...inputSty, width: 96 }} aria-label={EN ? 'grams' : 'gramos'} />
               <span style={{ fontSize: 12.5, fontWeight: 800, fontFamily: FT }}>g</span>

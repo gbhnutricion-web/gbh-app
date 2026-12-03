@@ -3,6 +3,8 @@ import { createPortal } from "react-dom";
 import { kcalItem, sumaItems, fmtKcal, num } from "./kcalDia";
 import { escanerDisponible } from "./codigoBarras";
 import { fotoDisponible, estadoFoto, avisarGuardado, leerMisPlatos } from "./fotoIA";
+import { leerFrase } from "./textoLibre";          // ✍️ «2 huevos y una tostada» (anexo 10 de MAESTRO-2026-1685)
+import { loDeSiempre } from "./loDeSiempre";       // 🕘 lo de ayer y lo que más se repite en esta toma (ídem)
 // El escáner (cámara + lector) se descarga solo al pulsar 📷 (MAESTRO-2026-1627).
 const Escaner = React.lazy(() => import("./Escaner").then((m) => ({ default: m.Escaner })));
 const FotoPlato = React.lazy(() => import("./FotoPlato").then((m) => ({ default: m.FotoPlato })));
@@ -52,7 +54,7 @@ function buscar(q, recetas, nutri, estado) {
   return grupos;
 }
 
-export function QueComiste({ T, lang, toma, modo = 'sustituir', estado, cargarRecetas, nutri, inicial = [], onGuardar, onCerrar, fotoIA = null, abrirFoto = false }) {
+export function QueComiste({ T, lang, toma, modo = 'sustituir', estado, cargarRecetas, nutri, inicial = [], onGuardar, onCerrar, fotoIA = null, abrirFoto = false, cargarRecientes = null, dia = null }) {
   const EN = lang === 'en';
   const [q, setQ] = React.useState('');
   const [items, setItems] = React.useState(() => (Array.isArray(inicial) ? inicial.map((x) => ({ ...x })) : []));
@@ -95,6 +97,17 @@ export function QueComiste({ T, lang, toma, modo = 'sustituir', estado, cargarRe
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const grupos = React.useMemo(() => buscar(q, recetas, nutri, estado), [q, recetas, nutri, estado]);
+  // ✍️ Una frase («2 huevos y una tostada») se lee con el diccionario, sin IA; si no parece frase, null.
+  const frase = React.useMemo(() => leerFrase(q, nutri), [q, nutri]);
+  // 🕘 Lo de siempre: combinaciones ya apuntadas en ESTA toma (ayer primero). Solo con el buscador vacío.
+  const [recientes, setRecientes] = React.useState([]);
+  React.useEffect(() => {
+    let vivo = true;
+    if (typeof cargarRecientes === 'function' && dia) {
+      Promise.resolve(cargarRecientes()).then((filas) => { if (vivo) setRecientes(loDeSiempre(filas || [], toma, dia)); }).catch(() => {});
+    }
+    return () => { vivo = false; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const total = sumaItems(items);
   const tomaTxt = (TOMA_LBL[EN ? 'en' : 'es'][toma]) || toma;
   // Tres modos: 'sustituir' (🔄 la cambié: qué comiste EN VEZ de la receta), 'anadir' (➕ añadí: qué
@@ -138,7 +151,7 @@ export function QueComiste({ T, lang, toma, modo = 'sustituir', estado, cargarRe
           <span style={{ fontSize: 11, color: T.t2, fontFamily: FD }}>{total.conMacros ? `P ${Math.round(total.p)} · H ${Math.round(total.h)} · G ${Math.round(total.g)}` : (EN ? 'no macros (kcal by hand)' : 'sin macros (kcal a mano)')}</span>
         </div>
         <div style={{ marginTop: 8, display: 'flex', gap: 6 }}>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={EN ? 'Search… (chicken, egg, pasta)' : 'Buscar… (pechuga, huevo, pasta)'} autoComplete="off" style={{ ...inputSty, flex: 1, width: 'auto', minWidth: 0 }} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={EN ? 'Search or type «2 eggs, toast»' : 'Busca o escribe «2 huevos y pan»'} autoComplete="off" style={{ ...inputSty, flex: 1, width: 'auto', minWidth: 0 }} />
           {conEscaner && <button onClick={() => setEscaner(true)} aria-label={EN ? 'Scan barcode' : 'Escanear código de barras'} title={EN ? 'Scan barcode' : 'Escanear código de barras'} style={{ ...btn, flex: '0 0 auto', padding: '8px 12px', fontSize: 18, color: T.t1 }}>📷</button>}
           {fotoEst && <button onClick={() => setFoto(true)} aria-label={EN ? 'Photo of your plate' : 'Foto de tu plato'} title={EN ? 'Photo of your plate' : 'Foto de tu plato'} style={{ ...btn, flex: '0 0 auto', padding: '8px 12px', fontSize: 18, color: T.t1 }}>📸</button>}
         </div>
@@ -165,6 +178,31 @@ export function QueComiste({ T, lang, toma, modo = 'sustituir', estado, cargarRe
                 <button onClick={() => quitar(i)} aria-label={EN ? 'Remove' : 'Quitar'} style={{ font: `900 13px ${FT}`, width: 28, height: 28, borderRadius: 8, border: '1.5px solid rgba(255,255,255,0.18)', background: 'transparent', color: T.t2, cursor: 'pointer' }}>✕</button>
               </div>); })}
           </>)}
+          {frase && (frase.items.length > 0 || frase.noEntendido.length > 0) && (<>
+            <div style={{ fontSize: 10, color: T.au1, fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.1em', marginTop: 6, fontFamily: FT }}>✍️ {EN ? 'As you wrote it' : 'Tal cual lo escribes'}</div>
+            <div data-frase style={{ padding: '8px 10px', borderRadius: 11, background: 'rgba(255,255,255,0.04)', border: '1.5px solid rgba(255,255,255,0.10)' }}>
+              {frase.items.map((x, i) => (
+                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12, fontFamily: FD, padding: '2px 0' }}>
+                  <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><b style={{ fontFamily: FT }}>{x.n}</b> <span style={{ color: T.t3 }}>· {cantTxt(x)}</span></span>
+                  <span style={{ fontWeight: 900, fontFamily: FT, whiteSpace: 'nowrap', color: T.g2 }}>{fmtKcal(kcalItem(x).kcal, lang)} kcal</span>
+                </div>))}
+              {frase.noEntendido.map((t, i) => (
+                <div key={'n' + i} style={{ fontSize: 11, color: T.t3, fontFamily: FD, padding: '2px 0' }}>{EN ? `Not found: «${t}». Search it below or add it by hand.` : `No encuentro «${t}»: búscalo aparte o apúntalo a mano.`}</div>))}
+              {frase.items.length > 0 && (
+                <button onClick={() => { setItems((xs) => [...xs, ...frase.items.map((x) => ({ ...x }))]); setQ(''); }} style={{ ...btn, width: '100%', marginTop: 6, color: T.t1, border: `2px solid ${T.g2}` }}>
+                  ＋ {EN ? 'Add all' : 'Añadir todo'} · {fmtKcal(sumaItems(frase.items).kcal, lang)} kcal</button>)}
+            </div>
+          </>)}
+          {!q.trim() && recientes.length > 0 && (<>
+            <div style={{ fontSize: 10, color: T.au1, fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.1em', marginTop: 6, fontFamily: FT }}>🕘 {EN ? 'Your usual' : 'Lo de siempre'}</div>
+            {recientes.map((rc, i) => { const s2 = sumaItems(rc.items); return (
+              <button key={'rc' + i} data-reciente={rc.ayer ? 'ayer' : rc.veces} onClick={() => setItems((xs) => [...xs, ...rc.items.map((x) => ({ ...x }))])} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 11, background: 'rgba(255,255,255,0.04)', border: '1.5px solid transparent', cursor: 'pointer', textAlign: 'left', color: T.t1 }}>
+                <span style={{ flex: '0 0 auto', font: `900 10px ${FT}`, color: rc.ayer ? T.au1 : T.t3, border: `1px solid ${rc.ayer ? T.au1 : 'rgba(255,255,255,0.2)'}`, borderRadius: 8, padding: '2px 6px' }}>
+                  {rc.ayer ? (EN ? 'Yesterday' : 'Ayer') : `${rc.veces}×`}</span>
+                <span style={{ flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: 800, fontFamily: FT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{rc.items.map((x) => x.n).join(' · ')}</span>
+                <span style={{ fontSize: 12, fontWeight: 900, color: T.g2, fontFamily: FT, whiteSpace: 'nowrap' }}>{fmtKcal(s2.kcal, lang)} kcal</span>
+              </button>); })}
+          </>)}
           {!q.trim() && misPlatos.length > 0 && (<>
             <div style={{ fontSize: 10, color: T.au1, fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.1em', marginTop: 6, fontFamily: FT }}>📸 {EN ? 'My dishes' : 'Mis platos'}</div>
             {misPlatos.map((mp, i) => { const s2 = sumaItems(mp.items); return (
@@ -176,7 +214,7 @@ export function QueComiste({ T, lang, toma, modo = 'sustituir', estado, cargarRe
                 <span style={{ fontSize: 12, fontWeight: 900, color: T.g2, fontFamily: FT, whiteSpace: 'nowrap' }}>{fmtKcal(s2.kcal, lang)} kcal</span>
               </button>); })}
           </>)}
-          {grupos.map((gr) => (
+          {!(frase && frase.items.length > 0) && grupos.map((gr) => (
             <React.Fragment key={gr.k}>
               <div style={{ fontSize: 10, color: T.au1, fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.1em', marginTop: 6, fontFamily: FT }}>{gr.ic} {EN ? gr.titEn : gr.tit}</div>
               {gr.k === 'rec' && cargando && <div style={{ fontSize: 12, color: T.t3, fontFamily: FD, padding: '6px 10px' }}>{EN ? 'loading recipes…' : 'cargando recetas…'}</div>}
@@ -216,7 +254,7 @@ export function QueComiste({ T, lang, toma, modo = 'sustituir', estado, cargarRe
         </div>
         {escaner && (
           <React.Suspense fallback={null}>
-            <Escaner T={T} lang={lang} onAnadir={(it) => { setItems((xs) => [...xs, it]); setEscaner(false); }} onCerrar={() => setEscaner(false)} />
+            <Escaner T={T} lang={lang} recetas={recetas} onAnadir={(it) => { setItems((xs) => [...xs, it]); setEscaner(false); }} onCerrar={() => setEscaner(false)} />
           </React.Suspense>
         )}
         {foto && fotoEst && (
