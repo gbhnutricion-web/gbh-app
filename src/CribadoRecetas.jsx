@@ -3,7 +3,8 @@
 // fácil de guiarse uno mismo y ágil»). Pinta de 24 en 24 (y sigue sola al llegar al final): una categoría
 // tiene hasta ~2.300 recetas y pintarlas todas de golpe era lo que la hacía lenta.
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { tramosDe, rangoTramo, ORDENES, ORDEN_DEFECTO, contarTramos, cribar, repartoMacros } from "./recetarioFiltros";
+import { tramosDe, rangoTramo, ORDENES, ORDEN_DEFECTO, contarTramos, cribar, repartoMacros,
+  TOMAS, filtrarToma, contarTomas } from "./recetarioFiltros";
 
 const TANDA = 24;
 export const COLOR_MACRO = { p: "#64B5F6", h: "#FFD54F", g: "#F48FB1" };
@@ -36,9 +37,12 @@ const Paso = ({ n, children, T }) => (
   </div>
 );
 
-export function CribadoRecetas({ recetas, cat, lang, T, renderCard }) {
+// `conToma` (búsqueda por ingrediente, anexo 6): paso previo «¿Para qué comida?», porque los resultados mezclan
+// desayunos y platos; los tramos de kcal siguen a la comida elegida. `titulo` sustituye a «Encuentra tu plato».
+export function CribadoRecetas({ recetas, cat, lang, T, renderCard, conToma = false, titulo = null }) {
   const en = lang === "en";
-  const tramos = useMemo(() => tramosDe(cat.id), [cat.id]);
+  const [toma, setToma] = useState(null);
+  const tramos = useMemo(() => tramosDe(toma === "desayuno" ? "desayuno" : cat.id), [cat.id, toma]);
   const [tramo, setTramo] = useState(null);
   const [orden, setOrden] = useState(ORDEN_DEFECTO);
   const [vis, setVis] = useState(TANDA);
@@ -46,11 +50,16 @@ export function CribadoRecetas({ recetas, cat, lang, T, renderCard }) {
   const panelRef = useRef(null), finRef = useRef(null);
   const color = cat.color || T.g1;
 
-  const cuentas = useMemo(() => contarTramos(recetas, tramos), [recetas, tramos]);
-  const lista = useMemo(() => cribar(recetas, tramos, tramo, orden), [recetas, tramos, tramo, orden]);
+  const cuentasToma = useMemo(() => (conToma ? contarTomas(recetas) : null), [recetas, conToma]);
+  const base = useMemo(() => filtrarToma(recetas, conToma ? toma : null), [recetas, toma, conToma]);
+  const cuentas = useMemo(() => contarTramos(base, tramos), [base, tramos]);
+  const lista = useMemo(() => cribar(base, tramos, tramo, orden), [base, tramos, tramo, orden]);
   const ord = ORDENES.find((o) => o.id === orden) || ORDENES[0];
   const tSel = tramos.find((t) => t.id === tramo);
-  useEffect(() => { setVis(TANDA); }, [tramo, orden, recetas]);
+  const tmSel = TOMAS.find((x) => x.id === toma);
+  useEffect(() => { setVis(TANDA); }, [tramo, orden, base]);
+  const elegirToma = (id) => { setToma(id); setTramo(null); };   // los cortes de kcal cambian con la comida
+  const nPaso = conToma ? 1 : 0;
 
   // La barra resumen aparece cuando el panel sale de la pantalla; tocarla vuelve a él.
   useEffect(() => {
@@ -71,9 +80,9 @@ export function CribadoRecetas({ recetas, cat, lang, T, renderCard }) {
   }, [lista.length, vis]);
 
   const volverAlPanel = () => panelRef.current && panelRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
-  const quitar = () => { setTramo(null); setOrden(ORDEN_DEFECTO); };
-  const hayFiltro = tramo || orden !== ORDEN_DEFECTO;
-  const resumen = `${tSel ? `${tSel.icon} ${rangoTramo(tSel)} kcal · ` : ""}${ord.icon} ${en ? ord.en : ord.es}`;
+  const quitar = () => { setToma(null); setTramo(null); setOrden(ORDEN_DEFECTO); };
+  const hayFiltro = toma || tramo || orden !== ORDEN_DEFECTO;
+  const resumen = `${tmSel ? `${tmSel.icon} ${en ? tmSel.en : tmSel.es} · ` : ""}${tSel ? `${tSel.icon} ${rangoTramo(tSel)} kcal · ` : ""}${ord.icon} ${en ? ord.en : ord.es}`;
   const chip = (activo, extra) => ({
     borderRadius: 14, cursor: "pointer", fontFamily: "'Nunito',sans-serif", transition: "all .15s",
     background: activo ? rgba(color, 0.28) : "rgba(255,255,255,0.04)",
@@ -100,11 +109,30 @@ export function CribadoRecetas({ recetas, cat, lang, T, renderCard }) {
       <div ref={panelRef} data-cr="panel" style={{ background: `linear-gradient(160deg, ${rgba(color, 0.14)}, rgba(255,255,255,0.02))`,
         border: `1.5px solid ${rgba(color, 0.35)}`, borderRadius: 18, padding: "14px 13px 12px", marginBottom: 14 }}>
         <div style={{ fontSize: 15, fontWeight: 900, color: T.wh, fontFamily: "'Nunito',sans-serif", marginBottom: 2 }}>
-          🎯 {en ? "Find your dish" : "Encuentra tu plato"}</div>
+          🎯 {titulo || (en ? "Find your dish" : "Encuentra tu plato")}</div>
         <div style={{ fontSize: 11.5, color: T.t2, fontFamily: "'DM Sans',sans-serif", marginBottom: 12, lineHeight: 1.4 }}>
-          {en ? "Pick how many calories and what matters most to you. Tap again to undo." : "Elige cuántas calorías y qué te importa más. Toca otra vez para quitarlo."}</div>
+          {conToma
+            ? (en ? "Pick the meal, how many calories and what matters most to you. Tap again to undo." : "Elige para qué comida, cuántas calorías y qué te importa más. Toca otra vez para quitarlo.")
+            : (en ? "Pick how many calories and what matters most to you. Tap again to undo." : "Elige cuántas calorías y qué te importa más. Toca otra vez para quitarlo.")}</div>
 
-        <Paso n={1} T={T}>{en ? "Calories per serving" : "Calorías por ración"}</Paso>
+        {conToma && (<>
+          <Paso n={1} T={T}>{en ? "Which meal?" : "¿Para qué comida?"}</Paso>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 6, marginBottom: 14 }}>
+            {TOMAS.map((x) => {
+              const n = cuentasToma[x.id] || 0, act = toma === x.id;
+              return (
+                <button key={x.id} data-cr={`toma-${x.id}`} data-n={n} disabled={!n} onClick={() => elegirToma(act ? null : x.id)}
+                  style={chip(act, { padding: "9px 6px", opacity: n ? 1 : 0.35, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 })}>
+                  <span style={{ fontSize: 17 }}>{x.icon}</span>
+                  <span style={{ fontSize: 11.5, fontWeight: 900, lineHeight: 1.15, textAlign: "left" }}>{en ? x.en : x.es}</span>
+                  <span style={{ fontSize: 10, fontWeight: 900, color: act ? T.wh : color }}>{n}</span>
+                </button>
+              );
+            })}
+          </div>
+        </>)}
+
+        <Paso n={nPaso + 1} T={T}>{en ? "Calories per serving" : "Calorías por ración"}</Paso>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6, marginBottom: 14 }}>
           {tramos.map((t) => {
             const n = cuentas[t.id] || 0, act = tramo === t.id;
@@ -120,7 +148,7 @@ export function CribadoRecetas({ recetas, cat, lang, T, renderCard }) {
           })}
         </div>
 
-        <Paso n={2} T={T}>{en ? "What matters most?" : "¿Qué priorizas?"}</Paso>
+        <Paso n={nPaso + 2} T={T}>{en ? "What matters most?" : "¿Qué priorizas?"}</Paso>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6, marginBottom: 9 }}>
           {ORDENES.map((o) => {
             const act = orden === o.id;

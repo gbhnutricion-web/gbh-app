@@ -15,6 +15,20 @@ const T_PRINCIPAL = [
   { id: "t3", min: 500, max: 700,      icon: "🍽️", es: "Completas",    en: "Hearty" },
   { id: "t4", min: 700, max: Infinity, icon: "🔥", es: "Contundentes", en: "Big" },
 ];
+// Búsqueda por ingrediente (anexo 6): los resultados mezclan tomas, así que hay un paso previo por COMIDA.
+// Las guarniciones van con comida y cena; el resto de categorías propias (post-entreno…) solo en «Todas».
+export const TOMAS = [
+  { id: "desayuno", icon: "☀️", es: "Desayuno y merienda", en: "Breakfast & snacks",
+    match: (r) => r.categoria === "Desayuno/Almuerzo/Merienda" },
+  { id: "comida",   icon: "🍽️", es: "Comida y cena",       en: "Lunch & dinner",
+    match: (r) => r.categoria === "Comida/Cena" || r.categoria === "Guarnición" },
+];
+export const filtrarToma = (recetas, tomaId) => {
+  const t = TOMAS.find((x) => x.id === tomaId);
+  return t ? (recetas || []).filter(t.match) : (recetas || []);
+};
+export const contarTomas = (recetas) => Object.fromEntries(TOMAS.map((t) => [t.id, (recetas || []).filter(t.match).length]));
+
 export const tramosDe = (catId) => (catId === "desayuno" || catId === "postre") ? T_LIGERA : T_PRINCIPAL;
 export const rangoTramo = (t) => t.max === Infinity ? `+${t.min}` : t.min === 0 ? `≤ ${t.max}` : `${t.min}–${t.max}`;
 

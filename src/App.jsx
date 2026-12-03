@@ -12454,18 +12454,15 @@ export function GBHApp(){
                       </div>
                     ) : (<>
                       <div style={{fontSize:12,color:T.t2,fontFamily:"'DM Sans',sans-serif",marginBottom:12}}>
-                        🔍 <b style={{color:T.wh}}>{busqResults.length}</b> {lang==='en'?`recipes with "${busqTexto.trim()}" · by calories`:`recetas con "${busqTexto.trim()}" · por calorías`}
+                        🔍 <b style={{color:T.wh}}>{busqResults.length}</b> {lang==='en'?`recipes with "${busqTexto.trim()}" · filter and sort below`:`recetas con "${busqTexto.trim()}" · filtra y ordena aquí abajo`}
                       </div>
-                      <div style={{display:"flex",flexDirection:"column",gap:10}}>
-                        {busqResults.slice(0,60).map(rec=>(<SavedRecipeCard key={rec.id_receta} rec={rec} t={t} T={T} lang={lang} gems={gems}
-                          isSaved={_estaGuardada(rec)} isDiscarded={_estaDescartada(rec)}
-                          onSave={saveRecipeFromCatalog} onDiscard={discardRecipeFromCatalog}/>))}
-                      </div>
-                      {busqResults.length>60&&(
-                        <div style={{textAlign:"center",padding:"14px 0",fontSize:12,color:T.t3,fontFamily:"'DM Sans',sans-serif"}}>
-                          {lang==='en'?`Showing 60 of ${busqResults.length} — refine your search`:`Mostrando 60 de ${busqResults.length} — afina la búsqueda`}
-                        </div>
-                      )}
+                      {/* Anexo 6 de MAESTRO-2026-1685: el mismo cribado que las categorías, con el paso «¿Para qué comida?».
+                          Sin key por texto: los filtros se mantienen mientras se afina la búsqueda. */}
+                      <CribadoRecetas recetas={busqResults} cat={{id:"busqueda",color:T.au1}} lang={lang} T={T} conToma
+                        titulo={lang==='en'?'Refine your search':'Afina la búsqueda'}
+                        renderCard={(rec, destacado)=>(<SavedRecipeCard key={rec.id_receta} rec={rec} t={t} T={T} lang={lang} gems={gems}
+                          isSaved={_estaGuardada(rec)} isDiscarded={_estaDescartada(rec)} destacado={destacado}
+                          onSave={saveRecipeFromCatalog} onDiscard={discardRecipeFromCatalog}/>)}/>
                     </>)
                   ) : !completoCat ? (
                   /* ── Pantalla 1: categorías (nada cargado todavía) ── */

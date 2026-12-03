@@ -2,7 +2,8 @@
 // Chrome importando src/recetarioFiltros.js, anexo 5 de MAESTRO-2026-1685)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tramosDe, rangoTramo, contarTramos, cribar, repartoMacros, ORDENES, ORDEN_DEFECTO } from '../src/recetarioFiltros.js';
+import { tramosDe, rangoTramo, contarTramos, cribar, repartoMacros, ORDENES, ORDEN_DEFECTO,
+  TOMAS, filtrarToma, contarTomas } from '../src/recetarioFiltros.js';
 
 const R = [
   { id_receta: 'REC3', calorias: 300, proteinas_g: 30, hidratos_g: 10, grasas_g: 10 },  // mucha proteína
@@ -44,6 +45,20 @@ test('cribar: tramo y orden, con desempate por kcal y luego id', () => {
   assert.deepEqual(ids(cribar(R, T, 't3', 'prot')), []);
   assert.deepEqual(ids(cribar(R, T, null, 'no-existe')), ids(cribar(R, T, null, ORDEN_DEFECTO)));
   assert.equal(R[0].id_receta, 'REC3');   // no reordena la lista de entrada
+});
+
+test('búsqueda: filtro por comida; las guarniciones van con comida y cena', () => {
+  const B = [
+    { id_receta: 'A', categoria: 'Desayuno/Almuerzo/Merienda' },
+    { id_receta: 'B', categoria: 'Comida/Cena' },
+    { id_receta: 'C', categoria: 'Guarnición' },
+    { id_receta: 'D', categoria: 'Post-entreno' },
+  ];
+  assert.deepEqual(ids(filtrarToma(B, 'desayuno')), ['A']);
+  assert.deepEqual(ids(filtrarToma(B, 'comida')), ['B', 'C']);
+  assert.deepEqual(ids(filtrarToma(B, null)), ['A', 'B', 'C', 'D']);
+  assert.deepEqual(contarTomas(B), { desayuno: 1, comida: 2 });
+  for (const t of TOMAS) assert.ok(t.es && t.en && t.icon, t.id);
 });
 
 test('cada orden tiene textos en los dos idiomas', () => {
