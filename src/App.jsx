@@ -37,6 +37,7 @@ import { racionesDeLaLista, costePorRacion, textosCajaRacion } from "./raciones"
 import { elegirRecetaCambio, permitidasDePlanes, normNombreCambio, claveMemoriaCambio, leerMemoriaCambio, guardarMemoriaCambio, permitidasTodas, puedeComer, recetaDelDiaAlAzar, recetaDelDiaFija, estacionDe, CATEGORIAS_GENERALES } from "./cambioReceta"; // cambio de receta con gemas y receta del día: lista del servidor, sin repetir (28-sep-2026)
 import { rolPlatoMenu, listasPlatoMenu, elegirPlatoMenu, recomponerMenu } from "./cambioReceta"; // menús de 1º y 2º: cada plato se cambia por separado (12-oct-2026)
 import { CribadoRecetas, BarraMacros } from "./CribadoRecetas";          // 🎯 cribado por kcal y orden por macros en cada categoría (3-dic-2026)
+import { prevision, fechaLarga } from "./prevision";                       // 📅 previsión de llegada al peso objetivo (3-dic-2026)
 import { leerTodo } from "./leerTodo";                                // recetas en bloques: PostgREST corta en 1.000 filas sin avisar (12-oct-2026)
 import { persistirCelda, fusionarPlanes } from "./celdaPlan";            // el plan se escribe por CELDAS: ya no pisa lo cambiado en otro dispositivo (15-oct-2026)
 const Cafeina = React.lazy(() => import("./Cafeina.jsx").then(m => ({ default: m.Cafeina })));
@@ -5549,6 +5550,33 @@ function WeightChart({chartData,setWeightMode,goalWeight,shareName,lang}){
                     </div>
                     <div style={{fontSize:14,fontWeight:900,color:reached?T.g1:"#FF6B9D"}}>{pct}%</div>
                   </div>
+                  {!reached&&(()=>{
+                    // Previsión de llegada (anexo 8 de MAESTRO-2026-1685): ritmo de las 8 últimas semanas, con techo;
+                    // si no va hacia el objetivo no se dice nada (nunca un mensaje negativo).
+                    const pv=prevision(chartData,goalWeight), en=lang==='en';
+                    if(pv.estado==="pocos_datos"||pv.estado==="desfasado") return(
+                      <div data-prev={pv.estado} style={{marginTop:10,fontSize:11,color:T.t3,fontFamily:"'DM Sans',sans-serif"}}>
+                        📅 {pv.estado==="desfasado"
+                          ?(en?"Weigh yourself this week to see when you'll get there":"Pésate esta semana para ver cuándo llegas")
+                          :(en?"With 2 weeks of weigh-ins you'll see when you get there":"Con 2 semanas de pesajes verás cuándo llegas")}</div>);
+                    if(pv.estado!=="ok") return null;
+                    const kg=Math.abs(pv.ritmoSemana).toFixed(pv.limitado?0:1).replace(".",en?".":",");
+                    return(
+                      <div data-prev="ok" style={{marginTop:12,padding:"10px 12px",borderRadius:12,background:"rgba(255,107,157,0.10)",display:"flex",alignItems:"center",gap:10}}>
+                        <span style={{fontSize:22}}>📅</span>
+                        <div style={{fontFamily:"'DM Sans',sans-serif",lineHeight:1.35}}>
+                          <div style={{fontSize:13,color:T.wh,fontWeight:700}}>
+                            {en?<>You'll reach {goalWeight} kg around <b style={{color:"#FF6B9D"}}>{fechaLarga(pv.fecha,"en")}</b></>
+                               :<>Llegarás a {String(goalWeight).replace(".",",")} kg hacia el <b style={{color:"#FF6B9D"}}>{fechaLarga(pv.fecha,"es")}</b></>}
+                          </div>
+                          <div style={{fontSize:10.5,color:T.t2}}>
+                            {pv.limitado
+                              ?(en?`if you keep ${kg} kg a week`:`si mantienes ${kg} kg por semana`)
+                              :(en?`at your pace of the last weeks (${kg} kg a week)`:`a tu ritmo de las últimas semanas (${kg} kg por semana)`)}
+                          </div>
+                        </div>
+                      </div>);
+                  })()}
                 </div>
               );
             })()}
