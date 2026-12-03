@@ -36,7 +36,8 @@ import { TOPE_PUNTOS, clasificarRespuesta, yaEstaEnElServidor, opDePartidaCaduca
 import { racionesDeLaLista, costePorRacion, textosCajaRacion } from "./raciones";   // qué cocinar y cuánto comer (17-sep-2026)
 import { elegirRecetaCambio, permitidasDePlanes, normNombreCambio, claveMemoriaCambio, leerMemoriaCambio, guardarMemoriaCambio, permitidasTodas, puedeComer, recetaDelDiaAlAzar, recetaDelDiaFija, estacionDe, CATEGORIAS_GENERALES } from "./cambioReceta"; // cambio de receta con gemas y receta del día: lista del servidor, sin repetir (28-sep-2026)
 import { rolPlatoMenu, listasPlatoMenu, elegirPlatoMenu, recomponerMenu } from "./cambioReceta"; // menús de 1º y 2º: cada plato se cambia por separado (12-oct-2026)
-import { leerTodo } from "./leerTodo";                                   // recetas en bloques: PostgREST corta en 1.000 filas sin avisar (12-oct-2026)
+import { CribadoRecetas, BarraMacros } from "./CribadoRecetas";          // 🎯 cribado por kcal y orden por macros en cada categoría (3-dic-2026)
+import { leerTodo } from "./leerTodo";                                // recetas en bloques: PostgREST corta en 1.000 filas sin avisar (12-oct-2026)
 import { persistirCelda, fusionarPlanes } from "./celdaPlan";            // el plan se escribe por CELDAS: ya no pisa lo cambiado en otro dispositivo (15-oct-2026)
 const Cafeina = React.lazy(() => import("./Cafeina.jsx").then(m => ({ default: m.Cafeina })));
 const Creatina = React.lazy(() => import("./Creatina.jsx").then(m => ({ default: m.Creatina })));
@@ -1596,6 +1597,21 @@ export const leerRecetarioCompleto = async () => {
     } finally { _recetarioPromesa = null; }
   })();
   return _recetarioPromesa;
+};
+// El recetario entero si ya se bajó en esta sesión (búsqueda, cambio de receta): las categorías se sacan de
+// ahí sin otra descarga (anexo 5 de MAESTRO-2026-1685).
+export const recetarioEnMemoria = () => _recetarioCompleto;
+// Lista LIGERA de una categoría: todo menos las instrucciones, que son la mitad del peso (Carnes, 2.261
+// recetas: 2,20 MB → 0,98 MB; medido el 3-dic-2026). Las instrucciones se piden al abrir la tarjeta.
+export const CAMPOS_LISTA_RECETAS = "id_receta,nombre,tipo,categoria,calorias,proteinas_g,hidratos_g,grasas_g,raciones,ingredientes";
+const _instrucciones = {};
+export const leerInstrucciones = async (idReceta) => {
+  if(_instrucciones[idReceta] !== undefined) return _instrucciones[idReceta];
+  const enMem = _recetarioCompleto && _recetarioCompleto.find(r=>r.id_receta===idReceta);
+  if(enMem) return (_instrucciones[idReceta] = enMem.instrucciones || "");
+  const d = await sbReq("GET", `recipes?id_receta=eq.${encodeURIComponent(idReceta)}&select=instrucciones`);
+  if(!Array.isArray(d) || !d.length) return null;   // sin red: null, y el siguiente intento vuelve a pedirla
+  return (_instrucciones[idReceta] = d[0].instrucciones || "");
 };
 // El mismo orden que pedía la búsqueda a la base (calorias.asc, id_receta.asc; los NULL al final).
 const ordenPorKcal = (lista) => (lista||[]).slice().sort((a,b)=>
@@ -6183,9 +6199,20 @@ const normNombreG = (s)=>(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
 let _perfilActualId = null;
 export const setPerfilActualId = (v) => { _perfilActualId = v; };   // PlanTab.jsx (MAESTRO-2026-1238)
 
-function SavedRecipeCard({rec, t, T, removeFromBook, lang, gems, isSaved, isDiscarded, onSave, onDiscard}){
+function SavedRecipeCard({rec, t, T, removeFromBook, lang, gems, isSaved, isDiscarded, onSave, onDiscard, destacado}){
   const [expanded, setExpanded] = React.useState(false);
   const [showCompra, setShowCompra] = React.useState(false);  // popup 🛒 de esta receta
+  // Las categorías del recetario completo llegan SIN instrucciones (anexo 5 de MAESTRO-2026-1685: la lista
+  // pesa la mitad); se piden al abrir la tarjeta, una vez.
+  const [instrPedidas, setInstrPedidas] = React.useState(null);
+  const sinInstr = rec.instrucciones === undefined && !!rec.id_receta;
+  React.useEffect(()=>{
+    if(!expanded || !sinInstr || instrPedidas!==null) return;
+    let vivo = true;
+    leerInstrucciones(rec.id_receta).then(v=>{ if(vivo) setInstrPedidas(v ?? ""); });
+    return ()=>{ vivo = false; };
+  },[expanded, sinInstr, rec.id_receta, instrPedidas]);
+  const instrucciones = sinInstr ? instrPedidas : (rec.instrucciones ?? "");   // null solo mientras se piden
   const tipoColor = {
     Carne:"#E57373",Pescado:T.platos,Vegetariana:"#81C784",
     Vegana:"#A5D6A7",Postre:"#F06292",Ensalada:"#AED581","Sopa/Crema":"#FFB74D",
@@ -6219,7 +6246,10 @@ function SavedRecipeCard({rec, t, T, removeFromBook, lang, gems, isSaved, isDisc
             <div style={{fontSize:11,color:T.au1,fontWeight:700}}>{rec.calorias} kcal</div>
             {eurRacion>0&&<div style={{fontSize:11,color:T.g1,fontWeight:900}}>💶 ~{eurES(eurRacion)} €{racRec>1?(lang==='en'?'/serv':'/ración'):''}</div>}
             <div style={{fontSize:11,color:T.t3,fontFamily:"'DM Sans',sans-serif"}}>P:{rec.proteinas_g}g · H:{rec.hidratos_g}g · G:{rec.grasas_g}g</div>
+            {destacado&&<div data-cr="destacado" style={{fontSize:10.5,fontWeight:900,color:destacado.color,background:alpha(destacado.color,0.14),
+              border:`1px solid ${alpha(destacado.color,0.45)}`,borderRadius:20,padding:"1px 8px"}}>{destacado.texto}</div>}
           </div>
+          <div style={{marginTop:7,maxWidth:220}}><BarraMacros rec={rec} alto={4} resalta={destacado?.macro||null}/></div>
         </div>
         <div style={{fontSize:18,color:T.t2,flexShrink:0,transform:expanded?"rotate(180deg)":"none",transition:"transform 0.2s"}}>▾</div>
       </div>
@@ -6240,7 +6270,7 @@ function SavedRecipeCard({rec, t, T, removeFromBook, lang, gems, isSaved, isDisc
             ))}
           </div>
           <div style={{fontSize:11,color:T.au1,fontWeight:900,textTransform:"uppercase",letterSpacing:"0.1em",marginBottom:8}}>{t("preparation")}</div>
-          <div style={{fontSize:12,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.6,marginBottom:14,whiteSpace:"pre-wrap"}}>{rec.instrucciones}</div>
+          <div style={{fontSize:12,color:instrucciones===null?T.t3:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.6,marginBottom:14,whiteSpace:"pre-wrap"}}>{instrucciones===null?(lang==='en'?'Loading…':'Cargando…'):instrucciones}</div>
           {ing.length>0&&(<button onClick={()=>setShowCompra(true)} style={{
             width:"100%",padding:"10px",borderRadius:12,marginBottom:8,
             background:"rgba(255,140,60,0.10)",border:"1.5px solid rgba(255,140,60,0.35)",
@@ -7861,11 +7891,18 @@ export function GBHApp(){
   const abrirCategoriaCompleta = async (cat) => {
     setCompletoCat(cat);
     if(completoCacheRef.current[cat.id]){ setCompletoRecipes(completoCacheRef.current[cat.id]); return; }
+    // Si el recetario entero ya está en memoria, la categoría sale de ahí al instante (anexo 5 de MAESTRO-2026-1685)
+    const mem = recetarioEnMemoria();
+    if(mem){
+      const norm = ordenPorKcal(mem.filter(cat.match)).map(normalizeRecipe);
+      completoCacheRef.current[cat.id] = norm; setCompletoRecipes(norm); return;
+    }
     setCompletoLoading(true); setCompletoRecipes([]);
     try{
-      const data = await sbLeerTodo(`recipes?${cat.filtro}&select=*&order=calorias.asc,id_receta.asc`);  // entera: con limit=300, Desayunos (359 el 12-oct) escondía 59
-      const norm = (data||[]).map(normalizeRecipe);
-      completoCacheRef.current[cat.id] = norm;
+      // entera (con limit=300, Desayunos escondía 59) y LIGERA: sin instrucciones, que se piden al abrir la tarjeta
+      const data = await sbLeerTodo(`recipes?${cat.filtro}&select=${CAMPOS_LISTA_RECETAS}&order=calorias.asc,id_receta.asc`);
+      const norm = (data||[]).map(r=>{ const n = normalizeRecipe(r); delete n.instrucciones; return n; });
+      if(Array.isArray(data)) completoCacheRef.current[cat.id] = norm;   // si falla, se reintenta al volver a abrirla
       setCompletoRecipes(norm);
     }catch(e){ setCompletoRecipes([]); }
     finally{ setCompletoLoading(false); }
@@ -9849,6 +9886,12 @@ export function GBHApp(){
       // nadie paga 20 💎 por una receta para que el generador siga excluyéndola.
       await discardRecipeFromCatalog(rec, {silencioso:true});
     }
+    // La lista de una categoría llega sin instrucciones: se piden ANTES de cobrar, para no guardar una receta sin pasos
+    let instrucciones = rec.instrucciones;
+    if(instrucciones === undefined && rec.id_receta){
+      instrucciones = await leerInstrucciones(rec.id_receta);
+      if(instrucciones === null){ sfx("error"); showT({icon:"📶",title:lang==="en"?"No connection":"Sin conexión",sub:lang==="en"?"Try again in a moment":"Prueba de nuevo en un momento"}); return; }
+    }
     const newGems = gems - 20;
     const updP = {...profile, gems: newGems};
     setProfile(updP); lsSet(`gbh:p:${profile.id}`, updP);
@@ -9859,7 +9902,7 @@ export function GBHApp(){
       nombre: rec.nombre, tipo: rec.tipo,
       calorias: rec.calorias, proteinas_g: rec.proteinas_g,
       hidratos_g: rec.hidratos_g, grasas_g: rec.grasas_g,
-      ingredientes: rec.ingredientes, instrucciones: rec.instrucciones,
+      ingredientes: rec.ingredientes, instrucciones,
       raciones: rec.raciones||1,
       saved_at: new Date().toISOString(),
     };
@@ -12449,7 +12492,7 @@ export function GBHApp(){
                       <div style={{fontSize:30}}>{completoCat.icon}</div>
                       <div>
                         <div style={{fontSize:17,fontWeight:900,color:T.wh,fontFamily:"'Nunito',sans-serif"}}>{lang==='en'?completoCat.en:completoCat.es}</div>
-                        {!completoLoading&&<div style={{fontSize:11,color:T.t3,fontFamily:"'DM Sans',sans-serif"}}>{completoRecipes.length} {lang==='en'?'recipes · by calories':'recetas · por calorías'}</div>}
+                        {!completoLoading&&<div style={{fontSize:11,color:T.t3,fontFamily:"'DM Sans',sans-serif"}}>{completoRecipes.length} {lang==='en'?'recipes · filter and sort below':'recetas · filtra y ordena aquí abajo'}</div>}
                       </div>
                     </div>
                     {completoLoading ? (
@@ -12463,11 +12506,10 @@ export function GBHApp(){
                         <div style={{fontSize:13,color:T.t2,fontFamily:"'DM Sans',sans-serif"}}>{lang==='en'?'No recipes in this category':'No hay recetas en esta categoría'}</div>
                       </div>
                     ) : (
-                      <div style={{display:"flex",flexDirection:"column",gap:10}}>
-                        {completoRecipes.map(rec=>(<SavedRecipeCard key={rec.id_receta} rec={rec} t={t} T={T} lang={lang} gems={gems}
-                          isSaved={_estaGuardada(rec)} isDiscarded={_estaDescartada(rec)}
-                          onSave={saveRecipeFromCatalog} onDiscard={discardRecipeFromCatalog}/>))}
-                      </div>
+                      <CribadoRecetas key={completoCat.id} recetas={completoRecipes} cat={completoCat} lang={lang} T={T}
+                        renderCard={(rec, destacado)=>(<SavedRecipeCard key={rec.id_receta} rec={rec} t={t} T={T} lang={lang} gems={gems}
+                          isSaved={_estaGuardada(rec)} isDiscarded={_estaDescartada(rec)} destacado={destacado}
+                          onSave={saveRecipeFromCatalog} onDiscard={discardRecipeFromCatalog}/>)}/>
                     )}
                   </>
                 )}
