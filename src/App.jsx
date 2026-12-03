@@ -12170,7 +12170,7 @@ export function GBHApp(){
                     <div style={{fontSize:40,flexShrink:0}}>{tieneAccesoCompleto?"📚":"🔒"}</div>
                     <div style={{flex:1,minWidth:0}}>
                       <div style={{fontWeight:900,fontSize:16,color:T.t1,marginBottom:4,fontFamily:"'Nunito',sans-serif"}}>{lang==='en'?'Full recipe book':'Recetario completo'}</div>
-                      <div style={{fontSize:12,color:T.t2,fontFamily:"'DM Sans',sans-serif",lineHeight:1.5}}>{tieneAccesoCompleto?(lang==='en'?'All recipes by category, sorted by calories':'Todas las recetas por categoría, ordenadas por calorías'):(lang==='en'?'For subscribers (Standard or Premium)':'Para suscriptores (Estándar o Premium)')}</div>
+                      <div style={{fontSize:12,color:T.t2,fontFamily:"'DM Sans',sans-serif",lineHeight:1.5}}>{tieneAccesoCompleto?(lang==='en'?'All recipes by category: filter by calories and sort by macros':'Todas las recetas por categoría: filtra por calorías y ordena por macros'):(lang==='en'?'For subscribers (Standard or Premium)':'Para suscriptores (Estándar o Premium)')}</div>
                     </div>
                     <div style={{color:T.au1,fontSize:20,flexShrink:0}}>{tieneAccesoCompleto?"›":"🔒"}</div>
                   </button>
@@ -12396,7 +12396,7 @@ export function GBHApp(){
                     <div style={{fontSize:52}}>🔒</div>
                     <div style={{fontSize:18,fontWeight:900,color:T.t1,fontFamily:"'Nunito',sans-serif"}}>{lang==='en'?'Full recipe book':'Recetario completo'}</div>
                     <div style={{fontSize:14,color:T.t2,lineHeight:1.7,maxWidth:300,fontFamily:"'DM Sans',sans-serif"}}>
-                      {lang==='en'?'All 571 recipes, sorted by calories and grouped by category, are available to Standard and Premium subscribers.':'Las 571 recetas, ordenadas por calorías y agrupadas por categoría, están disponibles para suscriptores Estándar y Premium.'}
+                      {lang==='en'?'Over 8,500 recipes by category, to filter by calories and sort by macros, are available to Standard and Premium subscribers.':'Más de 8.500 recetas por categoría, para filtrar por calorías y ordenar por macros, están disponibles para suscriptores Estándar y Premium.'}
                     </div>
                     {!ES_NATIVO&&<>
                     <button onClick={()=>{sfx&&sfx("tap");abrirCheckoutStripe(profile?.id);}}
@@ -12486,7 +12486,7 @@ export function GBHApp(){
                     </div>
                   </>
                 ) : (
-                  /* ── Pantalla 2: recetas de la categoría, ordenadas por calorías ── */
+                  /* ── Pantalla 2: recetas de la categoría, con el cribado 🎯 (CribadoRecetas) ── */
                   <>
                     <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:14}}>
                       <div style={{fontSize:30}}>{completoCat.icon}</div>
