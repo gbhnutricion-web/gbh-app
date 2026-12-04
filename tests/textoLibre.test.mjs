@@ -35,6 +35,14 @@ test('medida casera escrita, gramos y alimentos con «con» dentro', () => {
   assert.deepEqual(resumen(lee('una cucharada de aceite')), ['1×cucharada:Aceite de oliva']);
 });
 
+test('los siete alimentos corrientes que faltaban (anexo 13 de MAESTRO-2026-1685)', () => {
+  assert.deepEqual(resumen(lee('un vaso de kéfir')), ['1×vaso:Kéfir']);
+  assert.deepEqual(resumen(lee('un vaso de gazpacho')), ['1×vaso:Gazpacho']);
+  assert.deepEqual(resumen(lee('2 cucharadas de hummus')), ['2×cucharada:Hummus (estimado)']);
+  assert.deepEqual(resumen(lee('una cucharada de nocilla')), ['1×cucharada:Crema de cacao y avellanas']);
+  assert.deepEqual(resumen(lee('una taza de té')), ['1×taza:Té / infusión']);
+});
+
 test('lo que no entiende se devuelve aparte, sin inventar', () => {
   const r = lee('2 huevos y un trozo de unicornio');
   assert.deepEqual(resumen(r), ['2×huevo:Huevos']);

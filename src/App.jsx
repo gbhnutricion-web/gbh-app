@@ -39,6 +39,7 @@ import { rolPlatoMenu, listasPlatoMenu, elegirPlatoMenu, recomponerMenu } from "
 import { CribadoRecetas, BarraMacros } from "./CribadoRecetas";          // 🎯 cribado por kcal y orden por macros en cada categoría (3-dic-2026)
 import { prevision, fechaLarga } from "./prevision";                       // 📅 previsión de llegada al peso objetivo (3-dic-2026)
 import { leerTodo } from "./leerTodo";                                // recetas en bloques: PostgREST corta en 1.000 filas sin avisar (12-oct-2026)
+import { crearRegistro, instalarGlobales } from "./registroErrores";   // 🩹 fallos de la App a app_errores (4-dic-2026, PEND-2026-479)
 import { persistirCelda, fusionarPlanes } from "./celdaPlan";            // el plan se escribe por CELDAS: ya no pisa lo cambiado en otro dispositivo (15-oct-2026)
 const Cafeina = React.lazy(() => import("./Cafeina.jsx").then(m => ({ default: m.Cafeina })));
 const Creatina = React.lazy(() => import("./Creatina.jsx").then(m => ({ default: m.Creatina })));
@@ -1719,6 +1720,18 @@ export const boRegistrar = async (fila) => {
     return { ok: r.ok, status: r.status };
   } catch { return { ok: false, status: 0 }; }
 };
+// ─── 🩹 Registro de errores (PEND-2026-479 P1, anexo 13 de MAESTRO-2026-1685) ───────────────
+// Solo alta (como bo_registro: BO_PREFER); profile_id lo pone la base con gbh_pid(). Sin cola: un
+// fallo que no llega se pierde. La versión es la caché del service worker (gbh-v…) o «nativa».
+let _versionApp = "";
+try { globalThis.caches?.keys?.().then(ks => { _versionApp = ks.find(k => k.startsWith("gbh-v")) || ""; }).catch(()=>{}); } catch {}
+export const anotarError = crearRegistro({
+  enviar: (fila) => fetch(`${SB}/rest/v1/app_errores`, { method:"POST", keepalive:true,
+    headers: gbhHeaders({ "Prefer": BO_PREFER }), body: JSON.stringify(fila) }).catch(()=>{}),
+  version: () => _versionApp || (plataformaNativa() !== "web" ? "nativa" : ""),
+  plataforma: () => plataformaNativa(),
+});
+if (typeof window !== "undefined") instalarGlobales(window, anotarError);
 // «Pregúntale a Bo» pide una consulta (3-oct-2026, BRIEF §18, parte A de Alejandro): la solicitud
 // queda en consulta_solicitudes (solo alta y lectura propias, como bo_registro: BO_PREFER) y
 // Alejandro la ve en la matinal; la hora la elige el paciente en el Calendly.
@@ -11580,7 +11593,7 @@ export function GBHApp(){
           propósito: esperar a que se vaya la anterior es latencia percibida.
           No bloquea el toque — es solo pintura, la nav sigue viva. */}
       <div key={tab} className="tab-in" style={{padding:"4px 18px 0"}}>
-      <LimiteSeccion lang={lang}>
+      <LimiteSeccion lang={lang} donde={tab}>
 
         {/* ── HOME ──────────────────────────────────────────────────────────── */}
         {tab==="home"&&<>
@@ -13574,6 +13587,7 @@ export function _fmtCompra(e, c){
 // si cambia _RECHAZO_EXPANSION; `--rech --comprobar` dice si esta línea sigue al día (PEND-2026-306).
 const _RECH_EXP={"pescado":["abadejo","anchoa","anguila","atun","bacalao","besugo","bonito","boqueron","caballa","dorada","emperador","gulas","huevas","jurel","lenguado","lubina","merluza","mero","mojama","palitos de cangrejo","palitos de mar","palometa","panga","perca","pescadilla","pescado","pez espada","rape","rodaballo","salmon","salmonete","sardina","surimi","tilapia","trucha","ventresca"],"pescados":["abadejo","anchoa","anguila","atun","bacalao","besugo","bonito","boqueron","caballa","dorada","emperador","gulas","huevas","jurel","lenguado","lubina","merluza","mero","mojama","palitos de cangrejo","palitos de mar","palometa","panga","perca","pescadilla","pescado","pez espada","rape","rodaballo","salmon","salmonete","sardina","surimi","tilapia","trucha","ventresca"],"marisco":["almeja","berberecho","bogavante","calamar","cangrejo","carabinero","centollo","chipiron","chirla","cigala","coquina","gamba","langosta","langostino","marisco","mejillon","navaja","necora","ostra","percebe","pulpo","quisquilla","sepia","vieira","zamburina"],"mariscos":["almeja","berberecho","bogavante","calamar","cangrejo","carabinero","centollo","chipiron","chirla","cigala","coquina","gamba","langosta","langostino","marisco","mejillon","navaja","necora","ostra","percebe","pulpo","quisquilla","sepia","vieira","zamburina"],"carne":["albondiga","bacon","beicon","buey","butifarra","carne","carrillada","cerdo","chorizo","chuleta","codillo","conejo","contramuslo","cordero","costilla","embutido","entrecot","fiambre","hamburguesa","jamon","lomo","longaniza","morcilla","mortadela","muslo","panceta","pato","pavo","pechuga","pollo","presa","rabo","salami","salchicha","salchichon","solomillo","ternera","tocino","vaca","vacuno"],"carnes":["albondiga","bacon","beicon","buey","butifarra","carne","carrillada","cerdo","chorizo","chuleta","codillo","conejo","contramuslo","cordero","costilla","embutido","entrecot","fiambre","hamburguesa","jamon","lomo","longaniza","morcilla","mortadela","muslo","panceta","pato","pavo","pechuga","pollo","presa","rabo","salami","salchicha","salchichon","solomillo","ternera","tocino","vaca","vacuno"],"huevo":["clara","flan","frittata","huevo","mayonesa","merengue","quiche","revuelto","tortilla espanola","tortilla francesa","yema"],"huevos":["clara","flan","frittata","huevo","mayonesa","merengue","quiche","revuelto","tortilla espanola","tortilla francesa","yema"],"lacteo":["bechamel","burgos","cheddar","cottage","cuajada","emmental","feta","gouda","helado","kefir","lacteo","leche","mantequilla","mascarpone","mozzarella","nata","natillas","parmesano","queso","queso crema","queso fresco","requeson","ricotta","yogur","yogurt"],"lacteos":["bechamel","burgos","cheddar","cottage","cuajada","emmental","feta","gouda","helado","kefir","lacteo","leche","mantequilla","mascarpone","mozzarella","nata","natillas","parmesano","queso","queso crema","queso fresco","requeson","ricotta","yogur","yogurt"],"lactosa":["bechamel","burgos","cheddar","cottage","cuajada","emmental","feta","gouda","helado","kefir","lacteo","leche","mantequilla","mascarpone","mozzarella","nata","natillas","parmesano","queso","queso crema","queso fresco","requeson","ricotta","yogur","yogurt"],"gluten":["baguette","biscote","bizcocho","bocadillo","canelon","cebada","centeno","colines","cous cous","crepe","croqueta","cuscus","empanada","empanadilla","espagueti","fideo","focaccia","galleta","gluten","gnocchi","gofre","harina","hojaldre","lasana","macarron","magdalena","masa","noodles","noquis","pan","pan rallado","pasta","picos","pizza","raviolis","rebozado","seitan","tallarin","tostada","trigo","wrap"],"trigo":["baguette","biscote","bizcocho","bocadillo","canelon","cebada","centeno","colines","cous cous","crepe","croqueta","cuscus","empanada","empanadilla","espagueti","fideo","focaccia","galleta","gluten","gnocchi","gofre","harina","hojaldre","lasana","macarron","magdalena","masa","noodles","noquis","pan","pan rallado","pasta","picos","pizza","raviolis","rebozado","seitan","tallarin","tostada","trigo","wrap"],"fruto seco":["almendra","anacardo","avellana","cacahuete","castana","fruto seco","frutos secos","macadamia","mani","nueces","nuez","pecana","pinon","pistacho"],"frutos secos":["almendra","anacardo","avellana","cacahuete","castana","fruto seco","frutos secos","macadamia","mani","nueces","nuez","pecana","pinon","pistacho"],"frutoseco":["almendra","anacardo","avellana","cacahuete","castana","fruto seco","frutos secos","macadamia","mani","nueces","nuez","pecana","pinon","pistacho"],"soja":["edamame","miso","soja","soja texturizada","tempeh","tofu"],"legumbre":["alubia","frijol","garbanzo","haba","hummus","humus","judia blanca","judion","legumbre","lenteja"],"legumbres":["alubia","frijol","garbanzo","haba","hummus","humus","judia blanca","judion","legumbre","lenteja"],"garbanzo":["garbanzo","hummus","humus"],"garbanzos":["garbanzo","hummus","humus"],"fruta":["albaricoque","arandano","cereza","ciruela","frambuesa","fresa","fruta","granada","higo","kiwi","macedonia","mandarina","mango","manzana","melocoton","melon","naranja","papaya","pera","pina","platano","sandia","uva"],"frutas":["albaricoque","arandano","cereza","ciruela","frambuesa","fresa","fruta","granada","higo","kiwi","macedonia","mandarina","mango","manzana","melocoton","melon","naranja","papaya","pera","pina","platano","sandia","uva"],"casqueria":["callos","casqueria","higado","molleja","rinon","sesos"],"conserva":["conserva","lata"],"conservas":["conserva","lata"],"baina":["judia verde","vaina"],"bainas":["judia verde","vaina"],"vinagrillo":["encurtido","pepinillo","vinagre"],"vinagrillos":["encurtido","pepinillo","vinagre"],"col":["berza","col","coliflor","kale","lombarda","repollo"],"coles":["berza","col","coliflor","kale","lombarda","repollo"]};
 const _RECH_STOP=new Set(["los","las","que","con","por","del","una","uno","este","esta","como","muy","para","the","and","alimentos","alimento","comida","comidas","ningun","ninguna","nada","tipo","tipos"]);
+const _RECH_TOMA_SIN=/\b(desayuno|almuerzo|comida|merienda|cena)s?\s+sin\s+([a-zñ ]+?)\s*(?=[,.;\n]|$)/g;
 export function interpretarRechazados(notas){
   const pref={terms:new Set(), tipos:new Set()};
   const t=String(notas||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
@@ -13584,7 +13598,10 @@ export function interpretarRechazados(notas){
   for(const pat of pats){
     let m;
     while((m=pat.exec(t))!==null){
-      const seg=m[1]||"";
+      // «desayuno sin huevo» dentro de los rechazados es un veto de ESA toma, no del huevo en todo el plan
+      // ni de la palabra «desayuno» (PEND-2026-417, anexo 13 de MAESTRO-2026-1685). La toma la vigila el
+      // servidor (rechazados_toma en interpretar_notas, misma expresión); aquí se quita antes de partir.
+      const seg=(m[1]||"").replace(pat===pats[0]?_RECH_TOMA_SIN:/$^/g," ");
       if(/\bpescados?\b/.test(seg)) pref.tipos.add("Pescado");
       if(/\bcarnes?\b/.test(seg))   pref.tipos.add("Carne");
       for(const k in _RECH_EXP){
@@ -14755,7 +14772,7 @@ function RewardsModal({onClose, currentLevel}){
 class LimiteSeccion extends React.Component {
   constructor(p){ super(p); this.state={err:null}; }
   static getDerivedStateFromError(e){ return {err:e}; }
-  componentDidCatch(e){ console.error("GBH sección:", e?.message); }
+  componentDidCatch(e){ console.error("GBH sección:", e?.message); anotarError("pestaña:" + (this.props.donde || "?"), e); }
   render(){
     if(!this.state.err) return this.props.children;
     const en = this.props.lang==="en";
@@ -14779,7 +14796,7 @@ class LimiteSeccion extends React.Component {
 class ErrorBoundary extends React.Component {
   constructor(props){ super(props); this.state={err:null}; }
   static getDerivedStateFromError(e){ return {err:e}; }
-  componentDidCatch(e){ console.error("GBH:",e.message); }
+  componentDidCatch(e){ console.error("GBH:",e.message); anotarError("app", e); }
   render(){
     if(this.state.err){
       const lang=lsGet("gbh:lang","es");
