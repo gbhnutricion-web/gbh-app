@@ -266,6 +266,16 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
   // Kcal reales (fase 2): la hoja «¿Qué comiste?» — 'sustituir' (la cambié / comí fuera) o 'extras' (sobre cualquier estado).
   // Los ítems viajan con sus números dentro; el total se recalcula aquí con sumaItems y se guarda en meals_real[toma].
   const [hoja,setHoja] = React.useState(null);                 // {toma, modo} | null
+  // 🕘 «Lo de siempre» (anexo 10 de MAESTRO-2026-1685): las 4 últimas semanas de meals_real, del servidor y,
+  // detrás, de la caché local (si no hay red); src/loDeSiempre.js elige y ordena. Solo lee.
+  const cargarRecientes = async ()=>{
+    const d=new Date(selDateKey+'T00:00:00Z'); d.setUTCDate(d.getUTCDate()-28);
+    const desde=d.toISOString().slice(0,10);
+    let remotas=[];
+    try{ const rows=await sbReq('GET',`daily_logs?profile_id=eq.${profile.id}&log_date=gte.${desde}&log_date=lt.${selDateKey}&select=log_date,meals_real&order=log_date.desc`); if(Array.isArray(rows)) remotas=rows; }catch{}
+    const locales=(lsGet(`gbh:logs:${profile.id}`,[])||[]).map(l=>({log_date:l?.date, meals_real:l?.real}));
+    return [...remotas, ...locales];
+  };
   const abrirHoja = (toma,modo)=>{ if(!puedeRegistrar) return; setHoja({toma,modo}); sfx&&sfx('tap'); };
   const guardarHoja = (items,conocido)=>{
     if(!hoja) return;
@@ -1719,7 +1729,8 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
           {hoja&&<QueComiste T={T} lang={lang} toma={hoja.toma} modo={hoja.modo} estado={regDia[selDateKey]?.meals?.[hoja.toma]}
                  cargarRecetas={cargarRecetasCache} nutri={_NUTRI_ING}
                  inicial={hoja.modo==='extras'?(realDia[hoja.toma]?.extras||[]):(realDia[hoja.toma]?.items||[])}
-                 onGuardar={guardarHoja} onCerrar={()=>setHoja(null)} fotoIA={{url:GBH_SERVER_URL,sesion:getSesion}} abrirFoto={!!hoja.foto}/>}
+                 onGuardar={guardarHoja} onCerrar={()=>setHoja(null)} fotoIA={{url:GBH_SERVER_URL,sesion:getSesion}} abrirFoto={!!hoja.foto}
+                 cargarRecientes={cargarRecientes} dia={selDateKey}/>}
           {boMomento&&!hoja&&<BoMomento T={T} Sheep={Sheep} lang={lang} texto={boMomento.texto} firma={boMomento.firma}
                  bo={{color:profile?.bo_color||'blanca',equipados:Array.isArray(profile?.bo_equipados)?profile.bo_equipados:[]}}
                  onCerrar={()=>setBoMomento(null)}/>}

@@ -36,7 +36,10 @@ import { TOPE_PUNTOS, clasificarRespuesta, yaEstaEnElServidor, opDePartidaCaduca
 import { racionesDeLaLista, costePorRacion, textosCajaRacion } from "./raciones";   // qué cocinar y cuánto comer (17-sep-2026)
 import { elegirRecetaCambio, permitidasDePlanes, normNombreCambio, claveMemoriaCambio, leerMemoriaCambio, guardarMemoriaCambio, permitidasTodas, puedeComer, recetaDelDiaAlAzar, recetaDelDiaFija, estacionDe, CATEGORIAS_GENERALES } from "./cambioReceta"; // cambio de receta con gemas y receta del día: lista del servidor, sin repetir (28-sep-2026)
 import { rolPlatoMenu, listasPlatoMenu, elegirPlatoMenu, recomponerMenu } from "./cambioReceta"; // menús de 1º y 2º: cada plato se cambia por separado (12-oct-2026)
-import { leerTodo } from "./leerTodo";                                   // recetas en bloques: PostgREST corta en 1.000 filas sin avisar (12-oct-2026)
+import { CribadoRecetas, BarraMacros } from "./CribadoRecetas";          // 🎯 cribado por kcal y orden por macros en cada categoría (3-dic-2026)
+import { prevision, fechaLarga } from "./prevision";                       // 📅 previsión de llegada al peso objetivo (3-dic-2026)
+import { leerTodo } from "./leerTodo";                                // recetas en bloques: PostgREST corta en 1.000 filas sin avisar (12-oct-2026)
+import { crearRegistro, instalarGlobales } from "./registroErrores";   // 🩹 fallos de la App a app_errores (4-dic-2026, PEND-2026-479)
 import { persistirCelda, fusionarPlanes } from "./celdaPlan";            // el plan se escribe por CELDAS: ya no pisa lo cambiado en otro dispositivo (15-oct-2026)
 const Cafeina = React.lazy(() => import("./Cafeina.jsx").then(m => ({ default: m.Cafeina })));
 const Creatina = React.lazy(() => import("./Creatina.jsx").then(m => ({ default: m.Creatina })));
@@ -697,10 +700,6 @@ function translateLvName(name, lang){
 // ─── Datos de contacto GBH — editar aquí ─────────────────────────────────────
 export const GBH_WHATSAPP = "34697848500";
 const GBH_CALENDLY = "https://calendly.com/gbh-nutricion/20min";
-// Fisioterapia — equipo GBH en Pamplona (Nerea Ulzurrun). Número en
-// formato internacional sin "+" ni espacios: lo exige wa.me.
-const GBH_FISIO_WHATSAPP = "34648941543";
-const GBH_FISIO_NOMBRE   = "Nerea Ulzurrun";
 
 // ─── Sistema de sonido GBH — Web Audio API (sin archivos externos) ────────────
 const AudioCtx = (() => {
@@ -1597,6 +1596,21 @@ export const leerRecetarioCompleto = async () => {
   })();
   return _recetarioPromesa;
 };
+// El recetario entero si ya se bajó en esta sesión (búsqueda, cambio de receta): las categorías se sacan de
+// ahí sin otra descarga (anexo 5 de MAESTRO-2026-1685).
+export const recetarioEnMemoria = () => _recetarioCompleto;
+// Lista LIGERA de una categoría: todo menos las instrucciones, que son la mitad del peso (Carnes, 2.261
+// recetas: 2,20 MB → 0,98 MB; medido el 3-dic-2026). Las instrucciones se piden al abrir la tarjeta.
+export const CAMPOS_LISTA_RECETAS = "id_receta,nombre,tipo,categoria,calorias,proteinas_g,hidratos_g,grasas_g,raciones,ingredientes";
+const _instrucciones = {};
+export const leerInstrucciones = async (idReceta) => {
+  if(_instrucciones[idReceta] !== undefined) return _instrucciones[idReceta];
+  const enMem = _recetarioCompleto && _recetarioCompleto.find(r=>r.id_receta===idReceta);
+  if(enMem) return (_instrucciones[idReceta] = enMem.instrucciones || "");
+  const d = await sbReq("GET", `recipes?id_receta=eq.${encodeURIComponent(idReceta)}&select=instrucciones`);
+  if(!Array.isArray(d) || !d.length) return null;   // sin red: null, y el siguiente intento vuelve a pedirla
+  return (_instrucciones[idReceta] = d[0].instrucciones || "");
+};
 // El mismo orden que pedía la búsqueda a la base (calorias.asc, id_receta.asc; los NULL al final).
 const ordenPorKcal = (lista) => (lista||[]).slice().sort((a,b)=>
   ((a.calorias==null)-(b.calorias==null)) || ((a.calorias??0)-(b.calorias??0)) ||
@@ -1702,6 +1716,18 @@ export const boRegistrar = async (fila) => {
     return { ok: r.ok, status: r.status };
   } catch { return { ok: false, status: 0 }; }
 };
+// ─── 🩹 Registro de errores (PEND-2026-479 P1, anexo 13 de MAESTRO-2026-1685) ───────────────
+// Solo alta (como bo_registro: BO_PREFER); profile_id lo pone la base con gbh_pid(). Sin cola: un
+// fallo que no llega se pierde. La versión es la caché del service worker (gbh-v…) o «nativa».
+let _versionApp = "";
+try { globalThis.caches?.keys?.().then(ks => { _versionApp = ks.find(k => k.startsWith("gbh-v")) || ""; }).catch(()=>{}); } catch {}
+export const anotarError = crearRegistro({
+  enviar: (fila) => fetch(`${SB}/rest/v1/app_errores`, { method:"POST", keepalive:true,
+    headers: gbhHeaders({ "Prefer": BO_PREFER }), body: JSON.stringify(fila) }).catch(()=>{}),
+  version: () => _versionApp || (plataformaNativa() !== "web" ? "nativa" : ""),
+  plataforma: () => plataformaNativa(),
+});
+if (typeof window !== "undefined") instalarGlobales(window, anotarError);
 // «Pregúntale a Bo» pide una consulta (3-oct-2026, BRIEF §18, parte A de Alejandro): la solicitud
 // queda en consulta_solicitudes (solo alta y lectura propias, como bo_registro: BO_PREFER) y
 // Alejandro la ve en la matinal; la hora la elige el paciente en el Calendly.
@@ -2289,7 +2315,7 @@ const PERSONALIDADES = [
     "Qué le vamos a hacer... *mira al horizonte*",
   ], frases:[
     "A veces me pregunto... ¿adónde va la pelusa de mi lana cuando me rasco en la valla? Al vacío... como todo. ☁️",
-    "La vida es como un tupper mal cerrado en la mochila del gimnasio. Tarde o temprano, la tragedia ocurre. 🌧️",
+    "La vida es como un tupper mal cerrado en la mochila. Tarde o temprano, la tragedia ocurre. 🌧️",
     "Hoy he visto una nube con forma de brócoli. Luego se ha deshecho. Todo es una metáfora. *suspiro*",
     "¿Para qué contar ovejas para dormir, si al final todas despertamos en el mismo prado de la rutina? 🥺",
     "Ayer me comí un trébol de cuatro hojas. Sigo igual de triste, pero con más fibra. 🍀",
@@ -5533,6 +5559,33 @@ function WeightChart({chartData,setWeightMode,goalWeight,shareName,lang}){
                     </div>
                     <div style={{fontSize:14,fontWeight:900,color:reached?T.g1:"#FF6B9D"}}>{pct}%</div>
                   </div>
+                  {!reached&&(()=>{
+                    // Previsión de llegada (anexo 8 de MAESTRO-2026-1685): ritmo de las 8 últimas semanas, con techo;
+                    // si no va hacia el objetivo no se dice nada (nunca un mensaje negativo).
+                    const pv=prevision(chartData,goalWeight), en=lang==='en';
+                    if(pv.estado==="pocos_datos"||pv.estado==="desfasado") return(
+                      <div data-prev={pv.estado} style={{marginTop:10,fontSize:11,color:T.t3,fontFamily:"'DM Sans',sans-serif"}}>
+                        📅 {pv.estado==="desfasado"
+                          ?(en?"Weigh yourself this week to see when you'll get there":"Pésate esta semana para ver cuándo llegas")
+                          :(en?"With 2 weeks of weigh-ins you'll see when you get there":"Con 2 semanas de pesajes verás cuándo llegas")}</div>);
+                    if(pv.estado!=="ok") return null;
+                    const kg=Math.abs(pv.ritmoSemana).toFixed(pv.limitado?0:1).replace(".",en?".":",");
+                    return(
+                      <div data-prev="ok" style={{marginTop:12,padding:"10px 12px",borderRadius:12,background:"rgba(255,107,157,0.10)",display:"flex",alignItems:"center",gap:10}}>
+                        <span style={{fontSize:22}}>📅</span>
+                        <div style={{fontFamily:"'DM Sans',sans-serif",lineHeight:1.35}}>
+                          <div style={{fontSize:13,color:T.wh,fontWeight:700}}>
+                            {en?<>You'll reach {goalWeight} kg around <b style={{color:"#FF6B9D"}}>{fechaLarga(pv.fecha,"en")}</b></>
+                               :<>Llegarás a {String(goalWeight).replace(".",",")} kg hacia el <b style={{color:"#FF6B9D"}}>{fechaLarga(pv.fecha,"es")}</b></>}
+                          </div>
+                          <div style={{fontSize:10.5,color:T.t2}}>
+                            {pv.limitado
+                              ?(en?`if you keep ${kg} kg a week`:`si mantienes ${kg} kg por semana`)
+                              :(en?`at your pace of the last weeks (${kg} kg a week)`:`a tu ritmo de las últimas semanas (${kg} kg por semana)`)}
+                          </div>
+                        </div>
+                      </div>);
+                  })()}
                 </div>
               );
             })()}
@@ -6183,9 +6236,20 @@ const normNombreG = (s)=>(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
 let _perfilActualId = null;
 export const setPerfilActualId = (v) => { _perfilActualId = v; };   // PlanTab.jsx (MAESTRO-2026-1238)
 
-function SavedRecipeCard({rec, t, T, removeFromBook, lang, gems, isSaved, isDiscarded, onSave, onDiscard}){
+function SavedRecipeCard({rec, t, T, removeFromBook, lang, gems, isSaved, isDiscarded, onSave, onDiscard, destacado}){
   const [expanded, setExpanded] = React.useState(false);
   const [showCompra, setShowCompra] = React.useState(false);  // popup 🛒 de esta receta
+  // Las categorías del recetario completo llegan SIN instrucciones (anexo 5 de MAESTRO-2026-1685: la lista
+  // pesa la mitad); se piden al abrir la tarjeta, una vez.
+  const [instrPedidas, setInstrPedidas] = React.useState(null);
+  const sinInstr = rec.instrucciones === undefined && !!rec.id_receta;
+  React.useEffect(()=>{
+    if(!expanded || !sinInstr || instrPedidas!==null) return;
+    let vivo = true;
+    leerInstrucciones(rec.id_receta).then(v=>{ if(vivo) setInstrPedidas(v ?? ""); });
+    return ()=>{ vivo = false; };
+  },[expanded, sinInstr, rec.id_receta, instrPedidas]);
+  const instrucciones = sinInstr ? instrPedidas : (rec.instrucciones ?? "");   // null solo mientras se piden
   const tipoColor = {
     Carne:"#E57373",Pescado:T.platos,Vegetariana:"#81C784",
     Vegana:"#A5D6A7",Postre:"#F06292",Ensalada:"#AED581","Sopa/Crema":"#FFB74D",
@@ -6219,7 +6283,10 @@ function SavedRecipeCard({rec, t, T, removeFromBook, lang, gems, isSaved, isDisc
             <div style={{fontSize:11,color:T.au1,fontWeight:700}}>{rec.calorias} kcal</div>
             {eurRacion>0&&<div style={{fontSize:11,color:T.g1,fontWeight:900}}>💶 ~{eurES(eurRacion)} €{racRec>1?(lang==='en'?'/serv':'/ración'):''}</div>}
             <div style={{fontSize:11,color:T.t3,fontFamily:"'DM Sans',sans-serif"}}>P:{rec.proteinas_g}g · H:{rec.hidratos_g}g · G:{rec.grasas_g}g</div>
+            {destacado&&<div data-cr="destacado" style={{fontSize:10.5,fontWeight:900,color:destacado.color,background:alpha(destacado.color,0.14),
+              border:`1px solid ${alpha(destacado.color,0.45)}`,borderRadius:20,padding:"1px 8px"}}>{destacado.texto}</div>}
           </div>
+          <div style={{marginTop:7,maxWidth:220}}><BarraMacros rec={rec} alto={4} resalta={destacado?.macro||null}/></div>
         </div>
         <div style={{fontSize:18,color:T.t2,flexShrink:0,transform:expanded?"rotate(180deg)":"none",transition:"transform 0.2s"}}>▾</div>
       </div>
@@ -6240,7 +6307,7 @@ function SavedRecipeCard({rec, t, T, removeFromBook, lang, gems, isSaved, isDisc
             ))}
           </div>
           <div style={{fontSize:11,color:T.au1,fontWeight:900,textTransform:"uppercase",letterSpacing:"0.1em",marginBottom:8}}>{t("preparation")}</div>
-          <div style={{fontSize:12,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.6,marginBottom:14,whiteSpace:"pre-wrap"}}>{rec.instrucciones}</div>
+          <div style={{fontSize:12,color:instrucciones===null?T.t3:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.6,marginBottom:14,whiteSpace:"pre-wrap"}}>{instrucciones===null?(lang==='en'?'Loading…':'Cargando…'):instrucciones}</div>
           {ing.length>0&&(<button onClick={()=>setShowCompra(true)} style={{
             width:"100%",padding:"10px",borderRadius:12,marginBottom:8,
             background:"rgba(255,140,60,0.10)",border:"1.5px solid rgba(255,140,60,0.35)",
@@ -7861,11 +7928,18 @@ export function GBHApp(){
   const abrirCategoriaCompleta = async (cat) => {
     setCompletoCat(cat);
     if(completoCacheRef.current[cat.id]){ setCompletoRecipes(completoCacheRef.current[cat.id]); return; }
+    // Si el recetario entero ya está en memoria, la categoría sale de ahí al instante (anexo 5 de MAESTRO-2026-1685)
+    const mem = recetarioEnMemoria();
+    if(mem){
+      const norm = ordenPorKcal(mem.filter(cat.match)).map(normalizeRecipe);
+      completoCacheRef.current[cat.id] = norm; setCompletoRecipes(norm); return;
+    }
     setCompletoLoading(true); setCompletoRecipes([]);
     try{
-      const data = await sbLeerTodo(`recipes?${cat.filtro}&select=*&order=calorias.asc,id_receta.asc`);  // entera: con limit=300, Desayunos (359 el 12-oct) escondía 59
-      const norm = (data||[]).map(normalizeRecipe);
-      completoCacheRef.current[cat.id] = norm;
+      // entera (con limit=300, Desayunos escondía 59) y LIGERA: sin instrucciones, que se piden al abrir la tarjeta
+      const data = await sbLeerTodo(`recipes?${cat.filtro}&select=${CAMPOS_LISTA_RECETAS}&order=calorias.asc,id_receta.asc`);
+      const norm = (data||[]).map(r=>{ const n = normalizeRecipe(r); delete n.instrucciones; return n; });
+      if(Array.isArray(data)) completoCacheRef.current[cat.id] = norm;   // si falla, se reintenta al volver a abrirla
       setCompletoRecipes(norm);
     }catch(e){ setCompletoRecipes([]); }
     finally{ setCompletoLoading(false); }
@@ -9849,6 +9923,12 @@ export function GBHApp(){
       // nadie paga 20 💎 por una receta para que el generador siga excluyéndola.
       await discardRecipeFromCatalog(rec, {silencioso:true});
     }
+    // La lista de una categoría llega sin instrucciones: se piden ANTES de cobrar, para no guardar una receta sin pasos
+    let instrucciones = rec.instrucciones;
+    if(instrucciones === undefined && rec.id_receta){
+      instrucciones = await leerInstrucciones(rec.id_receta);
+      if(instrucciones === null){ sfx("error"); showT({icon:"📶",title:lang==="en"?"No connection":"Sin conexión",sub:lang==="en"?"Try again in a moment":"Prueba de nuevo en un momento"}); return; }
+    }
     const newGems = gems - 20;
     const updP = {...profile, gems: newGems};
     setProfile(updP); lsSet(`gbh:p:${profile.id}`, updP);
@@ -9859,7 +9939,7 @@ export function GBHApp(){
       nombre: rec.nombre, tipo: rec.tipo,
       calorias: rec.calorias, proteinas_g: rec.proteinas_g,
       hidratos_g: rec.hidratos_g, grasas_g: rec.grasas_g,
-      ingredientes: rec.ingredientes, instrucciones: rec.instrucciones,
+      ingredientes: rec.ingredientes, instrucciones,
       raciones: rec.raciones||1,
       saved_at: new Date().toISOString(),
     };
@@ -11509,7 +11589,7 @@ export function GBHApp(){
           propósito: esperar a que se vaya la anterior es latencia percibida.
           No bloquea el toque — es solo pintura, la nav sigue viva. */}
       <div key={tab} className="tab-in" style={{padding:"4px 18px 0"}}>
-      <LimiteSeccion lang={lang}>
+      <LimiteSeccion lang={lang} donde={tab}>
 
         {/* ── HOME ──────────────────────────────────────────────────────────── */}
         {tab==="home"&&<>
@@ -12127,7 +12207,7 @@ export function GBHApp(){
                     <div style={{fontSize:40,flexShrink:0}}>{tieneAccesoCompleto?"📚":"🔒"}</div>
                     <div style={{flex:1,minWidth:0}}>
                       <div style={{fontWeight:900,fontSize:16,color:T.t1,marginBottom:4,fontFamily:"'Nunito',sans-serif"}}>{lang==='en'?'Full recipe book':'Recetario completo'}</div>
-                      <div style={{fontSize:12,color:T.t2,fontFamily:"'DM Sans',sans-serif",lineHeight:1.5}}>{tieneAccesoCompleto?(lang==='en'?'All recipes by category, sorted by calories':'Todas las recetas por categoría, ordenadas por calorías'):(lang==='en'?'For subscribers (Standard or Premium)':'Para suscriptores (Estándar o Premium)')}</div>
+                      <div style={{fontSize:12,color:T.t2,fontFamily:"'DM Sans',sans-serif",lineHeight:1.5}}>{tieneAccesoCompleto?(lang==='en'?'All recipes by category: filter by calories and sort by macros':'Todas las recetas por categoría: filtra por calorías y ordena por macros'):(lang==='en'?'For subscribers (Standard or Premium)':'Para suscriptores (Estándar o Premium)')}</div>
                     </div>
                     <div style={{color:T.au1,fontSize:20,flexShrink:0}}>{tieneAccesoCompleto?"›":"🔒"}</div>
                   </button>
@@ -12353,7 +12433,7 @@ export function GBHApp(){
                     <div style={{fontSize:52}}>🔒</div>
                     <div style={{fontSize:18,fontWeight:900,color:T.t1,fontFamily:"'Nunito',sans-serif"}}>{lang==='en'?'Full recipe book':'Recetario completo'}</div>
                     <div style={{fontSize:14,color:T.t2,lineHeight:1.7,maxWidth:300,fontFamily:"'DM Sans',sans-serif"}}>
-                      {lang==='en'?'All 571 recipes, sorted by calories and grouped by category, are available to Standard and Premium subscribers.':'Las 571 recetas, ordenadas por calorías y agrupadas por categoría, están disponibles para suscriptores Estándar y Premium.'}
+                      {lang==='en'?'Over 8,500 recipes by category, to filter by calories and sort by macros, are available to Standard and Premium subscribers.':'Más de 8.500 recetas por categoría, para filtrar por calorías y ordenar por macros, están disponibles para suscriptores Estándar y Premium.'}
                     </div>
                     {!ES_NATIVO&&<>
                     <button onClick={()=>{sfx&&sfx("tap");abrirCheckoutStripe(profile?.id);}}
@@ -12411,18 +12491,15 @@ export function GBHApp(){
                       </div>
                     ) : (<>
                       <div style={{fontSize:12,color:T.t2,fontFamily:"'DM Sans',sans-serif",marginBottom:12}}>
-                        🔍 <b style={{color:T.wh}}>{busqResults.length}</b> {lang==='en'?`recipes with "${busqTexto.trim()}" · by calories`:`recetas con "${busqTexto.trim()}" · por calorías`}
+                        🔍 <b style={{color:T.wh}}>{busqResults.length}</b> {lang==='en'?`recipes with "${busqTexto.trim()}" · filter and sort below`:`recetas con "${busqTexto.trim()}" · filtra y ordena aquí abajo`}
                       </div>
-                      <div style={{display:"flex",flexDirection:"column",gap:10}}>
-                        {busqResults.slice(0,60).map(rec=>(<SavedRecipeCard key={rec.id_receta} rec={rec} t={t} T={T} lang={lang} gems={gems}
-                          isSaved={_estaGuardada(rec)} isDiscarded={_estaDescartada(rec)}
-                          onSave={saveRecipeFromCatalog} onDiscard={discardRecipeFromCatalog}/>))}
-                      </div>
-                      {busqResults.length>60&&(
-                        <div style={{textAlign:"center",padding:"14px 0",fontSize:12,color:T.t3,fontFamily:"'DM Sans',sans-serif"}}>
-                          {lang==='en'?`Showing 60 of ${busqResults.length} — refine your search`:`Mostrando 60 de ${busqResults.length} — afina la búsqueda`}
-                        </div>
-                      )}
+                      {/* Anexo 6 de MAESTRO-2026-1685: el mismo cribado que las categorías, con el paso «¿Para qué comida?».
+                          Sin key por texto: los filtros se mantienen mientras se afina la búsqueda. */}
+                      <CribadoRecetas recetas={busqResults} cat={{id:"busqueda",color:T.au1}} lang={lang} T={T} conToma
+                        titulo={lang==='en'?'Refine your search':'Afina la búsqueda'}
+                        renderCard={(rec, destacado)=>(<SavedRecipeCard key={rec.id_receta} rec={rec} t={t} T={T} lang={lang} gems={gems}
+                          isSaved={_estaGuardada(rec)} isDiscarded={_estaDescartada(rec)} destacado={destacado}
+                          onSave={saveRecipeFromCatalog} onDiscard={discardRecipeFromCatalog}/>)}/>
                     </>)
                   ) : !completoCat ? (
                   /* ── Pantalla 1: categorías (nada cargado todavía) ── */
@@ -12443,13 +12520,13 @@ export function GBHApp(){
                     </div>
                   </>
                 ) : (
-                  /* ── Pantalla 2: recetas de la categoría, ordenadas por calorías ── */
+                  /* ── Pantalla 2: recetas de la categoría, con el cribado 🎯 (CribadoRecetas) ── */
                   <>
                     <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:14}}>
                       <div style={{fontSize:30}}>{completoCat.icon}</div>
                       <div>
                         <div style={{fontSize:17,fontWeight:900,color:T.wh,fontFamily:"'Nunito',sans-serif"}}>{lang==='en'?completoCat.en:completoCat.es}</div>
-                        {!completoLoading&&<div style={{fontSize:11,color:T.t3,fontFamily:"'DM Sans',sans-serif"}}>{completoRecipes.length} {lang==='en'?'recipes · by calories':'recetas · por calorías'}</div>}
+                        {!completoLoading&&<div style={{fontSize:11,color:T.t3,fontFamily:"'DM Sans',sans-serif"}}>{completoRecipes.length} {lang==='en'?'recipes · filter and sort below':'recetas · filtra y ordena aquí abajo'}</div>}
                       </div>
                     </div>
                     {completoLoading ? (
@@ -12463,11 +12540,10 @@ export function GBHApp(){
                         <div style={{fontSize:13,color:T.t2,fontFamily:"'DM Sans',sans-serif"}}>{lang==='en'?'No recipes in this category':'No hay recetas en esta categoría'}</div>
                       </div>
                     ) : (
-                      <div style={{display:"flex",flexDirection:"column",gap:10}}>
-                        {completoRecipes.map(rec=>(<SavedRecipeCard key={rec.id_receta} rec={rec} t={t} T={T} lang={lang} gems={gems}
-                          isSaved={_estaGuardada(rec)} isDiscarded={_estaDescartada(rec)}
-                          onSave={saveRecipeFromCatalog} onDiscard={discardRecipeFromCatalog}/>))}
-                      </div>
+                      <CribadoRecetas key={completoCat.id} recetas={completoRecipes} cat={completoCat} lang={lang} T={T}
+                        renderCard={(rec, destacado)=>(<SavedRecipeCard key={rec.id_receta} rec={rec} t={t} T={T} lang={lang} gems={gems}
+                          isSaved={_estaGuardada(rec)} isDiscarded={_estaDescartada(rec)} destacado={destacado}
+                          onSave={saveRecipeFromCatalog} onDiscard={discardRecipeFromCatalog}/>)}/>
                     )}
                   </>
                 )}
@@ -13015,54 +13091,6 @@ function TarjetaInvitarAmigo({profile,lang,sfx}){
   );
 }
 
-// ─── Tarjeta "Fisioterapia" — servicio del equipo GBH en Pamplona ───────────
-// Va dentro de un TarjetaDesplegable en ConsultaTab: el contenido solo se ve
-// al desplegar. El CTA abre WhatsApp de la fisioterapeuta (NO el de Alejandro)
-// con un mensaje pre-rellenado que ya la sitúa: nombre + paciente de GBH.
-function TarjetaFisioterapia({profile,lang,sfx}){
-  const nombre=(profile?.name||'').trim();
-  const pres = lang==='en'
-    ? (nombre?`I'm ${nombre}, a GBH Nutrición patient in Pamplona`:`I'm a GBH Nutrición patient in Pamplona`)
-    : (nombre?`Soy ${nombre}, paciente de GBH Nutrición en Pamplona`:`Soy paciente de GBH Nutrición en Pamplona`);
-  const msg = encodeURIComponent(lang==='en'
-    ? `Hi Nerea! ${pres} and I'd like to book a physiotherapy session 🩺`
-    : `¡Hola Nerea! ${pres} y me gustaría programar una consulta de fisioterapia 🩺`);
-  return(
-    <div style={{width:'100%',boxSizing:'border-box',background:alpha(T.blue,0.06),
-      border:`2px solid ${alpha(T.blue,0.35)}`,borderRadius:20,padding:'20px',
-      boxShadow:'0 4px 0 rgba(0,0,0,0.3)',textAlign:'left',marginTop:10}}>
-      <div style={{display:'flex',alignItems:'center',gap:14,marginBottom:12}}>
-        <div style={{fontSize:34,flexShrink:0}}>🧑‍⚕️</div>
-        <div style={{flex:1,minWidth:0}}>
-          <div style={{fontWeight:900,fontSize:16,color:T.t1,fontFamily:"'Nunito',sans-serif"}}>
-            {lang==='en'?'Physiotherapy in Pamplona':'Fisioterapia en Pamplona'}
-          </div>
-          <div style={{fontSize:12,color:T.blue,fontWeight:800,fontFamily:"'DM Sans',sans-serif"}}>
-            {GBH_FISIO_NOMBRE}
-          </div>
-        </div>
-      </div>
-      <div style={{fontSize:12.5,color:T.t2,fontFamily:"'DM Sans',sans-serif",lineHeight:1.55,marginBottom:14}}>
-        {lang==='en'
-          ? 'For those of you doing the programme in Pamplona: the GBH team also has physiotherapists. If you\u2019d like to book a session, message us and we\u2019ll find you a slot.'
-          : 'Para los que lleváis el servicio en Pamplona, nuestro equipo de GBH también cuenta con profesionales de fisioterapia. Si quieres programar una consulta, escríbenos y te buscamos hueco.'}
-      </div>
-      <a href={`https://wa.me/${GBH_FISIO_WHATSAPP}?text=${msg}`} target="_blank" rel="noopener noreferrer"
-        onClick={()=>sfx&&sfx("tap")}
-        style={{width:'100%',boxSizing:'border-box',background:'linear-gradient(135deg,#25D366,#1DA851)',
-          color:T.t1,fontWeight:900,fontSize:14.5,borderRadius:16,padding:'14px 18px',
-          textDecoration:'none',boxShadow:'0 4px 0 #128C4B',fontFamily:"'Nunito',sans-serif",
-          display:'flex',alignItems:'center',justifyContent:'center',gap:10}}>
-        <span style={{fontSize:19}}>💬</span>
-        {lang==='en'?'Book physiotherapy':'Programar fisioterapia'}
-      </a>
-      <div style={{fontSize:10.5,color:T.t3,fontFamily:"'DM Sans',sans-serif",textAlign:'center',marginTop:8}}>
-        {lang==='en'?'Service available in Pamplona only':'Servicio disponible solo en Pamplona'}
-      </div>
-    </div>
-  );
-}
-
 // ─── ConsultaTab — contacto con el nutricionista (exclusivo premium) ────────
 // ═══════════════════════════════════════════════════════════════════════════
 // ═══ PROGRESO y TÚ (6-oct-2026, PEND-2026-353 / MAESTRO-2026-857) ═══
@@ -13235,11 +13263,6 @@ function ConsultaTab({profile,lang,sfx,enTu=false}){
       </div>
       </>}
       <div style={{width:'100%',maxWidth:300,marginTop:6}}>
-        <TarjetaDesplegable sfx={sfx} icono="🧑‍⚕️"
-          titulo={lang==='en'?'Physiotherapy':'Fisioterapia'}
-          sub={lang==='en'?'GBH team in Pamplona':'Equipo GBH en Pamplona'}>
-          <TarjetaFisioterapia profile={profile} lang={lang} sfx={sfx}/>
-        </TarjetaDesplegable>
         <TarjetaDesplegable sfx={sfx} icono="🍽️"
           titulo={lang==='en'?'Cook for two':'Cocinar para los dos'}
           sub={parejaEstado==='vinculada'?(lang==='en'?'Linked ✓':'Vinculada ✓')
@@ -13319,11 +13342,6 @@ function ConsultaTab({profile,lang,sfx,enTu=false}){
         </button>
 
         {/* Invita a un amigo (referidos) */}
-        <TarjetaDesplegable sfx={sfx} icono="🧑‍⚕️"
-          titulo={lang==='en'?'Physiotherapy':'Fisioterapia'}
-          sub={lang==='en'?'GBH team in Pamplona':'Equipo GBH en Pamplona'}>
-          <TarjetaFisioterapia profile={profile} lang={lang} sfx={sfx}/>
-        </TarjetaDesplegable>
         <TarjetaDesplegable sfx={sfx} icono="🍽️"
           titulo={lang==='en'?'Cook for two':'Cocinar para los dos'}
           sub={parejaEstado==='vinculada'?(lang==='en'?'Linked ✓':'Vinculada ✓')
@@ -13507,6 +13525,7 @@ export function _fmtCompra(e, c){
 // si cambia _RECHAZO_EXPANSION; `--rech --comprobar` dice si esta línea sigue al día (PEND-2026-306).
 const _RECH_EXP={"pescado":["abadejo","anchoa","anguila","atun","bacalao","besugo","bonito","boqueron","caballa","dorada","emperador","gulas","huevas","jurel","lenguado","lubina","merluza","mero","mojama","palitos de cangrejo","palitos de mar","palometa","panga","perca","pescadilla","pescado","pez espada","rape","rodaballo","salmon","salmonete","sardina","surimi","tilapia","trucha","ventresca"],"pescados":["abadejo","anchoa","anguila","atun","bacalao","besugo","bonito","boqueron","caballa","dorada","emperador","gulas","huevas","jurel","lenguado","lubina","merluza","mero","mojama","palitos de cangrejo","palitos de mar","palometa","panga","perca","pescadilla","pescado","pez espada","rape","rodaballo","salmon","salmonete","sardina","surimi","tilapia","trucha","ventresca"],"marisco":["almeja","berberecho","bogavante","calamar","cangrejo","carabinero","centollo","chipiron","chirla","cigala","coquina","gamba","langosta","langostino","marisco","mejillon","navaja","necora","ostra","percebe","pulpo","quisquilla","sepia","vieira","zamburina"],"mariscos":["almeja","berberecho","bogavante","calamar","cangrejo","carabinero","centollo","chipiron","chirla","cigala","coquina","gamba","langosta","langostino","marisco","mejillon","navaja","necora","ostra","percebe","pulpo","quisquilla","sepia","vieira","zamburina"],"carne":["albondiga","bacon","beicon","buey","butifarra","carne","carrillada","cerdo","chorizo","chuleta","codillo","conejo","contramuslo","cordero","costilla","embutido","entrecot","fiambre","hamburguesa","jamon","lomo","longaniza","morcilla","mortadela","muslo","panceta","pato","pavo","pechuga","pollo","presa","rabo","salami","salchicha","salchichon","solomillo","ternera","tocino","vaca","vacuno"],"carnes":["albondiga","bacon","beicon","buey","butifarra","carne","carrillada","cerdo","chorizo","chuleta","codillo","conejo","contramuslo","cordero","costilla","embutido","entrecot","fiambre","hamburguesa","jamon","lomo","longaniza","morcilla","mortadela","muslo","panceta","pato","pavo","pechuga","pollo","presa","rabo","salami","salchicha","salchichon","solomillo","ternera","tocino","vaca","vacuno"],"huevo":["clara","flan","frittata","huevo","mayonesa","merengue","quiche","revuelto","tortilla espanola","tortilla francesa","yema"],"huevos":["clara","flan","frittata","huevo","mayonesa","merengue","quiche","revuelto","tortilla espanola","tortilla francesa","yema"],"lacteo":["bechamel","burgos","cheddar","cottage","cuajada","emmental","feta","gouda","helado","kefir","lacteo","leche","mantequilla","mascarpone","mozzarella","nata","natillas","parmesano","queso","queso crema","queso fresco","requeson","ricotta","yogur","yogurt"],"lacteos":["bechamel","burgos","cheddar","cottage","cuajada","emmental","feta","gouda","helado","kefir","lacteo","leche","mantequilla","mascarpone","mozzarella","nata","natillas","parmesano","queso","queso crema","queso fresco","requeson","ricotta","yogur","yogurt"],"lactosa":["bechamel","burgos","cheddar","cottage","cuajada","emmental","feta","gouda","helado","kefir","lacteo","leche","mantequilla","mascarpone","mozzarella","nata","natillas","parmesano","queso","queso crema","queso fresco","requeson","ricotta","yogur","yogurt"],"gluten":["baguette","biscote","bizcocho","bocadillo","canelon","cebada","centeno","colines","cous cous","crepe","croqueta","cuscus","empanada","empanadilla","espagueti","fideo","focaccia","galleta","gluten","gnocchi","gofre","harina","hojaldre","lasana","macarron","magdalena","masa","noodles","noquis","pan","pan rallado","pasta","picos","pizza","raviolis","rebozado","seitan","tallarin","tostada","trigo","wrap"],"trigo":["baguette","biscote","bizcocho","bocadillo","canelon","cebada","centeno","colines","cous cous","crepe","croqueta","cuscus","empanada","empanadilla","espagueti","fideo","focaccia","galleta","gluten","gnocchi","gofre","harina","hojaldre","lasana","macarron","magdalena","masa","noodles","noquis","pan","pan rallado","pasta","picos","pizza","raviolis","rebozado","seitan","tallarin","tostada","trigo","wrap"],"fruto seco":["almendra","anacardo","avellana","cacahuete","castana","fruto seco","frutos secos","macadamia","mani","nueces","nuez","pecana","pinon","pistacho"],"frutos secos":["almendra","anacardo","avellana","cacahuete","castana","fruto seco","frutos secos","macadamia","mani","nueces","nuez","pecana","pinon","pistacho"],"frutoseco":["almendra","anacardo","avellana","cacahuete","castana","fruto seco","frutos secos","macadamia","mani","nueces","nuez","pecana","pinon","pistacho"],"soja":["edamame","miso","soja","soja texturizada","tempeh","tofu"],"legumbre":["alubia","frijol","garbanzo","haba","hummus","humus","judia blanca","judion","legumbre","lenteja"],"legumbres":["alubia","frijol","garbanzo","haba","hummus","humus","judia blanca","judion","legumbre","lenteja"],"garbanzo":["garbanzo","hummus","humus"],"garbanzos":["garbanzo","hummus","humus"],"fruta":["albaricoque","arandano","cereza","ciruela","frambuesa","fresa","fruta","granada","higo","kiwi","macedonia","mandarina","mango","manzana","melocoton","melon","naranja","papaya","pera","pina","platano","sandia","uva"],"frutas":["albaricoque","arandano","cereza","ciruela","frambuesa","fresa","fruta","granada","higo","kiwi","macedonia","mandarina","mango","manzana","melocoton","melon","naranja","papaya","pera","pina","platano","sandia","uva"],"casqueria":["callos","casqueria","higado","molleja","rinon","sesos"],"conserva":["conserva","lata"],"conservas":["conserva","lata"],"baina":["judia verde","vaina"],"bainas":["judia verde","vaina"],"vinagrillo":["encurtido","pepinillo","vinagre"],"vinagrillos":["encurtido","pepinillo","vinagre"],"col":["berza","col","coliflor","kale","lombarda","repollo"],"coles":["berza","col","coliflor","kale","lombarda","repollo"]};
 const _RECH_STOP=new Set(["los","las","que","con","por","del","una","uno","este","esta","como","muy","para","the","and","alimentos","alimento","comida","comidas","ningun","ninguna","nada","tipo","tipos"]);
+const _RECH_TOMA_SIN=/\b(desayuno|almuerzo|comida|merienda|cena)s?\s+sin\s+([a-zñ ]+?)\s*(?=[,.;\n]|$)/g;
 export function interpretarRechazados(notas){
   const pref={terms:new Set(), tipos:new Set()};
   const t=String(notas||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
@@ -13517,7 +13536,10 @@ export function interpretarRechazados(notas){
   for(const pat of pats){
     let m;
     while((m=pat.exec(t))!==null){
-      const seg=m[1]||"";
+      // «desayuno sin huevo» dentro de los rechazados es un veto de ESA toma, no del huevo en todo el plan
+      // ni de la palabra «desayuno» (PEND-2026-417, anexo 13 de MAESTRO-2026-1685). La toma la vigila el
+      // servidor (rechazados_toma en interpretar_notas, misma expresión); aquí se quita antes de partir.
+      const seg=(m[1]||"").replace(pat===pats[0]?_RECH_TOMA_SIN:/$^/g," ");
       if(/\bpescados?\b/.test(seg)) pref.tipos.add("Pescado");
       if(/\bcarnes?\b/.test(seg))   pref.tipos.add("Carne");
       for(const k in _RECH_EXP){
@@ -14688,7 +14710,7 @@ function RewardsModal({onClose, currentLevel}){
 class LimiteSeccion extends React.Component {
   constructor(p){ super(p); this.state={err:null}; }
   static getDerivedStateFromError(e){ return {err:e}; }
-  componentDidCatch(e){ console.error("GBH sección:", e?.message); }
+  componentDidCatch(e){ console.error("GBH sección:", e?.message); anotarError("pestaña:" + (this.props.donde || "?"), e); }
   render(){
     if(!this.state.err) return this.props.children;
     const en = this.props.lang==="en";
@@ -14712,7 +14734,7 @@ class LimiteSeccion extends React.Component {
 class ErrorBoundary extends React.Component {
   constructor(props){ super(props); this.state={err:null}; }
   static getDerivedStateFromError(e){ return {err:e}; }
-  componentDidCatch(e){ console.error("GBH:",e.message); }
+  componentDidCatch(e){ console.error("GBH:",e.message); anotarError("app", e); }
   render(){
     if(this.state.err){
       const lang=lsGet("gbh:lang","es");

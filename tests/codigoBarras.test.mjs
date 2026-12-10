@@ -3,7 +3,8 @@
 // real de Open Food Facts (api/v2/product), recortada a los campos que se piden.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { limpiarCodigo, codigoValido, urlProducto, leerProducto, itemDesdeProducto, escanerDisponible } from '../src/codigoBarras.js';
+import { limpiarCodigo, codigoValido, urlProducto, leerProducto, itemDesdeProducto, escanerDisponible,
+  notaProducto, notaMala, alternativaGBH } from '../src/codigoBarras.js';
 import { kcalItem } from '../src/kcalDia.js';
 
 test('códigos: control correcto en EAN-13, EAN-8 y UPC-A', () => {
@@ -22,7 +23,7 @@ const ficha = (product) => ({ status: 1, code: '4006381333931', product });
 test('producto completo: kcal, macros, porción y nombre en español', () => {
   const p = leerProducto(ficha({ product_name: 'Crunchy oats', product_name_es: 'Copos crujientes', brands: 'Marca A, Marca B',
     serving_quantity: '40', nutriments: { 'energy-kcal_100g': 412.4, proteins_100g: 9.1, carbohydrates_100g: 66.04, fat_100g: 11.2 } }));
-  assert.deepEqual(p, { ok: true, codigo: '4006381333931', nombre: 'Copos crujientes', marca: 'Marca A', k: 412.4, p: 9.1, h: 66, g: 11.2, porcion: 40 });
+  assert.deepEqual(p, { ok: true, codigo: '4006381333931', nombre: 'Copos crujientes', marca: 'Marca A', k: 412.4, p: 9.1, h: 66, g: 11.2, porcion: 40, nutriscore: null, nova: null });
   const it = itemDesdeProducto(p);
   assert.equal(it.n, 'Copos crujientes (Marca A)');
   assert.equal(it.ug, 40);
@@ -60,4 +61,34 @@ test('el escáner se ofrece en la web con cámara, nunca dentro de las apps de l
   assert.equal(escanerDisponible({ navigator: {} }), false);
   assert.equal(escanerDisponible({ navigator: nav, Capacitor: { isNativePlatform: () => true } }), true);   // tiendas: sí (28-nov)
   assert.equal(escanerDisponible({ navigator: nav, Capacitor: { isNativePlatform: () => false } }), true);
+});
+
+// Anexo 10 de MAESTRO-2026-1685: nota del producto (Nutri-Score, NOVA) y receta GBH parecida si la nota es mala.
+test('nota del producto: Nutri-Score y NOVA solo si Open Food Facts los trae bien', () => {
+  assert.deepEqual(notaProducto({ product: { nutriscore_grade: 'E', nova_group: '4' } }), { nutriscore: 'e', nova: 4 });
+  assert.deepEqual(notaProducto({ product: { nutriscore_grade: 'unknown', nova_group: 7 } }), { nutriscore: null, nova: null });
+  assert.deepEqual(notaProducto(null), { nutriscore: null, nova: null });
+  assert.equal(notaMala({ nutriscore: 'd', nova: 2 }), true);
+  assert.equal(notaMala({ nutriscore: 'b', nova: 4 }), true);
+  assert.equal(notaMala({ nutriscore: 'c', nova: 3 }), false);
+  assert.equal(notaMala({ nutriscore: null, nova: null }), false);
+});
+
+test('alternativa GBH: dos palabras antes que una, nunca por una palabra ambigua, la de menos kcal', () => {
+  const R = [
+    { nombre: 'Crema de calabacín', calorias: 120 },
+    { nombre: 'Crema de cacao y avellanas casera', calorias: 210 },
+    { nombre: 'Galletas de avena', calorias: 180 },
+    { nombre: 'Galleta de plátano y avena', calorias: 150 },
+    { nombre: 'Pizza integral de verduras', calorias: 520 },
+  ];
+  const mala = (nombre, marca = '') => ({ nombre, marca, nutriscore: 'e', nova: 4 });
+  assert.equal(alternativaGBH(mala('Crema de cacao con avellanas', 'Nocilla'), R).nombre, 'Crema de cacao y avellanas casera');
+  assert.equal(alternativaGBH(mala('Galletas con chocolate'), R).nombre, 'Galleta de plátano y avena');   // plural, la de menos kcal
+  assert.equal(alternativaGBH(mala('Galletas digestive chocolate con leche'),
+    [...R, { nombre: 'Arroz con leche de chocolate', calorias: 90 }]).nombre, 'Galleta de plátano y avena'); // manda la 1.ª palabra
+  assert.equal(alternativaGBH(mala('Crema de champiñones'), R), null);                                     // «crema» sola no vale
+  assert.equal(alternativaGBH(mala('Pizza barbacoa', 'Pizza Co'), R), null);                                // la palabra es de la marca
+  assert.equal(alternativaGBH({ nombre: 'Galletas', nutriscore: 'a', nova: 1 }, R), null);                  // nota buena: nada
+  assert.equal(alternativaGBH(mala('Galletas'), []), null);
 });
