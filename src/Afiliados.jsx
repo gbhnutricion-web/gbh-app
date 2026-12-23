@@ -43,8 +43,8 @@ export default function Afiliados({ panel, lang, T, sfx }) {
       <div style={caja}>
         <div style={{ fontWeight: 800 }}>{en ? "Your income" : "Tus ingresos"}</div>
         <div style={{ fontSize: 34, fontWeight: 900, color: T.au1 }}>{c.ingresos} <span style={{ fontSize: 16, color: T.t2 }}>{en ? "a month" : "al mes"}</span></div>
-        <p style={nota}>{en ? `${c.dePago} subscribed × ${c.comision}. With ${c.objetivo} subscribed it would be ${c.ingresosObjetivo} a month.`
-          : `${c.dePago} ${c.dePago === 1 ? "suscrito" : "suscritos"} × ${c.comision}. Con ${c.objetivo} suscritos serían ${c.ingresosObjetivo} al mes.`}</p>
+        <p style={nota}>{en ? `${c.dePago} subscribed × ${c.comision}.${c.dePago < c.objetivo ? ` With ${c.objetivo} subscribed it would be ${c.ingresosObjetivo} a month.` : ""}`
+          : `${c.dePago} ${c.dePago === 1 ? "suscrito" : "suscritos"} × ${c.comision}.${c.dePago < c.objetivo ? ` Con ${c.objetivo} suscritos serían ${c.ingresosObjetivo} al mes.` : ""}`}</p>
         <p style={nota}>{en ? "Members count once they pay for the Standard plan, not during the trial." : "Un socio suma cuando paga la suscripción Estándar, no durante la prueba."}</p>
       </div>
 
