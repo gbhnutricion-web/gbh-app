@@ -1,0 +1,81 @@
+// Motor puro de la landing de gimnasios, la invitación del dueño y su panel de afiliados (MAESTRO-2026-1944).
+// GYM- (invitación del dueño, da una cuenta gratis) solo se canjea en la web: Apple no deja códigos que
+// desbloqueen algo dentro de la app (3.1.1). SOC- (de qué gimnasio es un socio) no cambia plan ni precio: vale en todas.
+export const PRECIO_PLAZA = 5;        // €/mes sin IVA
+export const MIN_PLAZAS = 10;
+export const COMISION = 2;            // €/mes por socio suscrito; la que manda en el panel es la de la base
+export const PVP_SUGERIDO = 9.99;     // €/mes, IVA incluido
+const IVA = 0.21;
+const VIGENCIA_MS = 48 * 3600 * 1000; // el código guardado en el navegador se olvida a las 48 h
+
+// «gym-ab12 cd34» → «GYM-AB12CD34». null si no tiene la forma de un código.
+// GYM- es la invitación del dueño (un solo uso, atada a su correo); SOC-, el enlace para sus socios.
+export function normalizarCodigo(txt, pref = 'GYM') {
+  const s = String(txt == null ? '' : txt).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return s.length === 11 && s.startsWith(pref) ? `${pref}-${s.slice(3)}` : null;
+}
+
+// Lo que paga y lo que le queda al gimnasio, con todas las plazas ocupadas.
+export function cuentasGimnasio(plazas, pvp = PVP_SUGERIDO) {
+  const n = Math.max(MIN_PLAZAS, Math.round(Number(plazas) || 0));
+  return { plazas: n, paga: n * PRECIO_PLAZA, queda: Math.round(n * (pvp / (1 + IVA) - PRECIO_PLAZA)) };
+}
+
+// Lo que se guarda en el navegador hasta que la persona entra con su cuenta. «av»: cuenta a la que ya se le
+// dijo que la invitación es de otro correo; así se le dice una vez y el código sigue ahí para la cuenta buena.
+export const guardarPendiente = (codigo, ahora = Date.now()) => ({ c: codigo, t: ahora });
+export function leerPendiente(v, ahora = Date.now(), pref = 'GYM') {
+  if (!v || typeof v !== 'object') return null;
+  const codigo = normalizarCodigo(v.c, pref);
+  const edad = ahora - Number(v.t);
+  if (!codigo || !(edad >= 0 && edad < VIGENCIA_MS)) return null;
+  return { codigo, avisado: v.av || null };
+}
+
+// Respuesta del servidor → frase. null (sin red o sin servidor) NO es un código malo.
+export function textoMotivo(r, en = false) {
+  const m = r && r.motivo;
+  if (m === 'caducado') return en ? 'This invitation has expired. Email us and we’ll renew it.' : 'Esta invitación ha caducado. Escríbenos y te la renovamos.';
+  if (m === 'agotado') return en ? 'This invitation has already been used. Each gym has just one.' : 'Esta invitación ya se ha usado. Hay una sola por gimnasio.';
+  if (m === 'no_existe') return en ? 'We can’t find that invitation. Check the code letter by letter.' : 'No encontramos esa invitación. Revisa el código letra a letra.';
+  if (m === 'otro_correo') return en ? `This invitation belongs to ${r.correo || 'another email'}. Sign in with that account.` : `Esta invitación es de ${r.correo || 'otro correo'}. Entra con esa cuenta.`;
+  if (m === 'ya_usado') return en ? 'This account already manages a gym.' : 'Esta cuenta ya lleva un gimnasio.';
+  return en ? 'We couldn’t check the invitation. Try again in a moment.' : 'No hemos podido comprobar la invitación. Inténtalo de nuevo en un momento.';
+}
+
+// Lo mismo para el código de un socio. El mensaje dice qué hacer, no solo que ha fallado.
+export function textoMotivoSocio(r, en = false) {
+  const m = r && r.motivo;
+  if (m === 'no_existe') return en ? 'We don’t recognise that code. Check it letter by letter.' : 'No reconocemos ese código. Revísalo letra a letra.';
+  if (m === 'es_del_dueno') return en ? 'That code is for the gym owner. Ask for the members’ one: it starts with SOC.' : 'Ese código es el del dueño del gimnasio. Pide el de socios: empieza por SOC.';
+  if (m === 'ya_usado') return en ? 'Your account already has a gym, and it can’t be changed.' : 'Tu cuenta ya tiene gimnasio y no se puede cambiar.';
+  if (m === 'no_es_alta') return en ? 'The code can be added during the first 30 days of the account.' : 'El código se puede poner durante los primeros 30 días de la cuenta.';
+  return en ? 'We couldn’t check the code. Try again in a moment.' : 'No hemos podido comprobar el código. Inténtalo de nuevo en un momento.';
+}
+
+// Al activar. A quien ya pagaba no se le puede decir solo «es gratis»: su suscripción sigue cobrándose hasta que la cancele.
+export function textoBienvenida(r, en = false) {
+  if (r.plan === 'premium') return en ? 'Your Premium plan stays as it is. Your progress is under Members.' : 'Tu Premium sigue igual. Tu progreso está en Afiliados.';
+  if (r.plan_until) return en ? 'You’re still paying your subscription. Cancel it and you’ll keep the Standard plan for free.' : 'Sigues pagando tu suscripción. Cancélala y conservas el Estándar gratis.';
+  return en ? 'Your account is free. Your progress is under Members.' : 'Tu cuenta es gratis. Tu progreso está en Afiliados.';
+}
+
+// ¿Se olvida el código guardado? Solo con una respuesta definitiva: si falló la red se reintenta, y si entró
+// otra cuenta se guarda para la del correo invitado.
+export const canjeCerrado = (r) => !!(r && (r.ok || (r.motivo && r.motivo !== 'otro_correo')));
+
+// ── Panel del dueño (pestaña «Afiliados») ──
+export const enlaceSocios = (codigo) => `https://app.gbhnutricion.es/g/${codigo}`;
+export const euros = (n) => `${(Number(n) || 0).toFixed(Number(n) % 1 ? 2 : 0).replace('.', ',')}\u00A0€`;
+export function cuentasPanel(p) {
+  const altas = Number(p.altas) || 0, dePago = Number(p.de_pago) || 0, com = Number(p.comision) || 0;
+  const objetivo = Math.max(1, Number(p.objetivo) || 20);
+  return { altas, dePago, objetivo, pct: Math.min(100, Math.floor((altas / objetivo) * 100)), faltan: Math.max(0, objetivo - altas),
+    ingresos: euros(dePago * com), ingresosObjetivo: euros(objetivo * com), comision: euros(com) };
+}
+export const CORREO_GBH = 'gbh.nutricion@gmail.com';
+export function correoAmpliar(p) {
+  const asunto = `Ampliar inscripciones · ${p.gimnasio}`;
+  const cuerpo = `Hola, Alejandro:\n\nEn ${p.gimnasio} ya se han apuntado ${Number(p.altas) || 0} socios y queremos ampliar las inscripciones.\n\nPersonas que calculamos: \nTeléfono de contacto: \n`;
+  return `mailto:${CORREO_GBH}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`;
+}

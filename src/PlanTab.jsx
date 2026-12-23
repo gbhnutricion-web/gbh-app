@@ -16,7 +16,8 @@ import { claveMemoriaCambio, elegirPlatoMenu, elegirRecetaCambio, guardarMemoria
 import { costePorRacion, racionesDeLaLista, textosCajaRacion } from "./raciones";
 import { fusionarPlanes, persistirCelda } from "./celdaPlan";
 import { abrirCompraApple } from "./CompraApple"; // compra de Apple del Estándar en iOS (PEND-2026-319, 11-nov-2026)
-import { BotonCompartirReceta, ES_ANDROID_NATIVO, ES_IOS_NATIVO, ES_NATIVO, GBHApp, GBH_GEN_TOKEN, GBH_SERVER_URL, GBH_WHATSAPP, MiniListaCompra, OverlayGenerando, PLAN_CUMPL, PLAN_DIAS, PLAN_DIAS_F, PLAN_TIPO_BG, PLAN_TIPO_COLOR, PLAN_TOMAS, PLAN_TOMA_IC, PlanConfig, REDUCED_MOTION, SUPL_IC, SeguimientoView, Sheep, T, _fmtCompra, abrirCheckoutStripe, agregarListaCompra, alpha, boIA, boIAConsentir, boRegistrar, costeListaItems, costeRecetaJS, emojiPlato, enqueue, escalarIngredientesJS, escalon, eurES, fusionarIngredientesJS, getSesion, interpretarRechazados, leerRecetarioCompleto, lsGet, lsSet, menuEtiqueta, menuEtiquetaCorta, normSupl, racionEtiqueta, racionTextoJS, recetaRechazadaJS, sbDirect, sbReq, suplHechosKey, suplTrasToma, toKey, txtWebAndroid, setPerfilActualId } from "./App.jsx";
+import { BotonCompartirReceta, EnlaceAnual, ES_ANDROID_NATIVO, ES_IOS_NATIVO, ES_NATIVO, GBHApp, GBH_GEN_TOKEN, GBH_SERVER_URL, GBH_WHATSAPP, MiniListaCompra, OverlayGenerando, PLAN_CUMPL, PLAN_DIAS, PLAN_DIAS_F, PLAN_TIPO_BG, PLAN_TIPO_COLOR, PLAN_TOMAS, PLAN_TOMA_IC, PlanConfig, REDUCED_MOTION, SUPL_IC, SeguimientoView, Sheep, T, _fmtCompra, abrirCheckoutStripe, agregarListaCompra, alpha, boIA, boIAConsentir, boRegistrar, costeListaItems, costeRecetaJS, emojiPlato, enqueue, escalarIngredientesJS, escalon, eurES, fusionarIngredientesJS, getSesion, interpretarRechazados, leerRecetarioCompleto, lsGet, lsSet, menuEtiqueta, menuEtiquetaCorta, normSupl, racionEtiqueta, racionTextoJS, recetaRechazadaJS, sbDirect, sbReq, suplHechosKey, suplTrasToma, toKey, txtWebAndroid, setPerfilActualId } from "./App.jsx";
+import { precioEstandar } from "./precioEstandar.js";
 
 export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,setSavedRecipes,descartadas,setDescartadas,showT,sfx,t,setTab,onMealRegistered,vistaInicial,onVistaConsumida,onTutoEvent,onSupl}){
   const isPremium=profile?.plan==='premium';
@@ -1120,12 +1121,12 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
           además, dónde se contrata, sin enlace. */}
       {!ES_NATIVO?<>
       <div style={{display:'flex',flexDirection:'column',gap:10,width:'100%',maxWidth:330,marginTop:4}}>
-        <button onClick={()=>{sfx&&sfx("tap");abrirCheckoutStripe(profile?.id);}}
+        <button onClick={()=>{sfx&&sfx("tap");abrirCheckoutStripe(profile);}}
           style={{background:alpha(T.g1,0.08),border:'2px solid '+T.bG,borderRadius:18,padding:'14px 16px',textAlign:'left',display:'flex',alignItems:'center',gap:12,cursor:'pointer',width:'100%',boxShadow:'0 3px 0 rgba(0,0,0,0.25)'}}>
           <div style={{fontSize:28,flexShrink:0}}>📅</div>
           <div style={{flex:1,minWidth:0}}>
             <div style={{fontSize:14,fontWeight:900,color:T.g1,fontFamily:"'Nunito',sans-serif"}}>
-              {lang==='en'?'Standard · 7€/month':'Estándar · 7€/mes'}
+              {lang==='en'?`Standard · ${precioEstandar(profile).en}/month`:`Estándar · ${precioEstandar(profile).es}/mes`}
             </div>
             <div style={{fontSize:11,color:T.t2,fontFamily:"'DM Sans',sans-serif",lineHeight:1.45,marginTop:2}}>
               {lang==='en'
@@ -1138,6 +1139,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
           </div>
           <div style={{color:T.g1,fontSize:20,flexShrink:0}}>›</div>
         </button>
+        <EnlaceAnual perfil={profile} lang={lang}/>
         <a href={`https://wa.me/${GBH_WHATSAPP}?text=${waMsgPlan}`} target="_blank" rel="noopener noreferrer" onClick={()=>sfx&&sfx("tap")}
           style={{background:alpha(T.au1,0.07),border:`2px solid ${alpha(T.au1,0.35)}`,borderRadius:18,padding:'14px 16px',textAlign:'left',display:'flex',alignItems:'center',gap:12,cursor:'pointer',textDecoration:'none',boxShadow:'0 3px 0 rgba(0,0,0,0.25)'}}>
           <div style={{fontSize:28,flexShrink:0}}>👑</div>
@@ -1318,11 +1320,11 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
       <div style={{flex:1}}>
         <div style={{fontSize:12.5,fontWeight:900,color:T.au1}}>
           {lang==='en'
-            ? `Free trial week · ${trialDias} day${trialDias!==1?'s':''} left`
-            : `Semana de prueba gratis · ${trialDias===1?'queda 1 día':`quedan ${trialDias} días`}`}
+            ? `Free trial · ${trialDias} day${trialDias!==1?'s':''} left`
+            : `Prueba gratis · ${trialDias===1?'queda 1 día':`quedan ${trialDias} días`}`}
         </div>
         <div style={{fontSize:10.5,color:T.t2,fontFamily:"'DM Sans',sans-serif",lineHeight:1.4}}>
-          {lang==='en'?'Enjoy your full weekly plan. Then 7€/month.':'Disfruta tu programación completa. Después, 7€/mes.'}
+          {lang==='en'?`Enjoy your full weekly plan. Then ${precioEstandar(profile).en}/month.`:`Disfruta tu programación completa. Después, ${precioEstandar(profile).es}/mes.`}
         </div>
       </div>
     </div>

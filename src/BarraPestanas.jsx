@@ -30,9 +30,12 @@ export const PESTANAS = [
   { id: "tu",       icon: "👤", l: "tabTu" },
 ];
 
+// Solo para dueños de gimnasio, y solo en la web (23-dic-2026, MAESTRO-2026-1944): 6 × 60 = 360 px, sigue sin deslizar.
+const AFILIADOS = { id: "afiliados", icon: "🏋\uFE0F", txt: { es: "Afiliados", en: "Members" } };
+
 const suave = () => { try { return !window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return true; } };
 
-export function BarraPestanas({ tab, setTab, t, lang = "es", T, sfx }) {
+export function BarraPestanas({ tab, setTab, t, lang = "es", T, sfx, gimnasio = false }) {
   const ref = useRef(null);
   const [bordes, setBordes] = useState({ izq: false, der: false });   // ¿quedan pestañas a ese lado?
   const medir = () => {
@@ -56,7 +59,7 @@ export function BarraPestanas({ tab, setTab, t, lang = "es", T, sfx }) {
     destino = Math.max(0, Math.min(max, destino));
     if (Math.abs(destino - el.scrollLeft) > 1) el.scrollTo({ left: destino, behavior: suave() ? "smooth" : "auto" });
     medir();
-  }, [tab]);
+  }, [tab, gimnasio]);
 
   // Difuminado + flecha dorada, la misma «›» de «abrir» de las tarjetas. A 375 px la pestaña siguiente solo
   // asoma 9 px, y el difuminado solo no se veía. La flecha no captura el toque: cae en la pestaña de debajo,
@@ -74,8 +77,8 @@ export function BarraPestanas({ tab, setTab, t, lang = "es", T, sfx }) {
       background: "rgba(8,18,8,0.97)", backdropFilter: "blur(30px)", borderTop: `3px solid ${T.bW}`, zIndex: 100 }}>
       <div ref={ref} className="nav-scroll" onScroll={medir}
         style={{ position: "relative", overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
-        <div style={{ display: "flex", padding: "10px 4px 10px", minWidth: "min-content", width: "100%", boxSizing: "border-box" }}>
-          {PESTANAS.map(({ id, icon, l, txt }) => {
+        <div style={{ display: "flex", padding: gimnasio ? "10px 0" : "10px 4px 10px", minWidth: "min-content", width: "100%", boxSizing: "border-box" }}>
+          {(gimnasio ? [...PESTANAS, AFILIADOS] : PESTANAS).map(({ id, icon, l, txt }) => {
             const a = tab === id;
             return (
               <button key={id} data-pestana={id} aria-current={a ? "page" : undefined}
