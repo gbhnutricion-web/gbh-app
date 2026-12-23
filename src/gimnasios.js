@@ -1,5 +1,6 @@
 // Motor puro de la landing de gimnasios, la invitación del dueño y su panel de afiliados (MAESTRO-2026-1944).
-// El código solo se canjea en la web: Apple no deja códigos propios dentro de la app (3.1.1).
+// GYM- (invitación del dueño, da una cuenta gratis) solo se canjea en la web: Apple no deja códigos que
+// desbloqueen algo dentro de la app (3.1.1). SOC- (de qué gimnasio es un socio) no cambia plan ni precio: vale en todas.
 export const PRECIO_PLAZA = 5;        // €/mes sin IVA
 export const MIN_PLAZAS = 10;
 export const COMISION = 2;            // €/mes por socio suscrito; la que manda en el panel es la de la base
@@ -40,6 +41,16 @@ export function textoMotivo(r, en = false) {
   if (m === 'otro_correo') return en ? `This invitation belongs to ${r.correo || 'another email'}. Sign in with that account.` : `Esta invitación es de ${r.correo || 'otro correo'}. Entra con esa cuenta.`;
   if (m === 'ya_usado') return en ? 'This account already manages a gym.' : 'Esta cuenta ya lleva un gimnasio.';
   return en ? 'We couldn’t check the invitation. Try again in a moment.' : 'No hemos podido comprobar la invitación. Inténtalo de nuevo en un momento.';
+}
+
+// Lo mismo para el código de un socio. El mensaje dice qué hacer, no solo que ha fallado.
+export function textoMotivoSocio(r, en = false) {
+  const m = r && r.motivo;
+  if (m === 'no_existe') return en ? 'We don’t recognise that code. Check it letter by letter.' : 'No reconocemos ese código. Revísalo letra a letra.';
+  if (m === 'es_del_dueno') return en ? 'That code is for the gym owner. Ask for the members’ one: it starts with SOC.' : 'Ese código es el del dueño del gimnasio. Pide el de socios: empieza por SOC.';
+  if (m === 'ya_usado') return en ? 'Your account already has a gym, and it can’t be changed.' : 'Tu cuenta ya tiene gimnasio y no se puede cambiar.';
+  if (m === 'no_es_alta') return en ? 'The code can be added during the first 30 days of the account.' : 'El código se puede poner durante los primeros 30 días de la cuenta.';
+  return en ? 'We couldn’t check the code. Try again in a moment.' : 'No hemos podido comprobar el código. Inténtalo de nuevo en un momento.';
 }
 
 // Al activar. A quien ya pagaba no se le puede decir solo «es gratis»: su suscripción sigue cobrándose hasta que la cancele.

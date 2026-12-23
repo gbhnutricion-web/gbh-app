@@ -40,8 +40,9 @@ import { racionesDeLaLista, costePorRacion, textosCajaRacion } from "./raciones"
 import { elegirRecetaCambio, permitidasDePlanes, normNombreCambio, claveMemoriaCambio, leerMemoriaCambio, guardarMemoriaCambio, permitidasTodas, puedeComer, recetaDelDiaAlAzar, recetaDelDiaFija, estacionDe, CATEGORIAS_GENERALES } from "./cambioReceta"; // cambio de receta con gemas y receta del día: lista del servidor, sin repetir (28-sep-2026)
 import { rolPlatoMenu, listasPlatoMenu, elegirPlatoMenu, recomponerMenu } from "./cambioReceta"; // menús de 1º y 2º: cada plato se cambia por separado (12-oct-2026)
 import { CribadoRecetas, BarraMacros } from "./CribadoRecetas";          // 🎯 cribado por kcal y orden por macros en cada categoría (3-dic-2026)
-import { precioEstandar } from "./precioEstandar.js";                     // 7 € / 9,99 €: precio y enlace, juntos (MAESTRO-2026-1944)
-import { canjeCerrado, leerPendiente, normalizarCodigo, textoBienvenida, textoMotivo } from "./gimnasios.js"; // invitación del dueño de un gimnasio y sus socios
+import { precioEstandar, yaPaga } from "./precioEstandar.js";                     // 7 € / 9,99 €: precio y enlace, juntos (MAESTRO-2026-1944)
+import { canjeCerrado, leerPendiente, normalizarCodigo, textoBienvenida, textoMotivo, textoMotivoSocio, guardarPendiente } from "./gimnasios.js";
+import CodigoGimnasio from "./CodigoGimnasio.jsx"; // invitación del dueño de un gimnasio y sus socios
 import { prevision, fechaLarga } from "./prevision";                       // 📅 previsión de llegada al peso objetivo (3-dic-2026)
 import { leerTodo } from "./leerTodo";                                // recetas en bloques: PostgREST corta en 1.000 filas sin avisar (12-oct-2026)
 import { crearRegistro, instalarGlobales } from "./registroErrores";   // 🩹 fallos de la App a app_errores (4-dic-2026, PEND-2026-479)
@@ -1015,6 +1016,13 @@ export const txtWebAndroid = (lang, que) => que === "gestionar"
 // (Pagos de Google Play, PEND-2026-316). Los botones que lo llaman están además ocultos.
 export const abrirCheckoutStripe = (perfil, anual=false) => {
   if(!perfil?.id || ES_NATIVO) return;
+  // Con un plan pagado en vigor no se abre otra compra: puede venir de la App Store y se cobraría dos veces.
+  if(yaPaga(perfil)){
+    alert(lsGet("gbh:lang","es")==="en"
+      ? "You already have an active subscription. If you pay through the App Store, manage it on your iPhone: Settings → your name → Subscriptions."
+      : "Ya tienes una suscripción activa. Si pagas por la App Store, se gestiona en tu iPhone: Ajustes → tu nombre → Suscripciones.");
+    return;
+  }
   const pr = precioEstandar(perfil);
   window.open(`${anual&&pr.anual ? pr.anual.enlace : pr.enlace}?client_reference_id=${perfil.id}`, "_blank", "noopener");
 };
@@ -2819,10 +2827,13 @@ function PersonalizacionBo({ nombre, setNombre, color, setColor, equipados, setE
 // formulario antiguo — ninguno nuevo (incluida la política de privacidad).
 function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
   const EN = lang==='en';
-  // En iOS no se pregunta el código de invitación: daba el primer mes de Premium a mitad de precio, y
+  // En iOS no se pregunta el código de un amigo: daba el primer mes de Premium a mitad de precio, y
   // Apple no deja códigos que abaraten nada fuera de su compra (3.1.1, revisión del 4-nov-2026).
+  // Allí el paso «codigo» solo admite el del gimnasio (SOC-…), que no cambia ni el plan ni el precio.
   const gym=ES_NATIVO?null:leerPendiente(lsGet('gbh:gimnasio',null));   // invitación comprobada en /gimnasios
-  const PASOS=(ES_IOS_NATIVO||gym)
+  // Se mira una vez al abrir: si se leyera en cada pintada, guardar el código cambiaría los pasos a mitad del alta.
+  const [socioPrevio]=React.useState(()=>!!leerPendiente(lsGet('gbh:socio',null),Date.now(),'SOC'));
+  const PASOS=(gym||(ES_IOS_NATIVO&&socioPrevio))
     ? ['nombre','email','altura','peso','sexo','objetivo','bo','privacidad','cierre']
     : ['nombre','email','altura','peso','sexo','objetivo','codigo','bo','privacidad','cierre'];
   const [paso,setPaso]=React.useState(0);
@@ -2846,8 +2857,14 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
       case 'sexo':     return EN?'Sex?':'¿Sexo?';
       case 'objetivo': return EN?'Is there a weight you\u2019d like to reach? If you\u2019re not sure, we can leave it for later.'
                                 :'¿Tienes un peso al que te gustaría llegar? Si no lo tienes claro, lo dejamos para luego.';
-      case 'codigo':   return EN?'Did someone invite you? If you have their code, drop it here and your first month of Premium is half price. If not, we just carry on.'
-                                :'¿Te ha invitado alguien? Si tienes su código, ponlo aquí y tu primer mes de Premium sale a mitad de precio. Si no, seguimos sin más.';
+      case 'codigo':   return ES_IOS_NATIVO
+        ? (EN?'Does your gym use GBH? If they gave you a code, drop it here. You enter it once and it can\u2019t be changed. If not, we just carry on.'
+             :'¿Tu gimnasio usa GBH? Si te ha dado un código, ponlo aquí. Se pone una vez y no se puede cambiar. Si no, seguimos sin más.')
+        : socioPrevio
+        ? (EN?'Did someone invite you? If you have their code, drop it here and your first month of Premium is half price. If not, we just carry on.'
+             :'¿Te ha invitado alguien? Si tienes su código, ponlo aquí y tu primer mes de Premium sale a mitad de precio. Si no, seguimos sin más.')
+        : (EN?'Do you have a code? A friend\u2019s makes your first month of Premium half price. Your gym\u2019s links you to it: you enter it once and it can\u2019t be changed. If not, we just carry on.'
+             :'¿Tienes un código? El de un amigo deja tu primer mes de Premium a mitad de precio. El de tu gimnasio te apunta a él: se pone una vez y no se puede cambiar. Si no, seguimos sin más.');
       case 'bo':       return EN?'One more thing: I need a name too. They call me Bo… but you\u2019re the boss.'
                                 :'Una cosa más: yo también necesito nombre. Me llaman Bo… pero tú mandas.';
       case 'privacidad':return EN?'The legal bit, quickly: to create your account I need you to accept GBH\u2019s privacy policy.'
@@ -2906,6 +2923,19 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
       avanza(`${g} kg`,{objetivo:String(g)}); return;
     }
     if(p==='codigo'){
+      const soc=normalizarCodigo(v,'SOC');
+      if(soc){
+        if(ocupado) return;
+        setOcupado(true);
+        const r=await sbPinRpc("gbh_gimnasio_socio_ver",{p_codigo:soc});
+        setOcupado(false);
+        // null = sin red: se guarda igual y se comprueba al entrar. Un código que no existe se corrige aquí.
+        if(r&&!r.ok){ setErr(textoMotivoSocio(r,EN)); return; }
+        lsSet('gbh:socio',guardarPendiente(soc));
+        avanza(r?.gimnasio?`🏋\uFE0F ${r.gimnasio}`:soc,{codigo:''}); return;
+      }
+      if(normalizarCodigo(v)){ setErr(textoMotivoSocio({motivo:'es_del_dueno'},EN)); return; }
+      if(ES_IOS_NATIVO||/^\s*SOC/i.test(v)){ setErr(textoMotivoSocio({motivo:'no_existe'},EN)); return; }
       avanza(v.toUpperCase(),{codigo:v.toUpperCase()}); return;
     }
     if(p==='bo'){
@@ -3034,12 +3064,12 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
           </div>
         )}
         {p==='codigo'&&(<>
-          <input value={inputVal} onChange={e=>setInputVal(e.target.value.toUpperCase())} maxLength={12}
-            onKeyDown={e=>e.key==='Enter'&&inputVal.trim()&&enviarTexto()} placeholder="GBH-XXXXX" autoCapitalize="characters"
+          <input value={inputVal} onChange={e=>setInputVal(e.target.value.toUpperCase())} maxLength={16}
+            onKeyDown={e=>e.key==='Enter'&&inputVal.trim()&&!ocupado&&enviarTexto()} placeholder={ES_IOS_NATIVO?"SOC-XXXXXXXX":socioPrevio?"GBH-XXXXX":(EN?"GBH-… or SOC-…":"GBH-… o SOC-…")} autoCapitalize="characters"
             style={{...inp2,marginBottom:10}}/>
           <div style={{display:'flex',gap:8}}>
             <button onClick={()=>avanza(EN?'No code':'Sin código',{codigo:''})} style={btnSec}>{EN?'I don\u2019t have one':'No tengo'}</button>
-            <button onClick={enviarTexto} disabled={!inputVal.trim()} style={{...btnG,flex:1,opacity:inputVal.trim()?1:0.5}}>{EN?'Apply code':'Aplicar código'} →</button>
+            <button onClick={enviarTexto} disabled={!inputVal.trim()||ocupado} style={{...btnG,flex:1,opacity:inputVal.trim()&&!ocupado?1:0.5}}>{EN?'Apply code':'Aplicar código'} →</button>
           </div>
         </>)}
         {p==='privacidad'&&(<>
@@ -5958,6 +5988,9 @@ function ProfileCardModal({onClose, onGoHome, profile, userPhoto, onSavePhoto, o
               )}
             </div>
           )}
+          {/* ── Gimnasio (código de socio, una sola vez) ── */}
+          {profile?.id&&<CodigoGimnasio key={profile.id} id={profile.id} lang={lang} T={T} rpc={sbPinRpc}
+            leer={(i)=>lsGet(`gbh:migym:${i}`,null)} guardar={(i,v)=>lsSet(`gbh:migym:${i}`,v)}/>}
           {/* ── Suscripción (Stripe) ── */}
           <div style={{padding:"12px 0",borderBottom:"1px solid rgba(255,255,255,0.07)"}}>
             <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10}}>
@@ -5989,7 +6022,8 @@ function ProfileCardModal({onClose, onGoHome, profile, userPhoto, onSavePhoto, o
                     setPortalLoading(true);
                     const ok = await abrirPortalStripe(profile?.id);
                     setPortalLoading(false);
-                    if(!ok) alert(lang==="en"?"Couldn't open the subscription portal. Please try again.":"No se pudo abrir el portal de suscripción. Inténtalo de nuevo.");
+                    if(!ok) alert(lang==="en"?"We couldn't open your subscription here. If you pay through the App Store, manage it on your iPhone: Settings → your name → Subscriptions. If not, please try again."
+                      :"No hemos podido abrir tu suscripción aquí. Si pagas por la App Store, se gestiona en tu iPhone: Ajustes → tu nombre → Suscripciones. Si no, inténtalo de nuevo.");
                   }}
                   style={{background:"rgba(255,255,255,0.08)",border:"1.5px solid rgba(255,255,255,0.18)",
                     borderRadius:10,padding:"8px 12px",color:T.t1,fontWeight:800,fontSize:12,
@@ -6692,8 +6726,13 @@ export function GBHApp(){
     setPanelGym(previo?.ok?{...previo,id}:null);
     let vivo=true;
     const tm=setTimeout(async()=>{
-      const socio=ES_NATIVO?null:leerPendiente(lsGet("gbh:socio",null),Date.now(),"SOC");
-      if(socio&&canjeCerrado(await rpcGym("gbh_gimnasio_socio_unir",{p_profile:id,p_codigo:socio.codigo},()=>vivo))) lsSet("gbh:socio",null);
+      const socio=leerPendiente(lsGet("gbh:socio",null),Date.now(),"SOC");
+      if(socio){
+        const r=await rpcGym("gbh_gimnasio_socio_unir",{p_profile:id,p_codigo:socio.codigo},()=>vivo);
+        if(canjeCerrado(r)) lsSet("gbh:socio",null);
+        if(vivo&&r?.ok) showT&&showT({icon:"🏋\uFE0F", title:r.gimnasio||(lang==="en"?"Your gym":"Tu gimnasio"),
+          sub: lang==="en"?"You\u2019re signed up through your gym.":"Te has dado de alta con tu gimnasio."});
+      }
       const guardado=lsGet("gbh:gimnasio",null), g=ES_NATIVO?null:leerPendiente(guardado);
       if(g&&g.avisado!==id){
         const r=await rpcGym("gbh_gimnasio_canjear",{p_profile:id,p_codigo:g.codigo},()=>vivo);
@@ -6711,8 +6750,8 @@ export function GBHApp(){
     return ()=>{ vivo=false; clearTimeout(tm); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[profile?.id]);
-  // La pestaña solo sale en la web; en las apps de tienda el panel solo sirve para no ofrecerle la suscripción.
-  const esDuenoGym=!ES_NATIVO&&!!(panelGym&&panelGym.id===profile?.id);
+  // El panel también sale en las apps de tienda: solo informa. La invitación del dueño se canjea en la web.
+  const esDuenoGym=!!(panelGym&&panelGym.id===profile?.id);
   useEffect(()=>{
     if(tab!=="afiliados") return;
     if(esDuenoGym) cargarPanelGym(profile.id); else setTab("home");

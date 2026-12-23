@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizarCodigo, cuentasGimnasio, guardarPendiente, leerPendiente, textoMotivo, canjeCerrado, cuentasPanel, correoAmpliar, enlaceSocios, textoBienvenida } from '../src/gimnasios.js';
-import { precioEstandar, CAMBIO_PRECIO } from '../src/precioEstandar.js';
+import { normalizarCodigo, cuentasGimnasio, guardarPendiente, leerPendiente, textoMotivo, canjeCerrado, cuentasPanel, correoAmpliar, enlaceSocios, textoBienvenida, textoMotivoSocio } from '../src/gimnasios.js';
+import { precioEstandar, CAMBIO_PRECIO, yaPaga } from '../src/precioEstandar.js';
 
 export const CASOS = [
   ['código: minúsculas y espacios', () => normalizarCodigo(' gym-ab12 cd34 '), 'GYM-AB12CD34'],
@@ -45,5 +45,16 @@ CASOS.push(
   ['precio: cuenta anterior sigue en 7 €', () => precioEstandar({ created_at: '2027-01-10T22:59:00Z' }, NUEVO).es, '7 €'],
   ['precio: sin fecha de alta, 7 €', () => precioEstandar({}, NUEVO).es, '7 €'],
   ['precio: falta un enlace, apagado', () => precioEstandar({ created_at: '2027-02-01' }, { ...NUEVO, enlaceAnual: null }).es, '7 €'],
+);
+const MES = '2027-02-01T00:00:00Z', HOY = Date.parse('2027-01-15T00:00:00Z');
+CASOS.push(
+  ['socio: el código del dueño se explica', () => /empieza por SOC/.test(textoMotivoSocio({ motivo: 'es_del_dueno' })), true],
+  ['socio: ya tiene gimnasio', () => textoMotivoSocio({ ok: false, motivo: 'ya_usado', gimnasio: 'X' }), 'Tu cuenta ya tiene gimnasio y no se puede cambiar.'],
+  ['socio: fuera de plazo', () => /30 días/.test(textoMotivoSocio({ motivo: 'no_es_alta' })), true],
+  ['socio: sin red no es un código malo', () => /No hemos podido/.test(textoMotivoSocio(null)), true],
+  ['doble pago: con plan en vigor no se abre otra compra', () => yaPaga({ plan: 'standard', plan_until: MES }, HOY), true],
+  ['doble pago: en prueba sí se puede pagar', () => yaPaga({ plan: 'standard', plan_until: MES, trial_ends_at: MES }, HOY), false],
+  ['doble pago: vencido sí se puede pagar', () => yaPaga({ plan: 'standard', plan_until: '2027-01-01T00:00:00Z' }, HOY), false],
+  ['doble pago: gratis sí se puede pagar', () => yaPaga({ plan: 'free', plan_until: null }, HOY), false],
 );
 for (const [que, f, esperado] of CASOS) test(`gimnasios · ${que}`, () => assert.deepEqual(f(), esperado));

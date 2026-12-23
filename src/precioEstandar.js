@@ -13,6 +13,10 @@ export const CAMBIO_PRECIO = {
 const ENLACE_7 = 'https://buy.stripe.com/aFa00k9SL8B32ud4nDbQY00';
 const ANTIGUO = { es: '7 €', en: '€7', enlace: ENLACE_7, anual: null };
 
+// ¿Tiene ya un plan pagado en vigor (Stripe o App Store)? La prueba no cuenta: lleva trial_ends_at.
+export const yaPaga = (p, ahora = Date.now()) =>
+  !!(p && p.plan === 'standard' && !p.trial_ends_at && p.plan_until && Date.parse(p.plan_until) > ahora);
+
 export function precioEstandar(perfil, cambio = CAMBIO_PRECIO) {
   const desde = cambio && cambio.desde ? Date.parse(cambio.desde) : NaN;
   if (Number.isNaN(desde) || !cambio.enlaceMes || !cambio.enlaceAnual) return ANTIGUO;

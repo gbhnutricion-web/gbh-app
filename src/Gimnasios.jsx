@@ -27,6 +27,7 @@ const CSS = `
 .gy .btn:disabled{opacity:.6;cursor:wait}
 .gy .btn:focus-visible,.gy input:focus-visible,.gy a:focus-visible{outline:3px solid #c9a84c;outline-offset:2px}
 .gy .nota{font-size:15px;color:#3a5a46;margin:10px 0 0}
+.gy .codigo{font-size:22px;font-weight:700;letter-spacing:.04em;margin:4px 0 0;user-select:all}
 .gy .nota.mal{color:#a12622}
 .gy .precio{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline}
 .gy .precio b{font-size:38px;color:#0f4a2a}
@@ -144,6 +145,8 @@ export default function Gimnasios({ verificar, guardar }) {
   );
 }
 
+const APP_STORE = "https://apps.apple.com/es/app/id6807161350";
+
 // /g/SOC-… · el enlace que el dueño comparte con sus socios. Guarda el código y la cuenta nueva se suma al gimnasio.
 export function SocioGimnasio({ codigo, verificar, guardar }) {
   const [r, setR] = useState(undefined);   // undefined: mirando · null: sin red
@@ -170,7 +173,8 @@ export function SocioGimnasio({ codigo, verificar, guardar }) {
           {ok && <>
             <button className="btn" onClick={() => { window.location.href = "/?alta=1"; }}>Crear mi cuenta</button>
             <p className="nota">Empiezas con 7 días de prueba. Después cuesta {pvp} al mes, si quieres seguir.</p>
-            <p className="nota">Créala desde esta página para que cuente en tu gimnasio. Luego puedes entrar con ella en la app del móvil.</p>
+            <p className="nota">¿Prefieres la app del iPhone? <a href={APP_STORE}>Descárgala en la App Store</a> y escribe este código al crear tu cuenta:</p>
+            <p className="codigo">{codigo}</p>
           </>}
           {r === null && <><p className="nota mal" style={{ marginTop: 0 }}>No hemos podido comprobar el enlace.</p><button className="btn" onClick={mirar}>Reintentar</button></>}
           {r && !r.ok && <span className="nota mal">Este enlace no es válido. Pide a tu gimnasio que te lo mande otra vez.</span>}

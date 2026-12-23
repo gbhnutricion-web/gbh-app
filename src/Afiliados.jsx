@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { CORREO_GBH, correoAmpliar, cuentasPanel, enlaceSocios } from "./gimnasios.js";
 
-// 🏋️ Afiliados · panel del dueño de un gimnasio (MAESTRO-2026-1944). Solo web y solo para quien está en
+// 🏋️ Afiliados · panel del dueño de un gimnasio (MAESTRO-2026-1944). Solo para quien está en
 // gbh_gimnasio_duenos. Enseña recuentos, nunca quién es cada socio.
 export default function Afiliados({ panel, lang, T, sfx }) {
   const en = lang === "en";
@@ -14,8 +14,8 @@ export default function Afiliados({ panel, lang, T, sfx }) {
     borderRadius: 14, border: "none", background: T.cta1, color: T.bg, fontWeight: 900, fontSize: 16, fontFamily: "'Nunito',sans-serif", cursor: "pointer" };
   const compartir = async () => {
     sfx && sfx("tap");
-    const text = en ? `${panel.gimnasio} invites you to GBH Nutrición, your weekly meal plan: ${url}`
-      : `${panel.gimnasio} te invita a GBH Nutrición, tu programación semanal de comidas: ${url}`;
+    const text = en ? `${panel.gimnasio} invites you to GBH Nutrición, your weekly meal plan: ${url}\nIf you sign up in the app, enter this code: ${panel.enlace}`
+      : `${panel.gimnasio} te invita a GBH Nutrición, tu programación semanal de comidas: ${url}\nSi te registras en la app, escribe este código: ${panel.enlace}`;
     try { if (navigator.share) { await navigator.share({ text }); return; } }
     catch (e) { if (e && e.name === "AbortError") return; }
     try { await navigator.clipboard.writeText(text); setCopiado(true); setTimeout(() => setCopiado(false), 2200); } catch { /* el enlace está a la vista */ }
@@ -50,10 +50,12 @@ export default function Afiliados({ panel, lang, T, sfx }) {
       </div>
 
       <div style={caja}>
-        <div style={{ fontWeight: 800 }}>{en ? "Link for your members" : "Enlace para tus socios"}</div>
+        <div style={{ fontWeight: 800 }}>{en ? "Invite your members" : "Invita a tus socios"}</div>
         <p style={{ ...nota, color: T.t1, fontSize: 13, wordBreak: "break-all", userSelect: "all" }}>{url}</p>
+        <p style={nota}>{en ? "Code to enter in the app" : "Código para escribir en la app"}</p>
+        <p style={{ fontSize: 22, fontWeight: 900, letterSpacing: "0.04em", margin: "2px 0 0", userSelect: "all" }}>{panel.enlace}</p>
         <button onClick={compartir} style={{ ...boton, marginTop: 14, ...(c.faltan ? {} : { background: "none", border: `2px solid ${T.au1}`, color: T.au1 }) }}>
-          {copiado ? (en ? "Copied" : "Copiado") : (en ? "Share link" : "Compartir enlace")}</button>
+          {copiado ? (en ? "Copied" : "Copiado") : (en ? "Share link and code" : "Compartir enlace y código")}</button>
         <p style={nota}>{en ? "You only see how many people join. Who they are and their data stay private." : "Aquí solo ves cuántas personas se apuntan. Quiénes son y sus datos no se enseñan."}</p>
       </div>
     </div>
