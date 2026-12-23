@@ -42,6 +42,13 @@ export function textoMotivo(r, en = false) {
   return en ? 'We couldn’t check the invitation. Try again in a moment.' : 'No hemos podido comprobar la invitación. Inténtalo de nuevo en un momento.';
 }
 
+// Al activar. A quien ya pagaba no se le puede decir solo «es gratis»: su suscripción sigue cobrándose hasta que la cancele.
+export function textoBienvenida(r, en = false) {
+  if (r.plan === 'premium') return en ? 'Your Premium plan stays as it is. Your progress is under Members.' : 'Tu Premium sigue igual. Tu progreso está en Afiliados.';
+  if (r.plan_until) return en ? 'You’re still paying your subscription. Cancel it and you’ll keep the Standard plan for free.' : 'Sigues pagando tu suscripción. Cancélala y conservas el Estándar gratis.';
+  return en ? 'Your account is free. Your progress is under Members.' : 'Tu cuenta es gratis. Tu progreso está en Afiliados.';
+}
+
 // ¿Se olvida el código guardado? Solo con una respuesta definitiva: si falló la red se reintenta, y si entró
 // otra cuenta se guarda para la del correo invitado.
 export const canjeCerrado = (r) => !!(r && (r.ok || (r.motivo && r.motivo !== 'otro_correo')));
@@ -55,8 +62,9 @@ export function cuentasPanel(p) {
   return { altas, dePago, objetivo, pct: Math.min(100, Math.floor((altas / objetivo) * 100)), faltan: Math.max(0, objetivo - altas),
     ingresos: euros(dePago * com), ingresosObjetivo: euros(objetivo * com), comision: euros(com) };
 }
+export const CORREO_GBH = 'gbh.nutricion@gmail.com';
 export function correoAmpliar(p) {
   const asunto = `Ampliar inscripciones · ${p.gimnasio}`;
   const cuerpo = `Hola, Alejandro:\n\nEn ${p.gimnasio} ya se han apuntado ${Number(p.altas) || 0} socios y queremos ampliar las inscripciones.\n\nPersonas que calculamos: \nTeléfono de contacto: \n`;
-  return `mailto:gbh.nutricion@gmail.com?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`;
+  return `mailto:${CORREO_GBH}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`;
 }

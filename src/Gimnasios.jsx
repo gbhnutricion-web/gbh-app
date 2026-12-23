@@ -95,7 +95,7 @@ export default function Gimnasios({ verificar, guardar }) {
             </form>
           )}
         </div>
-        <p className="nota">¿No tienes invitación? <a href="mailto:gbh.nutricion@gmail.com?subject=Invitaci%C3%B3n%20para%20mi%20gimnasio">Pídela por correo</a> con el nombre de tu gimnasio.</p>
+        <p className="nota">¿No tienes invitación? <a href="mailto:gbh.nutricion@gmail.com?subject=Invitaci%C3%B3n%20para%20mi%20gimnasio">Pídela a gbh.nutricion@gmail.com</a> con el nombre de tu gimnasio.</p>
 
         <h2>Cómo funciona</h2>
         <ol>

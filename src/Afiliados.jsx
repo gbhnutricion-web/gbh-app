@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { correoAmpliar, cuentasPanel, enlaceSocios } from "./gimnasios.js";
+import { CORREO_GBH, correoAmpliar, cuentasPanel, enlaceSocios } from "./gimnasios.js";
 
 // 🏋️ Afiliados · panel del dueño de un gimnasio (MAESTRO-2026-1944). Solo web y solo para quien está en
 // gbh_gimnasio_duenos. Enseña recuentos, nunca quién es cada socio.
@@ -38,6 +38,7 @@ export default function Afiliados({ panel, lang, T, sfx }) {
           ? (en ? `${c.faltan} to go to reach your goal of ${c.objetivo}.` : `${c.faltan === 1 ? "Te falta 1" : `Te faltan ${c.faltan}`} para llegar a ${c.objetivo}.`)
           : (en ? "You’ve reached your goal." : "Has llegado a tu objetivo.")}</p>
         {!c.faltan && <a href={correoAmpliar(panel)} style={{ ...boton, marginTop: 14 }}>{en ? "Get more sign-ups" : "Ampliar inscripciones"}</a>}
+        {!c.faltan && <p style={nota}>{en ? "Or write to us at " : "O escríbenos a "}<span style={{ userSelect: "all", wordBreak: "break-all" }}>{CORREO_GBH}</span></p>}
       </div>
 
       <div style={caja}>

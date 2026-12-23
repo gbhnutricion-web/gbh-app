@@ -41,7 +41,7 @@ import { elegirRecetaCambio, permitidasDePlanes, normNombreCambio, claveMemoriaC
 import { rolPlatoMenu, listasPlatoMenu, elegirPlatoMenu, recomponerMenu } from "./cambioReceta"; // menús de 1º y 2º: cada plato se cambia por separado (12-oct-2026)
 import { CribadoRecetas, BarraMacros } from "./CribadoRecetas";          // 🎯 cribado por kcal y orden por macros en cada categoría (3-dic-2026)
 import { precioEstandar } from "./precioEstandar.js";                     // 7 € / 9,99 €: precio y enlace, juntos (MAESTRO-2026-1944)
-import { canjeCerrado, leerPendiente, normalizarCodigo, textoMotivo } from "./gimnasios.js"; // invitación del dueño de un gimnasio y sus socios
+import { canjeCerrado, leerPendiente, normalizarCodigo, textoBienvenida, textoMotivo } from "./gimnasios.js"; // invitación del dueño de un gimnasio y sus socios
 import { prevision, fechaLarga } from "./prevision";                       // 📅 previsión de llegada al peso objetivo (3-dic-2026)
 import { leerTodo } from "./leerTodo";                                // recetas en bloques: PostgREST corta en 1.000 filas sin avisar (12-oct-2026)
 import { crearRegistro, instalarGlobales } from "./registroErrores";   // 🩹 fallos de la App a app_errores (4-dic-2026, PEND-2026-479)
@@ -6669,6 +6669,16 @@ export function GBHApp(){
   // Un solo sitio para los tres casos (alta nueva, cuenta que entra, sesión ya abierta).
   // El servidor decide si vale; aquí solo se copia lo que responde. Sin red, el código sigue guardado (48 h).
   const [panelGym,setPanelGym]=useState(null);   // null = no es dueño de un gimnasio (o aún no se sabe)
+  // null = sin red o servidor caído: se reintenta a los 5 y a los 20 s antes de darlo por fallido.
+  const rpcGym=async(fn,body,sigue)=>{
+    for(const espera of [0,5000,20000]){
+      if(espera) await new Promise(ok=>setTimeout(ok,espera));
+      if(!sigue()) return null;
+      const r=await sbPinRpc(fn,body);
+      if(r) return r;
+    }
+    return null;
+  };
   const cargarPanelGym=async(id)=>{
     const r=await sbPinRpc("gbh_gimnasio_panel",{p_profile:id});
     if(!r) return;                                // sin red: se queda lo guardado
@@ -6683,17 +6693,17 @@ export function GBHApp(){
     let vivo=true;
     const tm=setTimeout(async()=>{
       const socio=ES_NATIVO?null:leerPendiente(lsGet("gbh:socio",null),Date.now(),"SOC");
-      if(socio&&canjeCerrado(await sbPinRpc("gbh_gimnasio_socio_unir",{p_profile:id,p_codigo:socio.codigo}))) lsSet("gbh:socio",null);
+      if(socio&&canjeCerrado(await rpcGym("gbh_gimnasio_socio_unir",{p_profile:id,p_codigo:socio.codigo},()=>vivo))) lsSet("gbh:socio",null);
       const guardado=lsGet("gbh:gimnasio",null), g=ES_NATIVO?null:leerPendiente(guardado);
       if(g&&g.avisado!==id){
-        const r=await sbPinRpc("gbh_gimnasio_canjear",{p_profile:id,p_codigo:g.codigo});
+        const r=await rpcGym("gbh_gimnasio_canjear",{p_profile:id,p_codigo:g.codigo},()=>vivo);
         if(canjeCerrado(r)) lsSet("gbh:gimnasio",null);
         else if(r) lsSet("gbh:gimnasio",{...guardado,av:id});
         if(!vivo) return;
         if(r?.ok) setProfile(p=>{ if(!p||p.id!==id) return p; const u={...p,plan:r.plan,trial_ends_at:r.trial_ends_at,plan_until:r.plan_until}; try{lsSet(`gbh:p:${u.id}`,u);}catch{} return u; });
-        if(r) showT&&showT(r.ok
+        if(vivo) showT&&showT(r?.ok
           ? {icon:"🏋\uFE0F", title: lang==="en"?`Welcome, ${r.gimnasio}`:`Te damos la bienvenida, ${r.gimnasio}`,
-             sub: lang==="en"?"Your account is free. Your progress is under Members.":"Tu cuenta es gratis. Tu progreso está en Afiliados."}
+             sub: textoBienvenida(r,lang==="en")}
           : {icon:"🎟\uFE0F", title: lang==="en"?"Invitation not applied":"Invitación sin aplicar", sub:textoMotivo(r,lang==="en")});
       }
       if(vivo) cargarPanelGym(id);
@@ -6806,6 +6816,13 @@ export function GBHApp(){
       if(!srvVencido){
         // El servidor está al día: sincronizar los campos frescos y no tocar nada
         setProfile(p=>{ if(!p) return p; const u={...p, plan:srv.plan, trial_ends_at:srv.trial_ends_at||null, plan_until:srv.plan_until||null}; try{lsSet(`gbh:p:${u.id}`,u);}catch{} return u; });
+        return;
+      }
+      if(lsGet(`gbh:gym:${profile.id}`,null)?.ok){
+        // Dueño de un gimnasio: su suscripción acabó, pero la base lo deja en Estándar gratis. Se copia lo que quede.
+        await sbReq("PATCH", `profiles?id=eq.${profile.id}`, { plan:"free" });
+        const q = (await sbReq("GET",`profiles?id=eq.${profile.id}&select=plan,trial_ends_at,plan_until&limit=1`))?.[0];
+        if(q) setProfile(p=>{ if(!p) return p; const u={...p,...q}; try{lsSet(`gbh:p:${u.id}`,u);}catch{} return u; });
         return;
       }
       const u = {...profile, plan:"free", plan_until:srv.plan_until};

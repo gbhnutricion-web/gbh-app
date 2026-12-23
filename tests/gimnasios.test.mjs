@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizarCodigo, cuentasGimnasio, guardarPendiente, leerPendiente, textoMotivo, canjeCerrado, cuentasPanel, correoAmpliar, enlaceSocios } from '../src/gimnasios.js';
+import { normalizarCodigo, cuentasGimnasio, guardarPendiente, leerPendiente, textoMotivo, canjeCerrado, cuentasPanel, correoAmpliar, enlaceSocios, textoBienvenida } from '../src/gimnasios.js';
 import { precioEstandar, CAMBIO_PRECIO } from '../src/precioEstandar.js';
 
 export const CASOS = [
@@ -31,6 +31,10 @@ CASOS.push(
   ['panel: pasado el objetivo no se sale', () => { const c = cuentasPanel({ ...PANEL, altas: 23 }); return [c.pct, c.faltan]; }, [100, 0]],
   ['panel: comisión con céntimos', () => cuentasPanel({ ...PANEL, comision: '1.50' }).ingresos, '4,50\u00A0€'],
   ['panel: correo con & en el nombre', () => new URL(correoAmpliar(PANEL)).searchParams.get('subject'), 'Ampliar inscripciones · Box & Fit'],
+  ['bienvenida: cuenta gratis', () => textoBienvenida({ plan: 'standard', plan_until: null }), 'Tu cuenta es gratis. Tu progreso está en Afiliados.'],
+  ['bienvenida: a quien ya paga se le avisa', () => textoBienvenida({ plan: 'standard', plan_until: '2027-02-01' }), 'Sigues pagando tu suscripción. Cancélala y conservas el Estándar gratis.'],
+  ['bienvenida: premium', () => textoBienvenida({ plan: 'premium', plan_until: null }), 'Tu Premium sigue igual. Tu progreso está en Afiliados.'],
+  ['sin conexión: el código no se da por gastado', () => [canjeCerrado(null), typeof textoMotivo(undefined)], [false, 'string']],
   ['panel: enlace', () => enlaceSocios('SOC-AB12CD34'), 'https://app.gbhnutricion.es/g/SOC-AB12CD34'],
 );
 const NUEVO = { desde: '2027-01-11T00:00:00+01:00', enlaceMes: 'https://m', enlaceAnual: 'https://a' };
