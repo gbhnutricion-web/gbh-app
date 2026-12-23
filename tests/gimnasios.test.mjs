@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizarCodigo, cuentasGimnasio, guardarPendiente, leerPendiente, textoMotivo, canjeCerrado } from '../src/gimnasios.js';
+import { normalizarCodigo, cuentasGimnasio, guardarPendiente, leerPendiente, textoMotivo, canjeCerrado, cuentasPanel, correoAmpliar, enlaceSocios } from '../src/gimnasios.js';
 import { precioEstandar, CAMBIO_PRECIO } from '../src/precioEstandar.js';
 
 export const CASOS = [
@@ -12,12 +12,27 @@ export const CASOS = [
   ['cuentas: 20 plazas', () => cuentasGimnasio(20), { plazas: 20, paga: 100, queda: 65 }],
   ['cuentas: 50 plazas', () => cuentasGimnasio(50), { plazas: 50, paga: 250, queda: 163 }],
   ['cuentas: por debajo del mínimo', () => cuentasGimnasio(3).plazas, 10],
-  ['pendiente: recién guardado', () => leerPendiente(guardarPendiente('GYM-AB12CD34', 30, 1000), 2000), { codigo: 'GYM-AB12CD34', dias: 30 }],
-  ['pendiente: a las 48 h se olvida', () => leerPendiente(guardarPendiente('GYM-AB12CD34', 30, 0), 48 * 3600 * 1000), null],
+  ['pendiente: recién guardado', () => leerPendiente(guardarPendiente('GYM-AB12CD34', 1000), 2000), { codigo: 'GYM-AB12CD34', avisado: null }],
+  ['pendiente: a las 48 h se olvida', () => leerPendiente(guardarPendiente('GYM-AB12CD34', 0), 48 * 3600 * 1000), null],
   ['pendiente: basura', () => leerPendiente('GYM-AB12CD34', 10), null],
   ['sin red no es un código malo', () => /No hemos podido/.test(textoMotivo(null)) && !canjeCerrado(null), true],
   ['agotado se cierra', () => canjeCerrado({ ok: false, motivo: 'agotado' }), true],
 ];
+const PANEL = { ok: true, gimnasio: 'Box & Fit', altas: 8, de_pago: 3, objetivo: 20, comision: 2 };
+CASOS.push(
+  ['código: enlace de socios', () => normalizarCodigo('soc-ab12cd34', 'SOC'), 'SOC-AB12CD34'],
+  ['código: el de socios no vale como invitación', () => normalizarCodigo('SOC-AB12CD34'), null],
+  ['pendiente: el de socios no se lee como invitación', () => leerPendiente(guardarPendiente('SOC-AB12CD34', 0), 1), null],
+  ['pendiente: el de socios', () => leerPendiente(guardarPendiente('SOC-AB12CD34', 0), 1, 'SOC').codigo, 'SOC-AB12CD34'],
+  ['reenviada: con otro correo el código se conserva', () => canjeCerrado({ ok: false, motivo: 'otro_correo' }), false],
+  ['reenviada: dice de quién es', () => textoMotivo({ motivo: 'otro_correo', correo: 'gy***@x.es' }), 'Esta invitación es de gy***@x.es. Entra con esa cuenta.'],
+  ['panel: a medias', () => cuentasPanel(PANEL), { altas: 8, dePago: 3, objetivo: 20, pct: 40, faltan: 12, ingresos: '6\u00A0€', ingresosObjetivo: '40\u00A0€', comision: '2\u00A0€' }],
+  ['panel: con 19 aún no llega', () => cuentasPanel({ ...PANEL, altas: 19 }).pct, 95],
+  ['panel: pasado el objetivo no se sale', () => { const c = cuentasPanel({ ...PANEL, altas: 23 }); return [c.pct, c.faltan]; }, [100, 0]],
+  ['panel: comisión con céntimos', () => cuentasPanel({ ...PANEL, comision: '1.50' }).ingresos, '4,50\u00A0€'],
+  ['panel: correo con & en el nombre', () => new URL(correoAmpliar(PANEL)).searchParams.get('subject'), 'Ampliar inscripciones · Box & Fit'],
+  ['panel: enlace', () => enlaceSocios('SOC-AB12CD34'), 'https://app.gbhnutricion.es/g/SOC-AB12CD34'],
+);
 const NUEVO = { desde: '2027-01-11T00:00:00+01:00', enlaceMes: 'https://m', enlaceAnual: 'https://a' };
 CASOS.push(
   ['precio: sale apagado (7 € para todos)', () => precioEstandar({ created_at: '2030-01-01' }, CAMBIO_PRECIO).es, '7 €'],

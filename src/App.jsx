@@ -14,6 +14,8 @@ const JuegoOveja = React.lazy(() => import("./JuegoOveja.jsx"));
 const FotoPlatoInicio = React.lazy(() => import("./FotoPlato.jsx").then(m => ({ default: m.FotoPlato })));   // 📸 en Inicio
 const PlanTab = React.lazy(() => import("./PlanTab.jsx"));
 const Gimnasios = React.lazy(() => import("./Gimnasios.jsx"));   // landing /gimnasios
+const SocioGimnasio = React.lazy(() => import("./Gimnasios.jsx").then(m => ({ default: m.SocioGimnasio })));   // /g/SOC-…
+const Afiliados = React.lazy(() => import("./Afiliados.jsx"));   // 🏋️ panel del dueño de un gimnasio
 const QuizModal = React.lazy(() => import("./QuizModal.jsx"));
 // Inglés bajo demanda (MAESTRO-2026-1238): TRANS.en llega de transEn.js; mientras, t() usa el español.
 let _inglesPromesa = null;
@@ -39,7 +41,7 @@ import { elegirRecetaCambio, permitidasDePlanes, normNombreCambio, claveMemoriaC
 import { rolPlatoMenu, listasPlatoMenu, elegirPlatoMenu, recomponerMenu } from "./cambioReceta"; // menús de 1º y 2º: cada plato se cambia por separado (12-oct-2026)
 import { CribadoRecetas, BarraMacros } from "./CribadoRecetas";          // 🎯 cribado por kcal y orden por macros en cada categoría (3-dic-2026)
 import { precioEstandar } from "./precioEstandar.js";                     // 7 € / 9,99 €: precio y enlace, juntos (MAESTRO-2026-1944)
-import { canjeCerrado, leerPendiente, textoMotivo } from "./gimnasios.js"; // código de prueba del dueño de un gimnasio
+import { canjeCerrado, leerPendiente, normalizarCodigo, textoMotivo } from "./gimnasios.js"; // invitación del dueño de un gimnasio y sus socios
 import { prevision, fechaLarga } from "./prevision";                       // 📅 previsión de llegada al peso objetivo (3-dic-2026)
 import { leerTodo } from "./leerTodo";                                // recetas en bloques: PostgREST corta en 1.000 filas sin avisar (12-oct-2026)
 import { crearRegistro, instalarGlobales } from "./registroErrores";   // 🩹 fallos de la App a app_errores (4-dic-2026, PEND-2026-479)
@@ -2819,7 +2821,7 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
   const EN = lang==='en';
   // En iOS no se pregunta el código de invitación: daba el primer mes de Premium a mitad de precio, y
   // Apple no deja códigos que abaraten nada fuera de su compra (3.1.1, revisión del 4-nov-2026).
-  const gym=ES_NATIVO?null:leerPendiente(lsGet('gbh:gimnasio',null));   // código comprobado en /gimnasios
+  const gym=ES_NATIVO?null:leerPendiente(lsGet('gbh:gimnasio',null));   // invitación comprobada en /gimnasios
   const PASOS=(ES_IOS_NATIVO||gym)
     ? ['nombre','email','altura','peso','sexo','objetivo','bo','privacidad','cierre']
     : ['nombre','email','altura','peso','sexo','objetivo','codigo','bo','privacidad','cierre'];
@@ -2854,8 +2856,8 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
                                 ? (EN?'That\u2019s it. Come on, let me show you the app — it takes two minutes.'
                                      :'Pues ya está. Ven, que te enseño la app — son dos minutos.')
                                 : gym
-                                ? (EN?`That\u2019s it. You have ${gym.dias} free days with the full Standard plan, as one of your members would see it. Come on, let me show you the app.`
-                                     :`Pues ya está. Tienes ${gym.dias} días gratis con todo el plan Estándar, tal como lo vería un socio tuyo. Ven, que te enseño la app.`)
+                                ? (EN?'That\u2019s it. I\u2019m activating your gym account now: free, with no end date. Come on, let me show you the app.'
+                                     :'Pues ya está. Ahora activo tu cuenta de gimnasio: gratis y sin plazo. Ven, que te enseño la app.')
                                 : (EN?'That\u2019s it. This week is on the house: 7 days of trial with the full Standard plan. Come on, let me show you the app — it takes two minutes and we\u2019ll leave with your first week set up.'
                                 :'Pues ya está. Esta semana invita la casa: 7 días de prueba con todo el plan Estándar. Ven, que te enseño la app — son dos minutos y salimos con tu primera semana montada.');
       default: return '';
@@ -5976,6 +5978,9 @@ function ProfileCardModal({onClose, onGoHome, profile, userPhoto, onSavePhoto, o
                 )}
               </div>
               {profile?.plan==="premium" ? null
+                : (!profile?.plan_until && lsGet(`gbh:gym:${profile?.id}`,null)?.ok) ? (
+                <div style={{fontSize:12,fontWeight:800,color:T.g2,fontFamily:"'Nunito',sans-serif",flexShrink:0}}>{lang==="en"?"Free gym account":"Gratis por tu gimnasio"}</div>
+              )
                 : (profile?.plan==="standard" && !profile?.trial_ends_at && profile?.plan_until) ? (ES_NATIVO ? (ES_ANDROID_NATIVO ? (
                 <div style={{fontSize:10,color:T.t3,fontFamily:"'DM Sans',sans-serif",maxWidth:150,textAlign:"right",lineHeight:1.4}}>{txtWebAndroid(lang,"gestionar")}</div>
                 ) : <ControlSuscripcionIOS lang={lang} T={T} pagado/>) : (
@@ -6660,30 +6665,49 @@ export function GBHApp(){
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[profile?.id, profile?.plan, profile?.trial_ends_at]);
 
-  // ── Gimnasios: canjear el código comprobado en /gimnasios ──────────────────
+  // ── Gimnasios: invitación del dueño, enlace de socios y panel ──────────────
   // Un solo sitio para los tres casos (alta nueva, cuenta que entra, sesión ya abierta).
-  // El servidor decide si vale y hasta cuándo; aquí solo se copia lo que responde.
-  // Si falla la red, el código sigue guardado (48 h) y se reintenta en la próxima apertura.
+  // El servidor decide si vale; aquí solo se copia lo que responde. Sin red, el código sigue guardado (48 h).
+  const [panelGym,setPanelGym]=useState(null);   // null = no es dueño de un gimnasio (o aún no se sabe)
+  const cargarPanelGym=async(id)=>{
+    const r=await sbPinRpc("gbh_gimnasio_panel",{p_profile:id});
+    if(!r) return;                                // sin red: se queda lo guardado
+    lsSet(`gbh:gym:${id}`,r.ok?r:null);
+    setPanelGym(r.ok?{...r,id}:null);
+  };
   useEffect(()=>{
-    if(!profile?.id || ES_NATIVO) return;
-    const g=leerPendiente(lsGet("gbh:gimnasio",null));
-    if(!g) return;
-    let vivo=true;
+    if(!profile?.id){ setPanelGym(null); return; }
     const id=profile.id;
+    const previo=lsGet(`gbh:gym:${id}`,null);
+    setPanelGym(previo?.ok?{...previo,id}:null);
+    let vivo=true;
     const tm=setTimeout(async()=>{
-      const r=await sbPinRpc("gbh_gimnasio_canjear",{p_profile:id,p_codigo:g.codigo});
-      if(!canjeCerrado(r)) return;
-      lsSet("gbh:gimnasio",null);
-      if(!vivo) return;
-      if(r.ok) setProfile(p=>{ if(!p||p.id!==id) return p; const u={...p,plan:r.plan,trial_ends_at:r.trial_ends_at}; try{lsSet(`gbh:p:${u.id}`,u);}catch{} return u; });
-      showT&&showT(r.ok
-        ? {icon:"🏋\uFE0F", title: lang==="en"?"Your free month is on":"Tu mes gratis está activado",
-           sub: lang==="en"?`${r.dias} days with the full Standard plan`:`${r.dias} días con todo el plan Estándar`}
-        : {icon:"🎟\uFE0F", title: lang==="en"?"Code not applied":"Código sin aplicar", sub:textoMotivo(r,lang==="en")});
+      const socio=ES_NATIVO?null:leerPendiente(lsGet("gbh:socio",null),Date.now(),"SOC");
+      if(socio&&canjeCerrado(await sbPinRpc("gbh_gimnasio_socio_unir",{p_profile:id,p_codigo:socio.codigo}))) lsSet("gbh:socio",null);
+      const guardado=lsGet("gbh:gimnasio",null), g=ES_NATIVO?null:leerPendiente(guardado);
+      if(g&&g.avisado!==id){
+        const r=await sbPinRpc("gbh_gimnasio_canjear",{p_profile:id,p_codigo:g.codigo});
+        if(canjeCerrado(r)) lsSet("gbh:gimnasio",null);
+        else if(r) lsSet("gbh:gimnasio",{...guardado,av:id});
+        if(!vivo) return;
+        if(r?.ok) setProfile(p=>{ if(!p||p.id!==id) return p; const u={...p,plan:r.plan,trial_ends_at:r.trial_ends_at,plan_until:r.plan_until}; try{lsSet(`gbh:p:${u.id}`,u);}catch{} return u; });
+        if(r) showT&&showT(r.ok
+          ? {icon:"🏋\uFE0F", title: lang==="en"?`Welcome, ${r.gimnasio}`:`Te damos la bienvenida, ${r.gimnasio}`,
+             sub: lang==="en"?"Your account is free. Your progress is under Members.":"Tu cuenta es gratis. Tu progreso está en Afiliados."}
+          : {icon:"🎟\uFE0F", title: lang==="en"?"Invitation not applied":"Invitación sin aplicar", sub:textoMotivo(r,lang==="en")});
+      }
+      if(vivo) cargarPanelGym(id);
     },2500);
     return ()=>{ vivo=false; clearTimeout(tm); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[profile?.id]);
+  // La pestaña solo sale en la web; en las apps de tienda el panel solo sirve para no ofrecerle la suscripción.
+  const esDuenoGym=!ES_NATIVO&&!!(panelGym&&panelGym.id===profile?.id);
+  useEffect(()=>{
+    if(tab!=="afiliados") return;
+    if(esDuenoGym) cargarPanelGym(profile.id); else setTab("home");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[tab,esDuenoGym]);
 
   // ── Referidos: completar referral_code en perfiles cacheados ───────────────
   // Los perfiles guardados antes de la migración no traen la columna; se pide
@@ -12875,13 +12899,14 @@ export function GBHApp(){
         {tab==="tu"&&<TuTab profile={profile} lang={lang} sfx={sfx} T={T} lv={lv} xp={xp} streak={streak} badges={badges.length} userPhoto={userPhoto}
           onPerfil={()=>setShowPhotoPicker(true)} avisosOn={avisosOn} onAvisos={()=>setShowAvisos(true)}
           muted={muted} onMute={()=>{ const nm=!muted; setMuted(nm); lsSet("gbh:mute",nm); if(!nm) SFX.tap(); }} switchLang={switchLang}/>}
+        {tab==="afiliados"&&esDuenoGym&&<React.Suspense fallback={<div style={{minHeight:240}}/>}><Afiliados panel={panelGym} lang={lang} T={T} sfx={sfx}/></React.Suspense>}
       </LimiteSeccion>
       </div>
 
       {/* ── BOTTOM NAV ────────────────────────────────────────────────────── */}
       {/* src/BarraPestanas.jsx (26-sep-2026): las 8 pestañas iguales, etiquetas en minúscula a 10 px,
           difuminado en el borde por el que quedan pestañas y la activa siempre entera a la vista. */}
-      <BarraPestanas tab={tab} setTab={irA} t={t} lang={lang} T={T} sfx={sfx}/>
+      <BarraPestanas tab={tab} setTab={irA} t={t} lang={lang} T={T} sfx={sfx} gimnasio={esDuenoGym}/>
     </div>
     </LangCtx.Provider>
   );
@@ -15019,8 +15044,12 @@ function RecetasPublicas(){
 
 // /gimnasios → landing para dueños de gimnasio (solo web: en las apps de tienda la ruta no existe).
 const RUTA_GIMNASIOS = typeof window!=='undefined' && !ES_NATIVO && /^\/gimnasios\/?$/.test(window.location.pathname);
+// /g/SOC-… → enlace que el dueño comparte con sus socios.
+const RUTA_SOCIO = typeof window!=='undefined' && !ES_NATIVO && window.location.pathname.match(/^\/g\/([^/]+)\/?$/);
 
 export default function App(){
+  if(RUTA_SOCIO) return <ErrorBoundary><React.Suspense fallback={null}><SocioGimnasio codigo={normalizarCodigo(RUTA_SOCIO[1],"SOC")}
+    verificar={(c)=>sbPinRpc("gbh_gimnasio_socio_ver",{p_codigo:c})} guardar={(v)=>lsSet("gbh:socio",v)}/></React.Suspense></ErrorBoundary>;
   if(RUTA_GIMNASIOS) return <ErrorBoundary><React.Suspense fallback={null}><Gimnasios
     verificar={(c)=>sbPinRpc("gbh_gimnasio_ver",{p_codigo:c})} guardar={(v)=>lsSet("gbh:gimnasio",v)}/></React.Suspense></ErrorBoundary>;
   if(RUTA_PUBLICA) return <ErrorBoundary><RecetasPublicas/></ErrorBoundary>;
