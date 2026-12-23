@@ -13,6 +13,7 @@ const GraficaPeso = React.lazy(() => import("./GraficaPeso.jsx"));
 const JuegoOveja = React.lazy(() => import("./JuegoOveja.jsx"));
 const FotoPlatoInicio = React.lazy(() => import("./FotoPlato.jsx").then(m => ({ default: m.FotoPlato })));   // 📸 en Inicio
 const PlanTab = React.lazy(() => import("./PlanTab.jsx"));
+const Gimnasios = React.lazy(() => import("./Gimnasios.jsx"));   // landing /gimnasios
 const QuizModal = React.lazy(() => import("./QuizModal.jsx"));
 // Inglés bajo demanda (MAESTRO-2026-1238): TRANS.en llega de transEn.js; mientras, t() usa el español.
 let _inglesPromesa = null;
@@ -37,6 +38,8 @@ import { racionesDeLaLista, costePorRacion, textosCajaRacion } from "./raciones"
 import { elegirRecetaCambio, permitidasDePlanes, normNombreCambio, claveMemoriaCambio, leerMemoriaCambio, guardarMemoriaCambio, permitidasTodas, puedeComer, recetaDelDiaAlAzar, recetaDelDiaFija, estacionDe, CATEGORIAS_GENERALES } from "./cambioReceta"; // cambio de receta con gemas y receta del día: lista del servidor, sin repetir (28-sep-2026)
 import { rolPlatoMenu, listasPlatoMenu, elegirPlatoMenu, recomponerMenu } from "./cambioReceta"; // menús de 1º y 2º: cada plato se cambia por separado (12-oct-2026)
 import { CribadoRecetas, BarraMacros } from "./CribadoRecetas";          // 🎯 cribado por kcal y orden por macros en cada categoría (3-dic-2026)
+import { precioEstandar } from "./precioEstandar.js";                     // 7 € / 9,99 €: precio y enlace, juntos (MAESTRO-2026-1944)
+import { canjeCerrado, leerPendiente, textoMotivo } from "./gimnasios.js"; // código de prueba del dueño de un gimnasio
 import { prevision, fechaLarga } from "./prevision";                       // 📅 previsión de llegada al peso objetivo (3-dic-2026)
 import { leerTodo } from "./leerTodo";                                // recetas en bloques: PostgREST corta en 1.000 filas sin avisar (12-oct-2026)
 import { crearRegistro, instalarGlobales } from "./registroErrores";   // 🩹 fallos de la App a app_errores (4-dic-2026, PEND-2026-479)
@@ -974,8 +977,7 @@ const GBH_PRIVACY_URL = "https://app.gbhnutricion.es/legal/";
 const SB  = "https://kszytoufvqogcitzbzqs.supabase.co";
 const KEY = "sb_publishable_pwP1RUUIoI84hzQWk9IYqg_Pe1yrCc5";
 
-// ─── Stripe (suscripción Estándar 7 €/mes) ───────────────────────────────────
-const STRIPE_PAYMENT_LINK = "https://buy.stripe.com/aFa00k9SL8B32ud4nDbQY00";
+// ─── Stripe (suscripción Estándar): precio y enlace de pago viven en precioEstandar.js ───
 const STRIPE_API          = "https://gbh-stripe-production.up.railway.app";
 
 // ─── Capacitor: detección de app nativa (iOS/Android) ────────────────────────
@@ -1009,9 +1011,22 @@ export const txtWebAndroid = (lang, que) => que === "gestionar"
 // el webhook usa ese id para poner plan=standard al completarse el pago.
 // En las apps nativas NUNCA se abre: iOS (App Store 3.1.1) y, desde el 30-sep, Android
 // (Pagos de Google Play, PEND-2026-316). Los botones que lo llaman están además ocultos.
-export const abrirCheckoutStripe = (profileId) => {
-  if(!profileId || ES_NATIVO) return;
-  window.open(`${STRIPE_PAYMENT_LINK}?client_reference_id=${profileId}`, "_blank", "noopener");
+export const abrirCheckoutStripe = (perfil, anual=false) => {
+  if(!perfil?.id || ES_NATIVO) return;
+  const pr = precioEstandar(perfil);
+  window.open(`${anual&&pr.anual ? pr.anual.enlace : pr.enlace}?client_reference_id=${perfil.id}`, "_blank", "noopener");
+};
+// «o 79,99 € al año», bajo el botón mensual. No pinta nada a quien tiene el precio de 7 €.
+export const EnlaceAnual = ({perfil, lang}) => {
+  const an = !ES_NATIVO && precioEstandar(perfil).anual;
+  if(!an) return null;
+  return(
+    <button onClick={()=>abrirCheckoutStripe(perfil,true)} style={{background:"none",border:"none",color:T.t2,
+      fontWeight:800,fontSize:12.5,cursor:"pointer",textDecoration:"underline",padding:"4px 6px 10px",
+      width:"100%",textAlign:"center",fontFamily:"'Nunito',sans-serif"}}>
+      {lang==="en"?`or ${an.en} a year`:`o ${an.es} al año`}
+    </button>
+  );
 };
 
 // Portal de clientes de Stripe (cancelar suscripción / cambiar método de pago).
@@ -2804,7 +2819,8 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
   const EN = lang==='en';
   // En iOS no se pregunta el código de invitación: daba el primer mes de Premium a mitad de precio, y
   // Apple no deja códigos que abaraten nada fuera de su compra (3.1.1, revisión del 4-nov-2026).
-  const PASOS=ES_IOS_NATIVO
+  const gym=ES_NATIVO?null:leerPendiente(lsGet('gbh:gimnasio',null));   // código comprobado en /gimnasios
+  const PASOS=(ES_IOS_NATIVO||gym)
     ? ['nombre','email','altura','peso','sexo','objetivo','bo','privacidad','cierre']
     : ['nombre','email','altura','peso','sexo','objetivo','codigo','bo','privacidad','cierre'];
   const [paso,setPaso]=React.useState(0);
@@ -2837,6 +2853,9 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
       case 'cierre':   return ES_IOS_NATIVO
                                 ? (EN?'That\u2019s it. Come on, let me show you the app — it takes two minutes.'
                                      :'Pues ya está. Ven, que te enseño la app — son dos minutos.')
+                                : gym
+                                ? (EN?`That\u2019s it. You have ${gym.dias} free days with the full Standard plan, as one of your members would see it. Come on, let me show you the app.`
+                                     :`Pues ya está. Tienes ${gym.dias} días gratis con todo el plan Estándar, tal como lo vería un socio tuyo. Ven, que te enseño la app.`)
                                 : (EN?'That\u2019s it. This week is on the house: 7 days of trial with the full Standard plan. Come on, let me show you the app — it takes two minutes and we\u2019ll leave with your first week set up.'
                                 :'Pues ya está. Esta semana invita la casa: 7 días de prueba con todo el plan Estándar. Ven, que te enseño la app — son dos minutos y salimos con tu primera semana montada.');
       default: return '';
@@ -5947,7 +5966,7 @@ function ProfileCardModal({onClose, onGoHome, profile, userPhoto, onSavePhoto, o
                 <div style={{fontSize:14,fontWeight:800,color:T.wh,fontFamily:"'DM Sans',sans-serif"}}>
                   {profile?.plan==="premium" ? "💎 Premium"
                     : profile?.plan==="standard"
-                      ? (profile?.trial_ends_at ? (lang==="en"?"🌱 Free week":"🌱 Semana de prueba") : (lang==="en"?"⭐ Standard":"⭐ Estándar"))
+                      ? (profile?.trial_ends_at ? (lang==="en"?"🌱 Free trial":"🌱 Prueba gratis") : (lang==="en"?"⭐ Standard":"⭐ Estándar"))
                       : (lang==="en"?"🌱 Free":"🌱 Gratis")}
                 </div>
                 {profile?.plan==="premium"&&(
@@ -5976,11 +5995,11 @@ function ProfileCardModal({onClose, onGoHome, profile, userPhoto, onSavePhoto, o
               )) : ES_NATIVO ? (ES_ANDROID_NATIVO ? (
                 <div style={{fontSize:10,color:T.t3,fontFamily:"'DM Sans',sans-serif",maxWidth:150,textAlign:"right",lineHeight:1.4}}>{txtWebAndroid(lang,"estandar")}</div>
               ) : <ControlSuscripcionIOS lang={lang} T={T} pagado={false}/>) : (
-                <button onClick={()=>abrirCheckoutStripe(profile?.id)}
+                <button onClick={()=>abrirCheckoutStripe(profile)}
                   style={{background:`linear-gradient(135deg,${T.g1},${T.g2})`,border:"none",
                     borderRadius:10,padding:"8px 12px",color:T.t1,fontWeight:900,fontSize:12,
                     cursor:"pointer",boxShadow:`0 2px 0 ${T.g3}`,fontFamily:"'Nunito',sans-serif",flexShrink:0}}>
-                  {lang==="en"?"Subscribe · €7/mo":"Suscribirme · 7 €/mes"}
+                  {lang==="en"?`Subscribe · ${precioEstandar(profile).en}/mo`:`Suscribirme · ${precioEstandar(profile).es}/mes`}
                 </button>
               )}
             </div>
@@ -6360,12 +6379,14 @@ export function GBHApp(){
   // Inicialización síncrona: si hay sesión guardada → "loading" (nunca "auth" en frío)
   const [screen,  setScreen]  = useState(()=>{
     try{
+      // ?alta=1 (botón «Crear mi cuenta» de /gimnasios): sin sesión, directo al alta con Bo
+      const frio = !ES_NATIVO && new URLSearchParams(window.location.search).get("alta")==="1" ? "altaBo" : "landing";
       const em = getLastEmail();
-      if(!em) return "landing";
+      if(!em) return frio;
       const lid = lsGet(`gbh:em:${em}`,null);
-      if(!lid) return "landing";
+      if(!lid) return frio;
       const lp = lsGet(`gbh:p:${lid}`,null);
-      return lp?.id ? "loading" : "landing";
+      return lp?.id ? "loading" : frio;
     }catch{ return "landing"; }
   });
   const [tab,     setTab]     = useState("home");
@@ -6633,11 +6654,36 @@ export function GBHApp(){
       setProfile(u); lsSet(`gbh:p:${u.id}`, u);
       sbReq("PATCH", `profiles?id=eq.${profile.id}`, { plan:"free" });
       showT&&showT({icon:"🌱",
-        title: lang==="en" ? "Your free week has ended" : "Tu semana de prueba ha terminado",
-        sub:   lang==="en" ? "Subscribe to keep your weekly plan 💚" : "Suscríbete (7€/mes) para seguir con tu programación 💚"});
+        title: lang==="en" ? "Your free trial has ended" : "Tu prueba gratis ha terminado",
+        sub:   lang==="en" ? "Subscribe to keep your weekly plan 💚" : `Suscríbete (${precioEstandar(profile).es}/mes) para seguir con tu programación 💚`});
     }catch{} })();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[profile?.id, profile?.plan, profile?.trial_ends_at]);
+
+  // ── Gimnasios: canjear el código comprobado en /gimnasios ──────────────────
+  // Un solo sitio para los tres casos (alta nueva, cuenta que entra, sesión ya abierta).
+  // El servidor decide si vale y hasta cuándo; aquí solo se copia lo que responde.
+  // Si falla la red, el código sigue guardado (48 h) y se reintenta en la próxima apertura.
+  useEffect(()=>{
+    if(!profile?.id || ES_NATIVO) return;
+    const g=leerPendiente(lsGet("gbh:gimnasio",null));
+    if(!g) return;
+    let vivo=true;
+    const id=profile.id;
+    const tm=setTimeout(async()=>{
+      const r=await sbPinRpc("gbh_gimnasio_canjear",{p_profile:id,p_codigo:g.codigo});
+      if(!canjeCerrado(r)) return;
+      lsSet("gbh:gimnasio",null);
+      if(!vivo) return;
+      if(r.ok) setProfile(p=>{ if(!p||p.id!==id) return p; const u={...p,plan:r.plan,trial_ends_at:r.trial_ends_at}; try{lsSet(`gbh:p:${u.id}`,u);}catch{} return u; });
+      showT&&showT(r.ok
+        ? {icon:"🏋\uFE0F", title: lang==="en"?"Your free month is on":"Tu mes gratis está activado",
+           sub: lang==="en"?`${r.dias} days with the full Standard plan`:`${r.dias} días con todo el plan Estándar`}
+        : {icon:"🎟\uFE0F", title: lang==="en"?"Code not applied":"Código sin aplicar", sub:textoMotivo(r,lang==="en")});
+    },2500);
+    return ()=>{ vivo=false; clearTimeout(tm); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[profile?.id]);
 
   // ── Referidos: completar referral_code en perfiles cacheados ───────────────
   // Los perfiles guardados antes de la migración no traen la columna; se pide
@@ -6743,7 +6789,7 @@ export function GBHApp(){
       sbReq("PATCH", `profiles?id=eq.${profile.id}`, { plan:"free" });
       showT&&showT({icon:"💳",
         title: lang==="en" ? "Your subscription has expired" : "Tu suscripción ha caducado",
-        sub:   lang==="en" ? "Renew (€7/mo) to keep your weekly plan 💚" : "Renueva (7€/mes) para seguir con tu programación 💚"});
+        sub:   lang==="en" ? `Renew (${precioEstandar(profile).en}/mo) to keep your weekly plan 💚` : `Renueva (${precioEstandar(profile).es}/mes) para seguir con tu programación 💚`});
     }catch{} })();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[profile?.id, profile?.plan, profile?.plan_until]);
@@ -11619,7 +11665,7 @@ export function GBHApp(){
           )}
           {/* ── Countdown de semana de prueba (tap → checkout) ── */}
           {trialDiasRest&&!ES_NATIVO&&(
-            <button onClick={()=>{sfx("tap");abrirCheckoutStripe(profile?.id);}} style={{
+            <button onClick={()=>{sfx("tap");abrirCheckoutStripe(profile);}} style={{
               width:"100%",boxSizing:"border-box",display:"flex",alignItems:"center",gap:10,
               background:trialDiasRest<=2?"rgba(229,115,115,0.12)":alpha(T.au1,0.10),
               border:`1.5px solid ${trialDiasRest<=2?"rgba(229,115,115,0.5)":"${alpha(T.au1,0.45)}"}`,
@@ -11629,10 +11675,10 @@ export function GBHApp(){
                 <div style={{fontSize:12.5,fontWeight:900,color:trialDiasRest<=2?"#e57373":T.au1,fontFamily:"'Nunito',sans-serif"}}>
                   {lang==='en'
                     ? (trialDiasRest===1?'Last day of your free trial!':`Free trial · ${trialDiasRest} days left`)
-                    : (trialDiasRest===1?'¡Último día de tu semana gratis!':`Semana de prueba · quedan ${trialDiasRest} días`)}
+                    : (trialDiasRest===1?'¡Último día de tu prueba gratis!':`Prueba gratis · quedan ${trialDiasRest} días`)}
                 </div>
                 <div style={{fontSize:10.5,color:T.t2,fontFamily:"'DM Sans',sans-serif"}}>
-                  {lang==='en'?'Keep your plan from €7/month →':'Conserva tu programación por 7 €/mes →'}
+                  {lang==='en'?`Keep your plan from ${precioEstandar(profile).en}/month →`:`Conserva tu programación por ${precioEstandar(profile).es}/mes →`}
                 </div>
               </div>
             </button>
@@ -11648,7 +11694,7 @@ export function GBHApp(){
                 <div style={{fontSize:12.5,fontWeight:900,color:trialDiasRest<=2?"#e57373":T.au1,fontFamily:"'Nunito',sans-serif"}}>
                   {lang==='en'
                     ? (trialDiasRest===1?'Last day of your free trial!':`Free trial · ${trialDiasRest} days left`)
-                    : (trialDiasRest===1?'¡Último día de tu semana gratis!':`Semana de prueba · quedan ${trialDiasRest} días`)}
+                    : (trialDiasRest===1?'¡Último día de tu prueba gratis!':`Prueba gratis · quedan ${trialDiasRest} días`)}
                 </div>
                 <div style={{fontSize:10.5,color:T.t2,fontFamily:"'DM Sans',sans-serif"}}>{txtWebAndroid(lang,"estandar")}</div>
               </div>
@@ -12436,10 +12482,11 @@ export function GBHApp(){
                       {lang==='en'?'Over 8,500 recipes by category, to filter by calories and sort by macros, are available to Standard and Premium subscribers.':'Más de 8.500 recetas por categoría, para filtrar por calorías y ordenar por macros, están disponibles para suscriptores Estándar y Premium.'}
                     </div>
                     {!ES_NATIVO&&<>
-                    <button onClick={()=>{sfx&&sfx("tap");abrirCheckoutStripe(profile?.id);}}
+                    <button onClick={()=>{sfx&&sfx("tap");abrirCheckoutStripe(profile);}}
                       style={{marginTop:4,width:'100%',maxWidth:300,background:`linear-gradient(135deg,${T.g1},${T.g2})`,border:'none',color:T.t1,fontWeight:900,fontSize:15,borderRadius:18,padding:'16px 20px',cursor:'pointer',boxShadow:`0 4px 0 ${T.g3}`,fontFamily:"'Nunito',sans-serif",display:'flex',alignItems:'center',justifyContent:'center',gap:10}}>
-                      <span style={{fontSize:20}}>⭐</span>{lang==='en'?'Subscribe · €7/month':'Suscribirme · 7 €/mes'}
+                      <span style={{fontSize:20}}>⭐</span>{lang==='en'?`Subscribe · ${precioEstandar(profile).en}/month`:`Suscribirme · ${precioEstandar(profile).es}/mes`}
                     </button>
+              <EnlaceAnual perfil={profile} lang={lang}/>
                     <div style={{fontSize:11,color:T.t3,fontFamily:"'DM Sans',sans-serif"}}>
                       {lang==='en'?'Instant access · cancel anytime':'Acceso al momento · cancela cuando quieras'}
                     </div>
@@ -12659,8 +12706,8 @@ export function GBHApp(){
               <div style={{fontSize:52,marginBottom:10,animation:"tomaBob 1.8s ease-in-out infinite",display:"inline-block"}}>⏳</div>
               <div style={{fontWeight:900,fontSize:19,color:T.au1,fontFamily:"'Nunito',sans-serif",marginBottom:8}}>
                 {lang==='en'
-                  ? (avisoTrial.dias===1?'Last day of your free week!':`Your free week ends in ${avisoTrial.dias} days`)
-                  : (avisoTrial.dias===1?'¡Último día de tu semana gratis!':`Tu semana gratis termina en ${avisoTrial.dias} días`)}
+                  ? (avisoTrial.dias===1?'Last day of your free trial!':`Your free trial ends in ${avisoTrial.dias} days`)
+                  : (avisoTrial.dias===1?'¡Último día de tu prueba gratis!':`Tu prueba gratis termina en ${avisoTrial.dias} días`)}
               </div>
               <div style={{fontSize:13.5,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.6,marginBottom:10}}>
                 {lang==='en'
@@ -12674,14 +12721,15 @@ export function GBHApp(){
                     :<>{streak>0?`Tu racha de ${streak} días 🔥`:''}{streak>0&&(profile?.gems||0)>0?' y ':''}{(profile?.gems||0)>0?`tus ${profile.gems} gemas 💎`:''} te esperan al otro lado.</>}
                 </div>
               )}
-              {!ES_NATIVO&&(
-              <button onClick={()=>{sfx("tap");setAvisoTrial(null);abrirCheckoutStripe(profile?.id);}} style={{
+              {!ES_NATIVO&&(<>
+              <button onClick={()=>{sfx("tap");setAvisoTrial(null);abrirCheckoutStripe(profile);}} style={{
                 width:"100%",padding:"15px",borderRadius:16,border:"none",cursor:"pointer",
                 background:`linear-gradient(135deg,${T.g1},${T.g2})`,color:T.t1,fontWeight:900,fontSize:15,
                 fontFamily:"'Nunito',sans-serif",boxShadow:`0 5px 0 ${T.g3}`,marginBottom:10}}>
-                ⭐ {lang==='en'?'Subscribe · €7/month':'Suscribirme · 7 €/mes'}
+                ⭐ {lang==='en'?`Subscribe · ${precioEstandar(profile).en}/month`:`Suscribirme · ${precioEstandar(profile).es}/mes`}
               </button>
-              )}
+              <EnlaceAnual perfil={profile} lang={lang}/>
+              </>)}
               {ES_ANDROID_NATIVO&&(<div style={{fontSize:13,color:T.t2,lineHeight:1.5,fontFamily:"'DM Sans',sans-serif",textAlign:"center",marginBottom:10}}>{txtWebAndroid(lang,"estandar")}</div>)}
               <button onClick={()=>{sfx("tap");setAvisoTrial(null);}} style={{
                 background:"none",border:"none",color:T.t3,fontWeight:800,fontSize:13,cursor:"pointer",
@@ -12711,13 +12759,13 @@ export function GBHApp(){
                 📤 {lang==='en'?'Share my milestone':'Compartir mi hito'}
               </button>
               {(profile?.plan==='free'||trialDiasRest)&&!ES_NATIVO&&(
-                <button onClick={()=>{sfx("tap");setHitoCard(null);abrirCheckoutStripe(profile?.id);}} style={{
+                <button onClick={()=>{sfx("tap");setHitoCard(null);abrirCheckoutStripe(profile);}} style={{
                   width:"100%",padding:"13px",borderRadius:16,cursor:"pointer",
                   background:alpha(T.au1,0.10),border:`1.5px solid ${T.au1}`,color:T.au1,
                   fontWeight:900,fontSize:14,fontFamily:"'Nunito',sans-serif",marginBottom:10}}>
                   ⭐ {lang==='en'
-                    ?(trialDiasRest?'Keep my plan · €7/month':'Get my plan back · €7/month')
-                    :(trialDiasRest?'Conservar mi plan · 7 €/mes':'Volver a mi plan · 7 €/mes')}
+                    ?(trialDiasRest?'Keep my plan':'Get my plan back')+` · ${precioEstandar(profile).en}/month`
+                    :(trialDiasRest?'Conservar mi plan':'Volver a mi plan')+` · ${precioEstandar(profile).es}/mes`}
                 </button>
               )}
               {(profile?.plan==='free'||trialDiasRest)&&ES_ANDROID_NATIVO&&(<div style={{fontSize:13,color:T.t2,lineHeight:1.5,fontFamily:"'DM Sans',sans-serif",textAlign:"center",marginBottom:10}}>{txtWebAndroid(lang,"estandar")}</div>)}
@@ -12741,16 +12789,17 @@ export function GBHApp(){
               <div style={{fontSize:13.5,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.6,marginBottom:18}}>
                 {lang==='en'
                   ?'All 4 missions completed. This is what following a plan made just for you feels like — don\u2019t let it end with your trial.'
-                  :'Las 4 misiones del día completadas. Así se siente seguir un plan hecho solo para ti — que no se acabe con la semana de prueba.'}
+                  :'Las 4 misiones del día completadas. Así se siente seguir un plan hecho solo para ti — que no se acabe con la prueba.'}
               </div>
-              {!ES_NATIVO&&(
-              <button onClick={()=>{sfx("tap");setAvisoVictoria(false);abrirCheckoutStripe(profile?.id);}} style={{
+              {!ES_NATIVO&&(<>
+              <button onClick={()=>{sfx("tap");setAvisoVictoria(false);abrirCheckoutStripe(profile);}} style={{
                 width:"100%",padding:"15px",borderRadius:16,border:"none",cursor:"pointer",
                 background:`linear-gradient(135deg,${T.g1},${T.g2})`,color:T.t1,fontWeight:900,fontSize:15,
                 fontFamily:"'Nunito',sans-serif",boxShadow:`0 5px 0 ${T.g3}`,marginBottom:10}}>
-                ⭐ {lang==='en'?'Keep my plan · €7/month':'Conservar mi plan · 7 €/mes'}
+                ⭐ {lang==='en'?`Keep my plan · ${precioEstandar(profile).en}/month`:`Conservar mi plan · ${precioEstandar(profile).es}/mes`}
               </button>
-              )}
+              <EnlaceAnual perfil={profile} lang={lang}/>
+              </>)}
               {ES_ANDROID_NATIVO&&(<div style={{fontSize:13,color:T.t2,lineHeight:1.5,fontFamily:"'DM Sans',sans-serif",textAlign:"center",marginBottom:10}}>{txtWebAndroid(lang,"estandar")}</div>)}
               <button onClick={()=>{sfx("tap");setAvisoVictoria(false);}} style={{
                 background:"none",border:"none",color:T.t3,fontWeight:800,fontSize:13,cursor:"pointer",
@@ -14968,7 +15017,12 @@ function RecetasPublicas(){
   );
 }
 
+// /gimnasios → landing para dueños de gimnasio (solo web: en las apps de tienda la ruta no existe).
+const RUTA_GIMNASIOS = typeof window!=='undefined' && !ES_NATIVO && /^\/gimnasios\/?$/.test(window.location.pathname);
+
 export default function App(){
+  if(RUTA_GIMNASIOS) return <ErrorBoundary><React.Suspense fallback={null}><Gimnasios
+    verificar={(c)=>sbPinRpc("gbh_gimnasio_ver",{p_codigo:c})} guardar={(v)=>lsSet("gbh:gimnasio",v)}/></React.Suspense></ErrorBoundary>;
   if(RUTA_PUBLICA) return <ErrorBoundary><RecetasPublicas/></ErrorBoundary>;
   return <ErrorBoundary><GBHApp/></ErrorBoundary>;
 }
