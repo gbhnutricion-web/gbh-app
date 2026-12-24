@@ -294,12 +294,14 @@ function VentanaAnadir({ lang, T, onAnadir, onClose, sfx }) {
 // paciente vea al entrar que ya puede hacerse la semana nueva, sin bajar hasta
 // el final (Alejandro, 6-sep-2026). `onGenerar` abre «Editar tu plan», cuyo
 // botón «Guardar y generar plan» lanza la programación.
-export function BannerSemanaNueva({ lang = "es", T, tienePlan, onGenerar, sfx }) {
+export function BannerSemanaNueva({ lang = "es", T, tienePlan, onGenerar, sfx, deDos = null }) {
   const L = lang === "en" ? "en" : "es";
   const tit = tienePlan
     ? (L === "en" ? "NEW WEEK UNLOCKED!" : "¡NUEVA SEMANA DESBLOQUEADA!")
     : (L === "en" ? "YOUR PLAN IS WAITING" : "TU PROGRAMACIÓN TE ESPERA");
-  const sub = tienePlan
+  const sub = deDos
+    ? (L === "en" ? `It comes out the same for you and ${deDos}, each with your own portion.` : `Os sale la misma a ${deDos} y a ti, cada uno con su ración.`)
+    : tienePlan
     ? (L === "en" ? "Choose your programme and generate this week's plan." : "Elige tu programación y genera el plan de esta semana.")
     : (L === "en" ? "Set your preferences and generate your first plan." : "Define tus preferencias y genera tu primer plan.");
   return (

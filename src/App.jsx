@@ -233,6 +233,10 @@ const TRANS = {
     parejaTitulo:"Cocinar para los dos",
     parejaIntro:"Vincula tu cuenta con la de tu pareja y podréis cocinar una vez, para dos, sin hacer cuentas.",
     parejaConsent:"Al vincularos, cada uno verá las recetas y las cantidades del plan del otro. Los dos tenéis que aceptar, y cualquiera de los dos puede deshacerlo cuando quiera.",
+    parejaEstandar:"Si los dos tenéis el plan estándar, la semana sale igual para ambos: cuando uno la prepara, el otro la tiene también. Mismos platos, cada uno con su ración, y una sola lista de la compra.",
+    parejaMismaSemana:"Misma semana que {n}: mismos platos, cada uno con su ración",
+    parejaVerCompra:"Ver la compra de los dos",
+    parejaTu:"tu pareja",
     parejaTuCodigo:"Tu código",
     parejaPedirCodigo:"Código de tu pareja",
     parejaInvitar:"Enviar invitación",
@@ -13303,6 +13307,12 @@ function TarjetaPareja({profile,sfx,showT,onEstado}){
   };
 
   if(estado==="cargando") return null;
+  // Con el estándar, quien prepara la semana la prepara para los dos: se dice antes de aceptar.
+  const deEstandar = profile?.plan==='standard' && (
+    <div data-pareja-estandar style={{display:'flex',gap:9,fontSize:12.5,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.5,marginBottom:12,
+      background:alpha(T.g1,0.10),border:`1px solid ${alpha(T.g1,0.3)}`,borderRadius:12,padding:'10px 12px'}}>
+      <span style={{fontSize:18,lineHeight:1.2}}>💑</span><span>{t("parejaEstandar")}</span>
+    </div>);
   const marco={width:'100%',boxSizing:'border-box',background:alpha(T.g1,0.06),
     border:`2px solid ${alpha(T.g1,0.35)}`,borderRadius:20,padding:'20px',
     boxShadow:'0 4px 0 rgba(0,0,0,0.3)',textAlign:'left'};
@@ -13327,6 +13337,7 @@ function TarjetaPareja({profile,sfx,showT,onEstado}){
         <div style={{fontSize:12.5,color:T.t2,fontFamily:"'DM Sans',sans-serif",lineHeight:1.55,marginBottom:12}}>
           {t("parejaIntro")}
         </div>
+        {deEstandar}
         {!profile?.referral_code&&(
           <div style={{fontSize:11.5,color:'#FFB74D',fontFamily:"'DM Sans',sans-serif",
             lineHeight:1.5,marginBottom:10}}>
@@ -13372,6 +13383,7 @@ function TarjetaPareja({profile,sfx,showT,onEstado}){
         <div style={{fontSize:12,color:T.t2,fontFamily:"'DM Sans',sans-serif",lineHeight:1.55,marginBottom:12}}>
           {t("parejaConsent")}
         </div>
+        {deEstandar}
         <div style={{display:'flex',gap:8}}>
           <button onClick={()=>responder(false)} style={btn('rgba(255,255,255,0.06)','rgba(255,255,255,0.15)',T.t2)}>{t("parejaRechazar")}</button>
           <button onClick={()=>responder(true)}  style={btn(alpha(T.g1,0.15),alpha(T.g1,0.5),T.g2)}>{t("parejaAceptar")}</button>
@@ -13379,6 +13391,7 @@ function TarjetaPareja({profile,sfx,showT,onEstado}){
       </>)}
 
       {estado==="vinculada"&&(<>
+        {deEstandar}
         <div style={{fontSize:12,color:T.t2,fontFamily:"'DM Sans',sans-serif",lineHeight:1.55,marginBottom:12}}>
           {t("parejaConsent")}
         </div>

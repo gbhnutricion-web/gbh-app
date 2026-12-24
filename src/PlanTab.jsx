@@ -18,6 +18,7 @@ import { fusionarPlanes, persistirCelda } from "./celdaPlan";
 import { abrirCompraApple } from "./CompraApple"; // compra de Apple del Estándar en iOS (PEND-2026-319, 11-nov-2026)
 import { BotonCompartirReceta, EnlaceAnual, ES_ANDROID_NATIVO, ES_IOS_NATIVO, ES_NATIVO, GBHApp, GBH_GEN_TOKEN, GBH_SERVER_URL, GBH_WHATSAPP, MiniListaCompra, OverlayGenerando, PLAN_CUMPL, PLAN_DIAS, PLAN_DIAS_F, PLAN_TIPO_BG, PLAN_TIPO_COLOR, PLAN_TOMAS, PLAN_TOMA_IC, PlanConfig, REDUCED_MOTION, SUPL_IC, SeguimientoView, Sheep, T, _fmtCompra, abrirCheckoutStripe, agregarListaCompra, alpha, boIA, boIAConsentir, boRegistrar, costeListaItems, costeRecetaJS, emojiPlato, enqueue, escalarIngredientesJS, escalon, eurES, fusionarIngredientesJS, getSesion, guardarKcalAjustadas, interpretarRechazados, leerRecetarioCompleto, lsGet, lsSet, menuEtiqueta, menuEtiquetaCorta, normSupl, racionEtiqueta, racionTextoJS, recetaRechazadaJS, sbDirect, sbReq, suplHechosKey, suplTrasToma, toKey, txtWebAndroid, setPerfilActualId } from "./App.jsx";
 import { precioEstandar } from "./precioEstandar.js";
+import { avisoGenerada, esConjunta, filtroPlanPareja, planDeLaPareja } from "./parejaSemana.js"; // la misma semana para los dos (24-dic-2026)
 import { AvisoPeso, leerAvisoPeso, responderAviso } from "./AvisoPeso.jsx"; // peso real frente al esperado (24-dic-2026)
 
 export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,setSavedRecipes,descartadas,setDescartadas,showT,sfx,t,setTab,onMealRegistered,vistaInicial,onVistaConsumida,onTutoEvent,onSupl}){
@@ -106,7 +107,8 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
   // Solo se carga el plan de la pareja si el vínculo está ACEPTADO por los dos.
   const [pareja,setPareja]=React.useState(null);          // {id,nombre} o null
   const [parejaPlanJ,setParejaPlanJ]=React.useState(null);
-  const [cocinarDos,setCocinarDos]=React.useState(false);
+  const [parejaPlan,setParejaPlan]=React.useState(null);   // {semana,fecha_gen,plan_json:{conjunta}} casado con el mío
+  const [cocinarDosEl,setCocinarDos]=React.useState(null);  // null = sin elegir: vale lo que diga la semana
   const [cocinarDeMas,setCocinarDeMas]=React.useState(1); // 1 | 2 | 3 (§5.3)
   // ── MENÚ DESGLOSADO (tomas de objetivo alto: 1º y 2º) ──
   // {etiquetas:[..], platos:[..], kcalTotal} o null si la toma es de un plato.
@@ -321,13 +323,14 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
   async function revisarPeso(){
     const datos=await leerAvisoPeso(profile.id);
     if(datos){ lsSet(`gbh:consejodia:${profile.id}`, toKey());      // hoy ya ha salido un pop-up: la oveja calla
-      await new Promise(seguir=>setAvisoPeso({datos,seguir})); }
+      return await new Promise(seguir=>setAvisoPeso({datos,seguir})); }
+    return null;
   }
   async function responderPeso(r){
     const {datos,seguir}=avisoPeso, ok=await responderAviso(datos,r);
     if(!ok && r==='si') return false;   // las kcal no han cambiado: se le dice y puede repetir
     if(r==='si') setProfile(guardarKcalAjustadas(profile,datos.despues,datos.base));
-    setAvisoPeso(null); seguir();
+    setAvisoPeso(null); seguir(r);
     return true;
   }
   async function generarProgramacion(opts={}){
@@ -348,14 +351,14 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
     // ── Candado semanal: 1 plan por semana natural. SIN gemas ──
     // Si está bloqueado (misma semana en que se generó), no se regenera:
     // el paciente espera al lunes (gratis) o cambia recetas sueltas con gemas.
-    if(planBloqueado && tienePlan){
+    if(planBloqueado && tienePlan && !opts.reracion){
       showT&&showT({icon:"🔒",title:lang==='en'?'One plan per week':'Un plan por semana',
         sub:lang==='en'
           ? `Your new plan unlocks Monday (${diasDesbloqueo} day${diasDesbloqueo!==1?'s':''}). To vary a meal, swap that recipe with gems.`
           : `Tu nueva programación se desbloquea el lunes (${diasDesbloqueo} día${diasDesbloqueo!==1?'s':''}). Para variar una comida, cambia esa receta con gemas.`});
       return;
     }
-    if(isStandard && tienePlan){   // en la primera programación aún no hay nada que comparar
+    if(isStandard && tienePlan && !opts.reracion){   // en la primera programación aún no hay nada que comparar
       revisandoPeso.current=true;
       try{ await revisarPeso(); } finally{ revisandoPeso.current=false; }
     }
@@ -415,10 +418,14 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
       const planNuevo = semanaSuperior || fechaDistinta || planJsonDistinto;
       if((resp && resp.ok) || planNuevo){
         exito=true;
+        if(top?.fecha_gen) lsSet(`gbh:pesovisto:${profile.id}`, String(top.fecha_gen));   // el peso ya se ha mirado para esta semana
+        // Si la respuesta se perdió, el propio plan dice si es común.
+        const deDos=(resp&&resp.ok ? (await resp.json().catch(()=>null))?.pareja : null)
+          || (top?.plan_json?.conjunta?.con ? {estado:'juntos'} : null);
         setIdx(0);
         onTutoEvent&&onTutoEvent('plan_generado');   // tour: programación creada de verdad
         sfx&&sfx("recipe");
-        showT&&showT({icon:"🎉",title:lang==='en'?'Plan ready!':'¡Programación lista!',sub:lang==='en'?'Your weekly plan is here':'Tu plan semanal ya está disponible'});
+        showT&&showT(avisoGenerada(deDos,pareja?.nombre,lang));
       }else{
         throw new Error(lang==='en'?'The server did not respond in time':'El servidor no respondió a tiempo');
       }
@@ -526,22 +533,41 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
   // Si la pareja no tiene plan de esa semana, no hay fila y no se ofrece nada.
   React.useEffect(()=>{
     let vivo=true;
-    if(!pareja?.id || plan?.semana==null){ setParejaPlanJ(null); return; }
+    const nada=()=>{ setParejaPlanJ(null); setParejaPlan(null); };
+    if(!pareja?.id || plan?.semana==null){ nada(); return; }
     (async()=>{
       const pl=await sbReq('GET',`weekly_plans?profile_id=eq.${pareja.id}`
-        +`&semana=eq.${encodeURIComponent(plan.semana)}&select=plan_json&limit=1`);
+        +`&${filtroPlanPareja(plan,profile.id)}&select=semana,fecha_gen,plan_json&order=fecha_gen.desc.nullslast&limit=4`);
       if(!vivo) return;
-      const pj=(Array.isArray(pl)&&pl[0]?.plan_json)||null;
+      const suyo=planDeLaPareja(plan,pl,profile.id,pareja.id,isStandard), pj=suyo?.plan_json||null;
       // Solo las tomas: dentro de plan_json también viajan `seguimiento`
       // (pesajes) y `suplementacion`, que no hacen falta para cocinar ni para
       // la compra. No se guardan en memoria ni en localStorage.
-      if(!pj){ setParejaPlanJ(null); return; }
+      if(!pj){ nada(); return; }
       const soloTomas={};
       for(const tm of PLAN_TOMAS) if(pj[tm]) soloTomas[tm]=pj[tm];
       setParejaPlanJ(Object.keys(soloTomas).length?soloTomas:null);
+      setParejaPlan({semana:suyo.semana,fecha_gen:suyo.fecha_gen,plan_json:{conjunta:pj.conjunta}});
     })();
     return ()=>{vivo=false;};
-  },[pareja?.id, plan?.semana]);
+  },[pareja?.id, plan?.semana, plan?.fecha_gen]);
+  // ── La misma semana para los dos (24-dic-2026) ──
+  // Si se preparó para la pareja, receta y lista salen ya sumadas; quien quiera ver solo lo suyo, un toque.
+  const semanaDeDos = !!(pareja && parejaPlanJ && esConjunta(plan,parejaPlan,profile?.id,pareja.id));
+  const cocinarDos = cocinarDosEl ?? semanaDeDos;
+  // La semana que preparó tu pareja viene con tus kcal de siempre: si tu peso se ha separado de lo esperado,
+  // se pregunta al abrirla (una vez) y, con el sí, se rehacen las raciones de los MISMOS platos.
+  const vigenteDeDos = isStandard && planBloqueado && !generando && planes[0]?.plan_json?.conjunta?.con ? String(planes[0].fecha_gen) : null;
+  React.useEffect(()=>{
+    if(!vigenteDeDos || revisandoPeso.current || lsGet(`gbh:pesovisto:${profile.id}`,null)===vigenteDeDos) return;
+    revisandoPeso.current=true;
+    (async()=>{
+      let r=null;
+      try{ r=await revisarPeso(); lsSet(`gbh:pesovisto:${profile.id}`,vigenteDeDos); } finally{ revisandoPeso.current=false; }
+      if(r==='si') generarProgramacion({reracion:true});
+    })();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[vigenteDeDos]);
   // ── Medicación/suplementación de HOY ─────────────────────────────────────────
   // Premium: viene del Excel vía plan_json.suplementacion (automatización).
   // Standard: la define el PROPIO paciente en su configuración de plan
@@ -607,11 +633,14 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
   // ⚠️ La instantánea Y los tachados van SCOPEADOS POR MODO. Si compartieran
   // clave, al alternar entre "solo la mía" y "para los dos" se pisarían los
   // tachados y aparecerían como comprados ingredientes que no lo están.
-  const [listaDeDos,setListaDeDos]=React.useState(false);
+  const [listaDeDosEl,setListaDeDos]=React.useState(null);   // null = sin elegir
+  const listaDeDos = listaDeDosEl ?? semanaDeDos;
   const puedeListaDeDos = !!(pareja && parejaPlanJ);
   const modoDos = listaDeDos && puedeListaDeDos;
   const sufijoModo = modoDos ? ":pareja" : "";
-  const listaSnapKey=`gbh:listasnap5:${profile?.id}:${plan?.semana??"x"}${sufijoModo}`;
+  // Si la semana se rehace (mismo número, otra fecha), la instantánea vieja ya no vale.
+  const selloSnap = (isStandard||semanaDeDos) ? ":"+[plan?.fecha_gen,modoDos?parejaPlan?.fecha_gen:null].map(f=>Date.parse(f)||0).join("-") : "";
+  const listaSnapKey=`gbh:listasnap5:${profile?.id}:${plan?.semana??"x"}${sufijoModo}${selloSnap}`;
   const [listaSnap,setListaSnap]=React.useState(null);
   React.useEffect(()=>{
     if(!planJ){ setListaSnap(null); return; }
@@ -768,7 +797,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
     const meal=planJ?.[toma]?.[String(selDay)];
     if(!meal?.Nombre_Receta) return;
     setOpenToma(toma);setTomaReceta(null);setLoadingToma(true);
-    setCocinarDos(false);setCocinarDeMas(1);   // cada plato se decide aparte
+    setCocinarDos(null);setCocinarDeMas(1);   // cada plato se decide aparte
 
     // ── MENÚ DESGLOSADO: la celda trae los TOTALES (un único registro para
     // toda la toma) y `platos` con cada plato completo. Se muestran como
@@ -1049,7 +1078,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
     const celdaNueva = recomponerMenu(celda, i, nuevo);
     setTomaMenu(m=>m?{...m, platos:celdaNueva.platos, kcalTotal:Math.round(parseFloat(celdaNueva.Calorias_Totales)||0)}:m);
     setTomaReceta(platoMenuAReceta(nuevo));
-    setCocinarDos(false); setCocinarDeMas(1);
+    setCocinarDos(null); setCocinarDeMas(1);
     showT&&showT({icon:"🍽️",title:lang==='en'?'New dish!':'¡Nuevo plato!',
       sub:`${menuEtiqueta(etiqueta,lang)} · ${costeCambio>0?'-10 💎':(lang==='en'?'free':'gratis')}`});
     // Persistir en weekly_plans, como el cambio de una receta: sin esto se
@@ -1380,10 +1409,22 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
           Antes el botón de generar estaba al final de la pestaña y había que bajar
           hasta él para saber que ya tocaba semana nueva (Alejandro, 6-sep-2026). */}
       {isStandard&&!planBloqueado&&(
-        <BannerSemanaNueva lang={lang} T={T} tienePlan={tienePlan} sfx={sfx} onGenerar={()=>setConfigView(true)} />
+        <BannerSemanaNueva lang={lang} T={T} tienePlan={tienePlan} sfx={sfx} onGenerar={()=>setConfigView(true)}
+          deDos={pareja&&planes[0]?.plan_json?.conjunta?.con===pareja.id ? (pareja.nombre||t("parejaTu")) : null} />
       )}
       {avisoPeso&&<AvisoPeso aviso={avisoPeso.datos} lang={lang} onRespuesta={responderPeso}/>}
       <WeekNav/>
+      {semanaDeDos&&(
+        <button data-semana-dos onClick={()=>{sfx&&sfx('tap');setListaDeDos(null);setView('lista');}}
+          style={{display:'flex',alignItems:'center',gap:10,width:'calc(100% - 32px)',margin:'4px 16px 0',padding:'11px 14px',textAlign:'left',cursor:'pointer',
+            background:alpha(T.g1,0.10),border:`2px solid ${alpha(T.g1,0.35)}`,borderRadius:16}}>
+          <span style={{fontSize:22,lineHeight:1,flexShrink:0}}>💑</span>
+          <span style={{flex:1,minWidth:0}}>
+            <span style={{display:'block',fontWeight:900,fontSize:13.5,color:T.t1,fontFamily:"'Nunito',sans-serif",lineHeight:1.3}}>{t("parejaMismaSemana",{n:pareja?.nombre||t("parejaTu")})}</span>
+            <span style={{display:'block',fontSize:12,color:T.g2,fontWeight:800,marginTop:2,fontFamily:"'DM Sans',sans-serif"}}>{t("parejaVerCompra")} ›</span>
+          </span>
+        </button>
+      )}
       {/* ── Etiqueta de optimización por favoritas (plan_json.fav_resumen) ──
           Va ENTRE la tabla de calorías generales (media diaria del WeekNav) y
           el plan de recetas. Muestra cuántas favoritas entraron y el % de la
@@ -1528,7 +1569,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
                 <button key={String(m)} onClick={()=>{sfx&&sfx('tap');setListaDeDos(m);setListaConfirm(false);}}
                   style={{flex:1,padding:'8px 6px',borderRadius:10,cursor:'pointer',
                     background:listaDeDos===m?alpha(T.g1,0.18):'transparent',
-                    border:`1.5px solid ${listaDeDos===m?'${alpha(T.g1,0.5)}':'transparent'}`,
+                    border:`1.5px solid ${listaDeDos===m?alpha(T.g1,0.5):'transparent'}`,
                     color:listaDeDos===m?T.g2:T.t2,fontSize:12.5,fontWeight:900,
                     fontFamily:"'Nunito',sans-serif"}}>
                   {m?t("listaDeDos",{n:pareja?.nombre||''}):t("listaSoloMia")}
@@ -1821,7 +1862,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
           {tomaMenu&&(<>
             <div style={{display:'flex',gap:8,marginBottom:10}}>
               {tomaMenu.platos.map((pl,i)=>{const on=i===platoSel;return(
-                <button key={i} onClick={()=>{if(i===platoSel)return;sfx&&sfx('tap');setPlatoSel(i);setTomaReceta(platoMenuAReceta(pl));setCocinarDos(false);setCocinarDeMas(1);}} style={{
+                <button key={i} onClick={()=>{if(i===platoSel)return;sfx&&sfx('tap');setPlatoSel(i);setTomaReceta(platoMenuAReceta(pl));setCocinarDos(null);setCocinarDeMas(1);}} style={{
                   flex:1,minWidth:0,padding:'10px 10px',borderRadius:14,cursor:'pointer',textAlign:'left',
                   background:on?'linear-gradient(135deg,'+T.g1+','+T.g2+')':'rgba(255,255,255,0.05)',
                   border:on?'2px solid '+T.au2:'1.5px solid rgba(255,255,255,0.12)',
