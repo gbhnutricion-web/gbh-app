@@ -1,6 +1,7 @@
 import React from "react";
 import { createPortal } from "react-dom";
 import { limpiarCodigo, codigoValido, urlProducto, leerProducto, itemDesdeProducto, alternativaGBH } from "./codigoBarras";
+import { Atras } from "./atras.js";
 
 // ─── Escáner de código de barras (MAESTRO-2026-1627) ───────────────────────────
 // Se abre desde «¿Qué comiste?». Cámara trasera → código → Open Food Facts → gramos → ítem.
@@ -125,7 +126,7 @@ export function Escaner({ T, lang, onAnadir, onCerrar, recetas = null }) {
   const chip = (on) => ({ font: `800 12px ${FT}`, padding: '6px 10px', borderRadius: 10, cursor: 'pointer', border: `1.5px solid ${on ? T.g2 : 'rgba(255,255,255,0.18)'}`, background: on ? 'rgba(45,155,90,0.18)' : 'transparent', color: T.t1 });
 
   return createPortal(
-    <div onClick={onCerrar} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', zIndex: 2100, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
+    <div onClick={onCerrar} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', zIndex: 2100, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}><Atras cerrar={onCerrar}/>
       <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 520, maxHeight: '92vh', overflowY: 'auto', background: 'linear-gradient(180deg,#1d3a14,#142a0e)', border: '2px solid rgba(255,255,255,0.14)', borderBottom: 'none', borderRadius: '22px 22px 0 0', padding: '16px 16px 22px', boxSizing: 'border-box', color: T.t1 }}>
         <div style={{ fontSize: 16, fontWeight: 900, fontFamily: FT }}>📷 {EN ? 'Scan a barcode' : 'Escanea el código de barras'}</div>
         <div style={{ fontSize: 11.5, color: T.t2, fontFamily: FD, marginTop: 2 }}>{EN ? 'For packaged products. Point at the bars and hold still.' : 'Para productos envasados. Apunta a las barras y quédate quieto un momento.'}</div>

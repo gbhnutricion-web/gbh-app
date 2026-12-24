@@ -5,6 +5,7 @@ import { escanerDisponible } from "./codigoBarras";
 import { fotoDisponible, estadoFoto, avisarGuardado, leerMisPlatos } from "./fotoIA";
 import { leerFrase } from "./textoLibre";          // ✍️ «2 huevos y una tostada» (anexo 10 de MAESTRO-2026-1685)
 import { loDeSiempre } from "./loDeSiempre";       // 🕘 lo de ayer y lo que más se repite en esta toma (ídem)
+import { Atras } from "./atras.js";
 // El escáner (cámara + lector) se descarga solo al pulsar 📷 (MAESTRO-2026-1627).
 const Escaner = React.lazy(() => import("./Escaner").then((m) => ({ default: m.Escaner })));
 const FotoPlato = React.lazy(() => import("./FotoPlato").then((m) => ({ default: m.FotoPlato })));
@@ -142,7 +143,7 @@ export function QueComiste({ T, lang, toma, modo = 'sustituir', estado, cargarRe
   const inputSty = { font: `700 14px ${FT}`, color: T.t1, background: 'rgba(255,255,255,0.06)', border: '2px solid rgba(255,255,255,0.12)', borderRadius: 12, padding: '10px 12px', width: '100%', boxSizing: 'border-box', outline: 'none' };
 
   return createPortal(
-    <div onClick={onCerrar} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.72)', zIndex: 2000, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
+    <div onClick={onCerrar} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.72)', zIndex: 2000, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}><Atras cerrar={onCerrar}/>
       <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 520, maxHeight: '88vh', display: 'flex', flexDirection: 'column', background: 'linear-gradient(180deg,#1d3a14,#142a0e)', border: '2px solid rgba(255,255,255,0.14)', borderBottom: 'none', borderRadius: '22px 22px 0 0', padding: '16px 16px 22px', boxSizing: 'border-box', animation: 'popIn 0.2s ease', color: T.t1 }}>
         <div style={{ fontSize: 16, fontWeight: 900, fontFamily: FT }}>{tit}</div>
         <div style={{ fontSize: 11.5, color: T.t2, fontFamily: FD, marginTop: 2 }}>{sub}</div>

@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { T, alpha, Sheep, BotonesEntrenos, calcularObjetivo } from "./App.jsx";
 import { AGE_LABELS, entrenosACategoria, textoEntrenos } from "./calculoKcal.js";
 import { metaNoVale, pasoSiguiente, pesoMinimoSano } from "./objetivoCaduco.js";
+import { Atras } from "./atras.js";
 
 const miles = (n, en) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, en ? "," : ".");
 const kg = (n, en) => { const s = String(Math.round(n * 10) / 10); return en ? s : s.replace(".", ","); };
@@ -167,7 +168,7 @@ export function RenovarObjetivo({ datos, perfil, entSabido, lang, bo, directo, o
   return createPortal(
     <div role="dialog" aria-modal="true" aria-labelledby="renovar-titulo" data-renovar={datos.motivo} data-paso={paso}
       style={{ position: "fixed", inset: 0, zIndex: 3000, background: "rgba(6,20,9,0.93)", display: "flex", overflowY: "auto",
-        padding: "calc(20px + env(safe-area-inset-top,0px)) 20px calc(20px + env(safe-area-inset-bottom,0px))", boxSizing: "border-box" }}>
+        padding: "calc(20px + env(safe-area-inset-top,0px)) 20px calc(20px + env(safe-area-inset-bottom,0px))", boxSizing: "border-box" }}><Atras cerrar={una(onNo)}/>
       <div style={{ margin: "auto", width: "100%", maxWidth: 360, boxSizing: "border-box", textAlign: "center", background: "linear-gradient(180deg,#1d3a14,#142a0e)",
         border: `2px solid ${T.g1}`, borderRadius: 24, padding: "22px 20px 18px" }}>{cuerpo}</div>
     </div>, document.body);

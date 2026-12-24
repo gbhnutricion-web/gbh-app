@@ -17,6 +17,7 @@
 import React, { useState, useMemo } from "react";
 import { EnlaceFuentes } from "./FuentesCientificas";   // fuentes con enlace (Apple 1.4.1, 7-nov-2026)
 import { FUENTES, TOPES, perfilDesdeApp, cribado, recomendar, probarDosis, equivalencias } from "./motorCreatina";
+import { Atras } from "./atras.js";
 
 const CRIB = [["rinon", "creCribRinon"], ["embarazo", "creCribEmbarazo"], ["menor", "creCribMenor"], ["reaccion", "creCribReaccion"]];
 const MOTIVO = { rinon: "creMotRinon", embarazo: "creMotEmbarazo", menor: "creMotMenor", reaccion: "creMotReaccion", medicacion: "creMotMedicacion" };
@@ -300,7 +301,7 @@ export function Creatina({ profile, weights, medicacion, tipoDieta = null, sumaP
 
   return (
     <div className="cre" role="dialog" aria-modal="true" aria-label={t("creTitulo")}
-      style={{ position: "fixed", inset: 0, zIndex: 9000, background: T.bg, display: "flex", flexDirection: "column" }}>
+      style={{ position: "fixed", inset: 0, zIndex: 9000, background: T.bg, display: "flex", flexDirection: "column" }}><Atras cerrar={onClose}/>
       <style>{css}</style>
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10, padding: "calc(12px + env(safe-area-inset-top, 0px)) 16px 6px" }}>
         <div style={{ minWidth: 0 }}>

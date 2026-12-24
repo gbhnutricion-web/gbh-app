@@ -1,5 +1,6 @@
 import React from "react";
 import { createPortal } from "react-dom";
+import { Atras } from "./atras.js";
 import { temasPara, botonTema, textoTema, firmaTema, puedeEscribir, filaEscrito, filaSistema, esSensible,
          opcionesIngredientes, filaRegistro, pasoIA, cuerpoIA, errorIA, confirmarTxt, huecoTxt, prefTxt, kgTxt } from "./boLogica";
 
@@ -247,7 +248,7 @@ export function PreguntaBo({ T, Sheep, lang, bo, ctx, receta, intro, filas, ia: 
   const inputSty = { font: `600 14px ${FD}`, color: T.t1, background: "rgba(255,255,255,0.06)", border: "2px solid rgba(255,255,255,0.12)", borderRadius: 12, padding: "10px 12px", width: "100%", boxSizing: "border-box", outline: "none" };
 
   return createPortal(
-    <div onClick={onCerrar} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.72)", zIndex: 2000, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
+    <div onClick={onCerrar} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.72)", zIndex: 2000, display: "flex", alignItems: "flex-end", justifyContent: "center" }}><Atras cerrar={onCerrar}/>
       <div onClick={(e) => e.stopPropagation()} data-bo="hoja" style={{ width: "100%", maxWidth: 520, maxHeight: "86vh", display: "flex", flexDirection: "column", background: "#0E1F0B", border: "2px solid rgba(255,255,255,0.14)", borderBottom: "none", borderRadius: "22px 22px 0 0", padding: "14px 14px calc(16px + env(safe-area-inset-bottom))", boxSizing: "border-box", animation: "popIn 0.2s ease", color: T.t1 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
           <div style={{ fontSize: 15, fontWeight: 900, fontFamily: FT }}>💬 {EN ? `Ask ${bo?.nombre || "Bo"}` : `Pregúntale a ${bo?.nombre || "Bo"}`}{receta?.nombre ? <span style={{ color: T.t3, fontWeight: 700 }}> · {receta.nombre}</span> : null}</div>

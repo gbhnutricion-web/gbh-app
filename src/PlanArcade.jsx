@@ -22,6 +22,7 @@
 // hubiera en `notas` se conserva tal cual (leerDescartes / escribirDescartes).
 import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { Atras } from "./atras.js";
 
 const FUENTE = "'Press Start 2P', 'Courier New', monospace";
 const NEGRO = "#050A07";
@@ -229,9 +230,9 @@ function VentanaAnadir({ lang, T, onAnadir, onClose, sfx }) {
     <div onClick={onClose}
       style={{ position: "fixed", inset: 0, zIndex: 9999, background: "rgba(0,0,0,0.78)", display: "flex",
                alignItems: "flex-end", justifyContent: "center",
-               backgroundImage: "repeating-linear-gradient(0deg, rgba(255,255,255,0.02) 0 1px, transparent 1px 3px)" }}>
+               backgroundImage: "repeating-linear-gradient(0deg, rgba(255,255,255,0.02) 0 1px, transparent 1px 3px)" }}><Atras cerrar={onClose}/>
       <div onClick={e => e.stopPropagation()}
-        style={{ width: "100%", maxWidth: 480, background: NEGRO, border: `3px solid #EDE6D3`, outline: `3px solid ${VERDE_OSC}`,
+        style={{ width: "100%", maxWidth: 480, maxHeight: "92vh", overflowY: "auto", background: NEGRO, border: `3px solid #EDE6D3`, outline: `3px solid ${VERDE_OSC}`,
                  outlineOffset: -8, borderRadius: "18px 18px 0 0", padding: "18px 16px max(16px, env(safe-area-inset-bottom))",
                  fontFamily: "'DM Sans',sans-serif", color: "#FFFFFF" }}>
         <div style={{ fontFamily: FUENTE, fontSize: 12, color: "#FF4B4B", textShadow: "2px 2px 0 #5A0C0C", textAlign: "center", lineHeight: 1.5 }}>

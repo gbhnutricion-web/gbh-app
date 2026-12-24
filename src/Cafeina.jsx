@@ -19,6 +19,7 @@
 // «anticonceptivo hormonal» en el alta o el perfil; hasta entonces se leen de la medicación.
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { EnlaceFuentes } from "./FuentesCientificas";   // fuentes con enlace (Apple 1.4.1, 7-nov-2026)
+import { Atras } from "./atras.js";
 import { FORMAS, FUENTES, perfilDesdeApp, pesoParaCalculo, cribado, recomendar, comparaNormal, bandas,
          concentracion, curva, equivalencias } from "./motorCafeina";
 
@@ -452,7 +453,7 @@ export function Cafeina({ profile, weights, medicacion, lang = "es", t, T, sfx, 
 
   return (
     <div className="caf" role="dialog" aria-modal="true" aria-label={t("cafTitulo")}
-      style={{ position: "fixed", inset: 0, zIndex: 9000, background: T.bg, display: "flex", flexDirection: "column" }}>
+      style={{ position: "fixed", inset: 0, zIndex: 9000, background: T.bg, display: "flex", flexDirection: "column" }}><Atras cerrar={onClose}/>
       <style>{css}</style>
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10, padding: "calc(12px + env(safe-area-inset-top, 0px)) 16px 6px" }}>
         <div style={{ minWidth: 0 }}>

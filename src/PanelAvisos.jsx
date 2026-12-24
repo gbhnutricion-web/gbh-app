@@ -11,6 +11,7 @@
 //    selector «esta semana» — §2-bis.
 import React from "react";
 import { TOMAS_ORDEN, PREFS_POR_DEFECTO, normHora, horasTipicas } from "./motorAvisos";
+import { Atras } from "./atras.js";
 
 const TXT = {
   es: {
@@ -156,7 +157,7 @@ export function PanelRecordatorios({ lang = "es", T, prefs, horario, permiso, to
   const caja = { background: "rgba(255,255,255,0.05)", border: "1.5px solid rgba(255,255,255,0.10)", borderRadius: 16, padding: "4px 14px" };
   return (
     <div data-avisos="panel" onClick={onCerrar} style={{ position: "fixed", inset: 0, zIndex: 460, background: "rgba(0,0,0,0.72)",
-      display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
+      display: "flex", alignItems: "flex-end", justifyContent: "center" }}><Atras cerrar={onCerrar}/>
       <div onClick={(ev) => ev.stopPropagation()} style={{ width: "100%", maxWidth: 480, maxHeight: "88vh", overflowY: "auto",
         background: T.bg, borderRadius: "22px 22px 0 0", border: "2px solid rgba(255,255,255,0.10)", borderBottom: "none",
         padding: "18px 16px calc(18px + env(safe-area-inset-bottom))", boxSizing: "border-box" }}>

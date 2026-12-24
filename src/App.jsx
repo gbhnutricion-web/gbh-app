@@ -78,6 +78,7 @@ import { RenovarObjetivo, textosCaduco } from "./RenovarObjetivo.jsx";          
 import { claveVisto, metaNoVale, objetivoCaduco, pesoMinimoSano, sePuedePreguntar } from "./objetivoCaduco.js";
 import { PreguntaBo, BoMomento } from "./PreguntaBo";                     // «Pregúntale a Bo», fase 1 sin IA (2-oct-2026, BRIEF_pregunta_a_bo.md): interruptor profiles.bo_activo
 import { boActivo, planBo, filaMomento, textoTema, firmaTema, momentoVisto, marcarMomentoVisto, enPrimeraSemana, contieneIngrediente } from "./boLogica";
+import { Atras, usarSitio, NIVEL_PESTANA, NIVEL_VISTA, NIVEL_DETALLE } from "./atras.js";
 
 // ─── Servidor de generación de programaciones (Railway) ─────────────────────
 // Rellena estos dos valores tras desplegar el servidor (ver GUIA_DESPLIEGUE_RAILWAY.md)
@@ -2614,7 +2615,7 @@ function PersonalizacionBo({ nombre, setNombre, color, setColor, equipados, setE
 
             <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.6)", zIndex:9000,
               display:"flex", justifyContent:"center", alignItems:"flex-start",
-              overflowY:"auto", padding:"0" }}>
+              overflowY:"auto", padding:"0" }}><Atras cerrar={onCerrar}/>
               <div style={{ background:T.bg, width:"100%", maxWidth:420, minHeight:"100%",
                 animation:"popIn .2s ease-out", paddingBottom:0, display:"flex", flexDirection:"column" }}>
                 {/* Cabecera fija del modal */}
@@ -2901,7 +2902,21 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
   const [altoPie,setAltoPie]=React.useState(0);
   React.useLayoutEffect(()=>{ setAltoPie(pieRef.current?pieRef.current.offsetHeight:0); },[paso,cuentaExiste,dato,lang]);
   React.useEffect(()=>{ try{ finRef.current&&finRef.current.scrollIntoView({behavior:'smooth',block:'end'}); }catch{} },[msgs,paso,err,cuentaExiste,altoPie]);
+  // La flecha (y el atrás del móvil) deshace la última respuesta; solo en la primera pregunta se sale del
+  // alta. Antes se salía siempre y había que volver a contestarlo todo.
+  const previos=React.useRef([]);
+  const socioAntes=React.useRef(lsGet('gbh:socio',null));   // el código de gimnasio, como estaba antes de esta respuesta
+  const atras=()=>{
+    if(ocupado) return;
+    setErr('');
+    if(cuentaExiste){ setCuentaExiste(null); return; }
+    const a=previos.current.pop();
+    if(!a){ onVolver(); return; }
+    setPaso(a.paso); setMsgs(a.msgs); setDato(a.dato); setInputVal(a.inputVal); lsSet('gbh:socio',a.socio);
+  };
   const avanza=(respuestaVisible, patchDato)=>{
+    previos.current.push({paso,msgs,dato,inputVal,socio:socioAntes.current});
+    socioAntes.current=lsGet('gbh:socio',null);
     const d={...dato,...patchDato}; setDato(d); setErr('');
     const sig=PASOS[paso+1];
     setMsgs(m=>[...m,
@@ -2983,7 +2998,8 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
       {/* Cabecera: volver + progreso + idioma */}
       <div style={{position:'sticky',top:0,zIndex:20,background:'rgba(10,26,8,0.92)',backdropFilter:'blur(14px)',padding:'12px 14px 10px',borderBottom:'1px solid rgba(255,255,255,0.06)'}}>
         <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:9}}>
-          <button onClick={onVolver} style={{background:'none',border:'none',color:T.t2,fontSize:18,cursor:'pointer',padding:'2px 6px',lineHeight:1}}>←</button>
+          <Atras nivel={NIVEL_VISTA} cerrar={atras}/>
+          <button onClick={atras} aria-label={EN?'Back':'Volver'} style={{background:'none',border:'none',color:T.t2,fontSize:20,cursor:'pointer',padding:'8px 12px',margin:'-8px 0 -8px -8px',lineHeight:1}}>←</button>
           <div style={{flex:1,fontWeight:900,fontSize:14,color:T.g2}}>{EN?'Sign-up with Bo':'Tu alta con Bo'} 🐑</div>
           {[{code:'es',flag:'🇪🇸'},{code:'en',flag:'🇬🇧'}].map(({code,flag})=>(
             <button key={code} onClick={()=>{ lsSet('gbh:lang',code); setLang(code); }}
@@ -4177,7 +4193,7 @@ function FilaSemanaRacha({logs, profile, streak, lang, onElegirMeta}){
 const METAS_RACHA=[7,14,30,50];
 function MetaRachaSelector({streak, metaActual, lang, onElegir, onCerrar}){
   return(
-    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.78)",zIndex:2500,display:"flex",alignItems:"flex-start",justifyContent:"center",overflowY:"auto",padding:"calc(14px + env(safe-area-inset-top, 0px)) 24px 24px"}}>
+    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.78)",zIndex:2500,display:"flex",alignItems:"flex-start",justifyContent:"center",overflowY:"auto",padding:"calc(14px + env(safe-area-inset-top, 0px)) 24px 24px"}}><Atras cerrar={onCerrar}/>
       <div style={{width:"100%",maxWidth:360,background:"linear-gradient(180deg,#1d3a14,#142a0e)",
         border:`2.5px solid ${T.au1}`,borderRadius:24,padding:"26px 22px 20px",textAlign:"center",
         boxShadow:"0 12px 44px rgba(0,0,0,0.6)",animation:REDUCED_MOTION()?"none":"popIn 0.25s ease"}}>
@@ -4215,7 +4231,7 @@ function MetaRachaSelector({streak, metaActual, lang, onElegir, onCerrar}){
 function MetaLogradaOverlay({meta, boColor, boEquipados, lang, onElegir, onCerrar}){
   const siguientes=METAS_RACHA.filter(n=>n>meta);
   return(
-    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.82)",zIndex:2500,display:"flex",alignItems:"flex-start",justifyContent:"center",overflowY:"auto",padding:"calc(14px + env(safe-area-inset-top, 0px)) 24px 24px"}}>
+    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.82)",zIndex:2500,display:"flex",alignItems:"flex-start",justifyContent:"center",overflowY:"auto",padding:"calc(14px + env(safe-area-inset-top, 0px)) 24px 24px"}}><Atras cerrar={onCerrar}/>
       <div style={{width:"100%",maxWidth:360,background:"linear-gradient(180deg,#1d3a14,#142a0e)",
         border:`2.5px solid ${T.au1}`,borderRadius:24,padding:"24px 22px 20px",textAlign:"center",
         boxShadow:"0 12px 44px rgba(0,0,0,0.6)",animation:REDUCED_MOTION()?"none":"popIn 0.3s cubic-bezier(0.34,1.56,0.64,1)"}}>
@@ -4379,14 +4395,14 @@ function LevelUpOverlay({active,level,reward,patientName,streak,lang,onClose}){
   return(
     <div
       onClick={reward?.report ? undefined : onClose}
-      style={{
+      className="centro-col" style={{
         position:"fixed",inset:0,zIndex:10001,background:bg,
         display:"flex",flexDirection:"column",alignItems:"center",
         justifyContent:"center",
         animation:reward?.report?"popIn 0.4s ease":"fadeInOut 4.5s ease forwards",
         pointerEvents:reward?.report?"auto":"auto",
         padding:"24px 20px",overflowY:"auto",
-      }}>
+      }}><Atras cerrar={onClose}/>
 
       {/* ── Confetti background for milestones ── */}
       {isMilestone&&(
@@ -5089,10 +5105,10 @@ function RuletaModal({onClose, onCollect, onGoHome}){
   const prize = prizeIdx!==null ? RULETA_PREMIOS[prizeIdx] : null;
 
   return(
-    <div style={{position:"fixed",inset:0,zIndex:11000,
+    <div className="centro-col" style={{position:"fixed",inset:0,zIndex:11000,
       background:"rgba(0,0,0,0.88)",backdropFilter:"blur(6px)",
       display:"flex",flexDirection:"column",alignItems:"center",
-      justifyContent:"center",padding:20}}>
+      justifyContent:"center",padding:20}}><Atras cerrar={()=>{ if(phase==="ready") onClose(); else if(phase==="result"&&prize){ onCollect(prize.xp,prize.gems); onClose(); } }}/>
 
       {/* ── Contenedor principal estilo mesa de casino ── */}
       <div style={{
@@ -5347,7 +5363,7 @@ function ChestOpenModal({streak, onClose, onCollect, onGoHome}){
   const chestColor = streak>=30?T.au1:streak>=14?"#C0C0C0":"#CD7F32";
 
   return(
-    <div style={{position:"fixed",inset:0,zIndex:11000,background:"#000",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:24}}>
+    <div className="centro-col" style={{position:"fixed",inset:0,zIndex:11000,background:"#000",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:24}}><Atras cerrar={()=>{ if(phase==="reward"){ onCollect(rewards.xp,rewards.gems); onClose(); } }}/>
       {phase==="shake"&&(
         <>
           <div style={{fontSize:13,color:"rgba(255,255,255,0.5)",textTransform:"uppercase",letterSpacing:"0.15em",marginBottom:24,fontFamily:"'DM Sans',sans-serif"}}>Cofre de {streak>=30?"Oro":streak>=14?"Plata":"Bronce"}</div>
@@ -5783,7 +5799,7 @@ function WeightChart({chartData,setWeightMode,goalWeight,shareName,lang}){
             </button>
             {/* Modal de previsualización de la tarjeta */}
             {shareCard&&(
-              <div onClick={()=>setShareCard(null)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.8)",zIndex:2000,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"20px 16px"}}>
+              <div className="centro-col" onClick={()=>setShareCard(null)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.8)",zIndex:2000,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"20px 16px"}}><Atras cerrar={()=>setShareCard(null)}/>
                 <div onClick={e=>e.stopPropagation()} style={{width:"100%",maxWidth:380,display:"flex",flexDirection:"column",gap:12}}>
                   <img src={shareCard.dataUrl} alt="" style={{width:"100%",borderRadius:20,border:"2px solid rgba(255,255,255,0.2)",boxShadow:"0 12px 40px rgba(0,0,0,0.6)",animation:"popIn 0.2s ease"}}/>
                   <div style={{display:"flex",gap:10}}>
@@ -5866,7 +5882,7 @@ function UserAvatar({size=52, photoB64, initials, borderColor, onClick, frame=nu
 }
 
 // ─── ProfileCardModal — tarjeta de perfil del paciente ──────────────────────
-function ProfileCardModal({onClose, onGoHome, profile, userPhoto, onSavePhoto, onSaveProfile, weights, lv, xp, streak, badges, lang, setLang, onDeleteAccount, avisosOn, avisosPrefs, avisosPermiso, onAbrirAvisos}){
+function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfile, weights, lv, xp, streak, badges, lang, setLang, onDeleteAccount, avisosOn, avisosPrefs, avisosPermiso, onAbrirAvisos}){
   const t=useLang();
   const [photo,       setPhoto]      = useState(userPhoto||null);
   const [editField,   setEditField]  = useState(null);
@@ -5951,13 +5967,13 @@ function ProfileCardModal({onClose, onGoHome, profile, userPhoto, onSavePhoto, o
   };
 
   return(
-    <div style={{position:"fixed",inset:0,zIndex:11000,background:"rgba(0,0,0,0.88)",backdropFilter:"blur(8px)",display:"flex",alignItems:"center",justifyContent:"center",padding:20,overflowY:"auto"}} onClick={onClose}>
+    <div className="centro-fila" style={{position:"fixed",inset:0,zIndex:11000,background:"rgba(0,0,0,0.88)",backdropFilter:"blur(8px)",display:"flex",alignItems:"center",justifyContent:"center",padding:"calc(20px + env(safe-area-inset-top, 0px)) 20px 20px",overflowY:"auto"}} onClick={onClose}><Atras cerrar={onClose}/>
       <div style={{background:`linear-gradient(180deg,#1E4A20,${T.bgWood} 55%)`,borderRadius:32,width:"100%",maxWidth:340,border:`2px solid ${T.bW}`,boxShadow:"0 24px 70px rgba(0,0,0,0.85)",animation:"popIn 0.35s cubic-bezier(0.34,1.56,0.64,1)",overflow:"hidden"}} onClick={e=>e.stopPropagation()}>
 
         {/* ── Cabecera ── */}
         <div style={{padding:"28px 24px 18px",textAlign:"center",position:"relative"}}>
           <button aria-label="Cerrar" onClick={onClose} style={{position:"absolute",top:14,right:14,width:32,height:32,borderRadius:"50%",background:"rgba(0,0,0,0.3)",border:"none",color:"rgba(255,255,255,0.6)",fontSize:16,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>✕</button>
-          <button onClick={onGoHome} style={{position:"absolute",top:14,left:14,height:32,borderRadius:12,background:"rgba(0,0,0,0.25)",border:"1px solid rgba(255,255,255,0.12)",color:"rgba(255,255,255,0.5)",fontSize:12,fontWeight:700,cursor:"pointer",padding:"0 10px",fontFamily:"'Nunito',sans-serif"}}>← {lang==="en"?"Home":"Inicio"}</button>
+          <button onClick={onClose} style={{position:"absolute",top:14,left:14,height:32,borderRadius:12,background:"rgba(0,0,0,0.25)",border:"1px solid rgba(255,255,255,0.12)",color:"rgba(255,255,255,0.5)",fontSize:12,fontWeight:700,cursor:"pointer",padding:"0 10px",fontFamily:"'Nunito',sans-serif"}}>← {lang==="en"?"Back":"Volver"}</button>
 
           {/* Foto + botón 📷 */}
           <div style={{position:"relative",display:"inline-block",marginBottom:14}}>
@@ -6323,7 +6339,7 @@ export function MiniListaCompra({nombre, ingredientes, idReceta, t, onClose, eti
   // transform convierte al ancestro en contenedor de los position:fixed — el
   // overlay se anclaba a la tarjeta y caía al fondo en recetarios largos.
   return createPortal(
-    <div onClick={onClose} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.72)",zIndex:2000,display:"flex",alignItems:"flex-end",justifyContent:"center"}}>
+    <div onClick={onClose} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.72)",zIndex:2000,display:"flex",alignItems:"flex-end",justifyContent:"center"}}><Atras cerrar={onClose}/>
       <div onClick={e=>e.stopPropagation()} style={{width:"100%",maxWidth:520,maxHeight:"80vh",overflowY:"auto",
         background:"linear-gradient(180deg,#1d3a14,#142a0e)",border:"2px solid rgba(255,255,255,0.14)",borderBottom:"none",
         borderRadius:"22px 22px 0 0",padding:"18px 18px 26px",animation:"popIn 0.2s ease"}}>
@@ -6672,7 +6688,7 @@ export function GBHApp(){
       if(params.get("install")==="1"){
         // Limpiar el parámetro de la URL sin recargar
         const clean = window.location.pathname + window.location.hash;
-        window.history.replaceState(null,"",clean);
+        window.history.replaceState(window.history.state,"",clean);
         // Solo si no está ya instalada
         if(ES_NATIVO || window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true) return false;
         return true;
@@ -10497,9 +10513,14 @@ export function GBHApp(){
        mientras el paciente lee. Curva de rebote suave (1.12); la de 1.56 se
        reserva para celebraciones. Ninguna pasa de 400 ms. */
     button:active{transform:translateY(2px) scale(0.985)!important;transition:transform 0.08s ease-out!important}
+    /* Centradas que, si no caben, se desplazan enteras: con center a secas la parte de arriba queda fuera */
+    .centro-col{justify-content:flex-start!important;overflow-y:auto!important}
+    .centro-col::before,.centro-col::after{content:"";margin:auto}
+    .centro-fila{align-items:flex-start!important;overflow-y:auto!important}
+    .centro-fila>*{margin:auto!important}
     @keyframes tabIn{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
-    .tab-in{animation:tabIn 0.2s cubic-bezier(0.34,1.12,0.64,1) both}
-    .stagger-in{animation:popIn 0.26s both cubic-bezier(0.34,1.12,0.64,1)}
+    .tab-in{animation:tabIn 0.2s cubic-bezier(0.34,1.12,0.64,1) backwards}
+    .stagger-in{animation:popIn 0.26s backwards cubic-bezier(0.34,1.12,0.64,1)}
     .bar-grow{transition:width 0.6s cubic-bezier(0.22,1,0.36,1)}
     /* prefers-reduced-motion del SISTEMA: apaga SOLO esta capa nueva. Las
        celebraciones y los pops de registro siguen intactos a propósito —
@@ -10525,6 +10546,10 @@ export function GBHApp(){
     input[type=range].gbh-slider-sm::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,${T.g1},${T.g2});box-shadow:0 2px 6px rgba(0,0,0,0.5),0 0 0 2px ${T.g3};cursor:pointer;border:none;}
   `;
 
+  // Cada pantalla se abre por arriba y al volver a la anterior se queda donde estaba.
+  usarSitio(screen==="admin"?(vistaAdmin==="home"?"admin":`admin/${vistaAdmin}`)
+    :screen!=="main"?screen
+    :tab!=="receta"||recipeView==="menu"?`main/${tab}`:`main/receta/${recipeView}${completoCat?`/${completoCat.id||completoCat}`:""}`);
   // Cargar ranking cuando se activa la pestaña
   useEffect(()=>{ if(tab==="progreso"&&progVista==="ranking") (rankAmbito==="gym"?loadRankingGym:loadRanking)(); },[tab,progVista,rankAmbito,profile?.id]);
   useEffect(()=>{ if(tab==="receta"&&!dailyRecipe&&!recipeLoading) fetchDailyRecipe(); },[tab]);
@@ -10870,8 +10895,14 @@ export function GBHApp(){
     <LangCtx.Provider value={lang}>
     <div style={{fontFamily:"'Nunito',sans-serif",background:`radial-gradient(ellipse at top,#1A3A10,${T.bg})`,minHeight:"100vh",maxWidth:420,margin:"0 auto",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:28,color:T.t1}}>
       <style>{CSS}</style>
+      <Atras nivel={NIVEL_VISTA} cerrar={()=>setScreen("landing")}/>
+      <button onClick={()=>setScreen("landing")}
+        style={{position:"fixed",top:"calc(16px + env(safe-area-inset-top, 0px))",left:16,zIndex:100,height:40,padding:"0 14px",borderRadius:12,cursor:"pointer",
+          background:"rgba(255,255,255,0.08)",border:"2px solid rgba(255,255,255,0.15)",color:T.cr,fontSize:14,fontWeight:800,fontFamily:"'Nunito',sans-serif"}}>
+        ← {lang==="en"?"Back":"Volver"}
+      </button>
       {/* Selector de idioma — esquina superior derecha */}
-      <div style={{position:"fixed",top:16,right:16,display:"flex",gap:6,zIndex:100}}>
+      <div style={{position:"fixed",top:"calc(16px + env(safe-area-inset-top, 0px))",right:16,display:"flex",gap:6,zIndex:100}}>
         {[{code:"es",flag:"🇪🇸"},{code:"en",flag:"🇬🇧"}].map(({code,flag})=>(
           <button key={code} onClick={()=>{ lsSet("gbh:lang",code); setLang(code); }}
             style={{fontSize:20,background:lang===code?alpha(T.g1,0.2):"rgba(255,255,255,0.08)",
@@ -11101,9 +11132,11 @@ export function GBHApp(){
         <span style={{color:T.t3,fontSize:20}}>›</span>
       </button>
     );
+    const atrasAdmin=<Atras key={vistaAdmin==='home'?'a':'b'} nivel={vistaAdmin==='home'?NIVEL_VISTA:NIVEL_DETALLE}
+      cerrar={()=>{ if(vistaAdmin==='home') setScreen("main"); else { if(vistaAdmin==='programaciones') progReset(); setVistaAdmin('home'); } }}/>;
     if(vistaAdmin==='home') return(
       <div style={{fontFamily:"'Nunito',sans-serif",background:`radial-gradient(ellipse at top,#1A3A10,${T.bg})`,minHeight:"100vh",maxWidth:420,margin:"0 auto",color:T.t1,paddingBottom:20}}>
-        <style>{CSS}</style>
+        <style>{CSS}</style>{atrasAdmin}
         <div style={{display:"flex",alignItems:"center",gap:10,padding:"18px 16px 14px"}}>
           <button onClick={()=>setScreen("main")} style={{background:T.bgWood,border:`2px solid ${T.bW}`,borderRadius:14,padding:"10px 18px",color:T.t1,fontWeight:900,cursor:"pointer",fontSize:13,boxShadow:"0 4px 0 rgba(0,0,0,0.5)",fontFamily:"'Nunito',sans-serif"}}>← Salir</button>
           <div style={{fontWeight:900,fontSize:17}}>Panel GBH 🐑</div>
@@ -11129,7 +11162,7 @@ export function GBHApp(){
       const runnerDormido=progFase==='generando'&&(!progJob||progJob.estado==='pendiente')&&(Date.now()-progT0>45000);
       return(
         <div style={{fontFamily:"'Nunito',sans-serif",background:`radial-gradient(ellipse at top,#1A3A10,${T.bg})`,minHeight:"100vh",maxWidth:420,margin:"0 auto",color:T.t1,paddingBottom:120}}>
-          <style>{CSS}</style>
+          <style>{CSS}</style>{atrasAdmin}
           <div style={{display:"flex",alignItems:"center",gap:10,padding:"18px 16px 10px"}}>
             <button onClick={()=>{progReset();setVistaAdmin('home');}} style={{background:T.bgWood,border:`2px solid ${T.bW}`,borderRadius:14,padding:"10px 16px",color:T.t1,fontWeight:900,cursor:"pointer",fontSize:13,boxShadow:"0 4px 0 rgba(0,0,0,0.5)",fontFamily:"'Nunito',sans-serif"}}>←</button>
             <div style={{fontWeight:900,fontSize:17}}>📆 Programaciones</div>
@@ -11286,7 +11319,7 @@ export function GBHApp(){
 
     return(
       <div style={{fontFamily:"'Nunito',sans-serif",background:`radial-gradient(ellipse at top,#1A3A10,${T.bg})`,minHeight:"100vh",maxWidth:420,margin:"0 auto",color:T.t1,paddingBottom:20}}>
-        <style>{CSS}</style>
+        <style>{CSS}</style>{atrasAdmin}
         <div style={{padding:"20px 18px 12px"}}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
             <div><div style={{fontSize:10,color:T.au1,textTransform:"uppercase",letterSpacing:"0.1em",fontWeight:900,marginBottom:2}}>Panel Administrador</div><div style={{fontSize:22,fontWeight:900}}>Cuarto de Guerra 🎯</div></div>
@@ -11366,12 +11399,34 @@ export function GBHApp(){
     );
   }
 
+  const volverEnRecetas=()=>{ if(recipeView==="completo"&&(busqResults!==null||busqTexto)){ buscarIngrediente(""); } else if(recipeView==="completo"&&completoCat){ setCompletoCat(null); } else { setRecipeView("menu"); setCompletoCat(null); } };
+  const cerrarZonaJuego=()=>{
+    // Anti-exploit: si hay una partida pagada sin terminar, salir la
+    // registra con 0 puntos (consume la partida diaria en Supabase).
+    // Antes la X dejaba el contador intacto y en el Duelo permitía
+    // farmear +100 por victoria sin gastar partidas.
+    if(partidaEnCursoRef.current){
+      const pts=Math.max(0,scoreVivoRef.current||0);
+      const seguir=window.confirm(lang==="en"
+        ?`Leave now? The diamond is already spent — the game will be saved with ${pts} points.`
+        :`¿Salir ahora? El diamante ya está gastado — la partida se guardará con ${pts} puntos.`);
+      if(!seguir) return;
+      partidaEnCursoRef.current=false;
+      finPartida(pts);
+    }
+    setZonaJuego(false);
+  };
   // ── MAIN ─────────────────────────────────────────────────────────────────────
   return(
     <LangCtx.Provider value={lang}>
     <div style={{fontFamily:"'Nunito',sans-serif",background:`radial-gradient(ellipse at top,#1A3A10,${T.bg})`,minHeight:"100vh",maxWidth:420,margin:"0 auto",color:T.t1,paddingBottom:90,overflowX:"hidden"}}>
       <style>{CSS}</style>
       <Confetti active={confetti}/>
+      {/* El «atrás» del móvil: apartado → pestaña → Inicio (src/atras.js). Durante el tour manda el tour. */}
+      {tab!=="home"&&<Atras nivel={NIVEL_PESTANA} cerrar={()=>setTab("home")}/>}
+      {tab==="receta"&&recipeView!=="menu"&&<Atras nivel={NIVEL_VISTA} cerrar={volverEnRecetas}/>}
+      {tab==="receta"&&recipeView==="completo"&&(completoCat||busqResults!==null)&&<Atras nivel={NIVEL_DETALLE} cerrar={volverEnRecetas}/>}
+      {tutoPaso&&<Atras cerrar={()=>{}}/>}
       <StreakOverlay active={streakAnim} streak={streakAnimN??(streak+1)} boColor={boColor} boEquipados={boEquipados} boNombre={boNombre}/>
       <MissionsOverlay active={missionsAnim}/>
       {floatItems.length>0&&<FloatReward items={floatItems}/>}
@@ -11386,7 +11441,7 @@ export function GBHApp(){
             background:"rgba(0,0,0,0.82)",backdropFilter:"blur(6px)",
             display:"flex",alignItems:"flex-end",justifyContent:"center",
             padding:"0 0 80px"}}
-            onClick={()=>setShowChallenges(false)}>
+            onClick={()=>setShowChallenges(false)}><Atras cerrar={()=>setShowChallenges(false)}/>
             <div style={{
               width:"100%",maxWidth:420,
               background:`linear-gradient(180deg,#1E4A20,${T.bgWood} 60%)`,
@@ -11531,7 +11586,7 @@ export function GBHApp(){
       )}
       {/* Reoferta ÚNICA al día siguiente de saltar el tour */}
       {tutoReoffer&&(
-        <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.72)",zIndex:TUTO_Z+4,display:"flex",alignItems:"center",justifyContent:"center",padding:20}}>
+        <div className="centro-fila" style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.72)",zIndex:TUTO_Z+4,display:"flex",alignItems:"center",justifyContent:"center",padding:20}}><Atras cerrar={()=>setTutoReoffer(null)}/>
           <div style={{background:"linear-gradient(180deg,#1d3a14,#142a0e)",border:`2px solid ${T.g1}`,borderRadius:22,padding:"20px 18px",maxWidth:330,width:"100%",textAlign:"center",animation:"scaleIn 0.3s"}}>
             <Sheep estado="feliz" equipados={boEquipados} color={boColor} size={92}/>
             <div style={{fontSize:16,fontWeight:900,color:T.t1,margin:"8px 0 6px"}}>
@@ -11558,7 +11613,7 @@ export function GBHApp(){
           y un position:fixed dentro de un transform deja de ser pantalla completa.
           Sin sbReq a propósito: 0 llamadas a Supabase. */}
       {suplAbierta&&(
-        <div data-supl-pantalla style={{position:"fixed",inset:0,zIndex:9000,background:T.bg,overflowY:"auto",WebkitOverflowScrolling:"touch",padding:"14px 18px 40px",boxSizing:"border-box"}}>
+        <div data-supl-pantalla style={{position:"fixed",inset:0,zIndex:9000,background:T.bg,overflowY:"auto",WebkitOverflowScrolling:"touch",padding:"calc(14px + env(safe-area-inset-top, 0px)) 18px 40px",boxSizing:"border-box"}}><Atras cerrar={()=>setSuplAbierta(false)}/>
           <button onClick={()=>{ sfx("tap"); setSuplAbierta(false); }} style={{background:"none",border:"none",color:T.au1,fontWeight:900,fontSize:14,fontFamily:"'Nunito',sans-serif",cursor:"pointer",padding:"6px 0",marginBottom:4}}>‹ Plan</button>
           <Suplementacion t={t} T={T} sfx={sfx} onAbrir={id=>{ if(id==="cafeina") setCafeinaAbierta(true); if(id==="creatina") abrirCreatina(); }}/>
         </div>
@@ -11566,25 +11621,10 @@ export function GBHApp(){
       {cafeinaAbierta&&<React.Suspense fallback={null}><Cafeina profile={profile} weights={weights} medicacion={suplPlan} lang={lang} t={t} T={T} sfx={sfx} onClose={()=>setCafeinaAbierta(false)}/></React.Suspense>}
       {creatinaAbierta&&<React.Suspense fallback={null}><Creatina profile={profile} weights={weights} medicacion={suplPlan} tipoDieta={creatinaDatos.tipoDieta} sumaPliegues={creatinaDatos.sumaPliegues} lang={lang} t={t} T={T} sfx={sfx} onClose={()=>setCreatinaAbierta(false)}/></React.Suspense>}
       {zonaJuego&&(
-        <div style={{position:"fixed",inset:0,zIndex:9000,background:T.bg,display:"flex",flexDirection:"column"}}>
+        <div style={{position:"fixed",inset:0,zIndex:9000,background:T.bg,display:"flex",flexDirection:"column"}}><Atras cerrar={cerrarZonaJuego}/>
           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"calc(14px + env(safe-area-inset-top, 0px)) 16px 8px"}}>
             <div style={{fontWeight:900,fontSize:16,color:T.g2}}>🐑 Zona de juego</div>
-            <button onClick={()=>{
-              // Anti-exploit: si hay una partida pagada sin terminar, salir la
-              // registra con 0 puntos (consume la partida diaria en Supabase).
-              // Antes la X dejaba el contador intacto y en el Duelo permitía
-              // farmear +100 por victoria sin gastar partidas.
-              if(partidaEnCursoRef.current){
-                const pts=Math.max(0,scoreVivoRef.current||0);
-                const seguir=window.confirm(lang==="en"
-                  ?`Leave now? The diamond is already spent — the game will be saved with ${pts} points.`
-                  :`¿Salir ahora? El diamante ya está gastado — la partida se guardará con ${pts} puntos.`);
-                if(!seguir) return;
-                partidaEnCursoRef.current=false;
-                finPartida(pts);
-              }
-              setZonaJuego(false);
-            }} style={{width:38,height:38,borderRadius:12,background:"rgba(255,255,255,0.07)",border:"1.5px solid rgba(255,255,255,0.12)",color:T.cr,fontSize:16,cursor:"pointer"}}>✕</button>
+            <button onClick={cerrarZonaJuego} style={{width:38,height:38,borderRadius:12,background:"rgba(255,255,255,0.07)",border:"1.5px solid rgba(255,255,255,0.12)",color:T.cr,fontSize:16,cursor:"pointer"}}>✕</button>
           </div>
           <div style={{flex:1,display:"flex",flexDirection:"column",minHeight:0}}>
             <div style={{flex:1,display:"flex",flexDirection:"column",minHeight:0,width:"100%"}}>
@@ -11618,7 +11658,7 @@ export function GBHApp(){
       {pinPrompt&&profile&&tutoPaso==null&&(
         <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.78)",zIndex:420,
           display:"flex",justifyContent:"center",alignItems:"flex-start",overflowY:"auto",
-          padding:"max(10vh, 48px) 20px 40px"}}>
+          padding:"max(10vh, 48px) 20px 40px"}}><Atras cerrar={()=>{}}/>
           <Card style={{width:"100%",maxWidth:340}}>
             <div style={{fontSize:36,textAlign:"center",marginBottom:6}}>🔐</div>
             <div style={{fontSize:17,fontWeight:900,textAlign:"center",marginBottom:6}}>{t("pinCreateTitle")}</div>
@@ -11682,7 +11722,6 @@ export function GBHApp(){
       {showPhotoPicker&&(
         <ProfileCardModal
           onClose={()=>setShowPhotoPicker(false)}
-          onGoHome={()=>{setShowPhotoPicker(false);setTab("home");}}
           profile={profile}
           userPhoto={userPhoto}
           onSavePhoto={saveUserPhoto}
@@ -11733,7 +11772,7 @@ export function GBHApp(){
             background:"rgba(0,0,0,0.88)",backdropFilter:"blur(8px)",
             display:"flex",alignItems:"flex-end",justifyContent:"center",
             animation:"fadeIn 0.3s ease",
-          }} onClick={()=>setShowInstallModal(false)}>
+          }} onClick={()=>setShowInstallModal(false)}><Atras cerrar={()=>setShowInstallModal(false)}/>
             <div style={{
               width:"100%",maxWidth:420,
               background:`linear-gradient(180deg,#1E4A20,${T.bgWood} 55%)`,
@@ -12649,7 +12688,7 @@ export function GBHApp(){
 
               {/* ── Barra de volver (sub-vistas) ── */}
               {recipeView!=="menu"&&(
-                <button onClick={()=>{ if(recipeView==="completo"&&(busqResults!==null||busqTexto)){ buscarIngrediente(""); } else if(recipeView==="completo"&&completoCat){ setCompletoCat(null); } else { setRecipeView("menu"); setCompletoCat(null); } }}
+                <button onClick={volverEnRecetas}
                   style={{background:"none",border:"none",cursor:"pointer",color:T.t2,fontSize:14,fontWeight:800,fontFamily:"'Nunito',sans-serif",padding:"4px 0 12px",display:"flex",alignItems:"center",gap:4}}>
                   ‹ {recipeView==="completo"&&completoCat ? (lang==='en'?'Categories':'Categorías') : (lang==='en'?'Recipes':'Recetas')}
                 </button>
@@ -12990,7 +13029,7 @@ export function GBHApp(){
 
         {tab==="progreso"&&progVista==="objetivo"&&<div data-tuto="objetivo"><CalcTab weights={weights} profile={profile} setProfile={setProfile} lang={lang}/></div>}
         {avisoNuevoPlan&&(
-          <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.78)",zIndex:2500,display:"flex",alignItems:"flex-start",justifyContent:"center",overflowY:"auto",padding:"calc(14px + env(safe-area-inset-top, 0px)) 24px 24px"}}>
+          <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.78)",zIndex:2500,display:"flex",alignItems:"flex-start",justifyContent:"center",overflowY:"auto",padding:"calc(14px + env(safe-area-inset-top, 0px)) 24px 24px"}}><Atras cerrar={()=>setAvisoNuevoPlan(null)}/>
             <div style={{width:"100%",maxWidth:360,background:"linear-gradient(180deg,#1d3a14,#142a0e)",
               border:`2.5px solid ${T.au1}`,borderRadius:24,padding:"26px 22px 20px",textAlign:"center",
               boxShadow:"0 12px 44px rgba(0,0,0,0.6)",animation:"popIn 0.25s ease"}}>
@@ -13018,7 +13057,7 @@ export function GBHApp(){
           </div>
         )}
         {avisoRegistro&&!avisoNuevoPlan&&(
-          <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.78)",zIndex:2500,display:"flex",alignItems:"flex-start",justifyContent:"center",overflowY:"auto",padding:"calc(14px + env(safe-area-inset-top, 0px)) 24px 24px"}}>
+          <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.78)",zIndex:2500,display:"flex",alignItems:"flex-start",justifyContent:"center",overflowY:"auto",padding:"calc(14px + env(safe-area-inset-top, 0px)) 24px 24px"}}><Atras cerrar={()=>setAvisoRegistro(null)}/>
             <div style={{width:"100%",maxWidth:360,background:"linear-gradient(180deg,#1d3a14,#142a0e)",
               border:`2.5px solid ${T.au1}`,borderRadius:24,padding:"26px 22px 20px",textAlign:"center",
               boxShadow:"0 12px 44px rgba(0,0,0,0.6)",animation:"popIn 0.25s ease"}}>
@@ -13052,7 +13091,7 @@ export function GBHApp(){
           </div>
         )}
         {avisoSupl&&!avisoNuevoPlan&&!avisoRegistro&&(
-          <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.78)",zIndex:2500,display:"flex",alignItems:"flex-start",justifyContent:"center",overflowY:"auto",padding:"calc(14px + env(safe-area-inset-top, 0px)) 24px 24px"}}>
+          <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.78)",zIndex:2500,display:"flex",alignItems:"flex-start",justifyContent:"center",overflowY:"auto",padding:"calc(14px + env(safe-area-inset-top, 0px)) 24px 24px"}}><Atras cerrar={()=>setAvisoSupl(null)}/>
             <div style={{width:"100%",maxWidth:360,background:"linear-gradient(180deg,#1d3a14,#142a0e)",
               border:`2.5px solid ${T.au1}`,borderRadius:24,padding:"26px 22px 20px",textAlign:"center",
               boxShadow:"0 12px 44px rgba(0,0,0,0.6)",animation:"popIn 0.25s ease"}}>
@@ -13085,7 +13124,7 @@ export function GBHApp(){
           </div>
         )}
         {avisoTrial&&!avisoNuevoPlan&&!avisoRegistro&&!avisoSupl&&(
-          <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.78)",zIndex:2500,display:"flex",alignItems:"flex-start",justifyContent:"center",overflowY:"auto",padding:"calc(14px + env(safe-area-inset-top, 0px)) 24px 24px"}}>
+          <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.78)",zIndex:2500,display:"flex",alignItems:"flex-start",justifyContent:"center",overflowY:"auto",padding:"calc(14px + env(safe-area-inset-top, 0px)) 24px 24px"}}><Atras cerrar={()=>setAvisoTrial(null)}/>
             <div style={{width:"100%",maxWidth:360,background:"linear-gradient(180deg,#1d3a14,#142a0e)",
               border:`2.5px solid ${T.au1}`,borderRadius:24,padding:"26px 22px 20px",textAlign:"center",
               boxShadow:"0 12px 44px rgba(0,0,0,0.6)",animation:"popIn 0.25s ease"}}>
@@ -13126,7 +13165,7 @@ export function GBHApp(){
           </div>
         )}
         {hitoCard&&(
-          <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.82)",zIndex:2500,display:"flex",flexDirection:"column",alignItems:"flex-start",justifyContent:"center",overflowY:"auto",padding:"calc(14px + env(safe-area-inset-top, 0px)) 24px 20px"}}>
+          <div className="centro-col" style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.82)",zIndex:2500,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",overflowY:"auto",padding:"calc(14px + env(safe-area-inset-top, 0px)) 24px 20px"}}><Atras cerrar={()=>setHitoCard(null)}/>
             <div style={{width:"100%",maxWidth:340,textAlign:"center",animation:"popIn 0.25s ease"}}>
               <div style={{fontWeight:900,fontSize:21,color:T.au1,fontFamily:"'Nunito',sans-serif",marginBottom:hitoCard.gemas?4:12}}>
                 🏆 {hitoCard.titulo}
@@ -13164,7 +13203,7 @@ export function GBHApp(){
           </div>
         )}
         {avisoVictoria&&!hitoCard&&!avisoNuevoPlan&&!avisoRegistro&&!avisoSupl&&!avisoTrial&&(
-          <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.78)",zIndex:2500,display:"flex",alignItems:"flex-start",justifyContent:"center",overflowY:"auto",padding:"calc(14px + env(safe-area-inset-top, 0px)) 24px 24px"}}>
+          <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.78)",zIndex:2500,display:"flex",alignItems:"flex-start",justifyContent:"center",overflowY:"auto",padding:"calc(14px + env(safe-area-inset-top, 0px)) 24px 24px"}}><Atras cerrar={()=>setAvisoVictoria(false)}/>
             <div style={{width:"100%",maxWidth:360,background:"linear-gradient(180deg,#1d3a14,#142a0e)",
               border:`2.5px solid ${T.au1}`,borderRadius:24,padding:"26px 22px 20px",textAlign:"center",
               boxShadow:"0 12px 44px rgba(0,0,0,0.6)",animation:"popIn 0.25s ease"}}>
@@ -13196,7 +13235,7 @@ export function GBHApp(){
           </div>
         )}
         {avisoRacha&&!avisoNuevoPlan&&!avisoRegistro&&!avisoSupl&&!avisoTrial&&!hitoCard&&!avisoVictoria&&(
-          <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.78)",zIndex:2500,display:"flex",alignItems:"flex-start",justifyContent:"center",overflowY:"auto",padding:"calc(14px + env(safe-area-inset-top, 0px)) 24px 24px"}}>
+          <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.78)",zIndex:2500,display:"flex",alignItems:"flex-start",justifyContent:"center",overflowY:"auto",padding:"calc(14px + env(safe-area-inset-top, 0px)) 24px 24px"}}><Atras cerrar={()=>setAvisoRacha(null)}/>
             <div style={{width:"100%",maxWidth:360,background:"linear-gradient(180deg,#1d3a14,#142a0e)",
               border:`2.5px solid ${T.au1}`,borderRadius:24,padding:"26px 22px 20px",textAlign:"center",
               boxShadow:"0 12px 44px rgba(0,0,0,0.6)",animation:"popIn 0.25s ease"}}>
@@ -14518,9 +14557,9 @@ function espejoFrases({stats, logs, hoyKey, lang}){
 function EspejoDiaCard({frases, lang, onVerSeguimiento, onClose}){
   if(!frases?.length) return null;
   return(
-    <div onClick={onClose} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.72)",zIndex:2400,display:"flex",alignItems:"flex-end",justifyContent:"center",padding:"0 14px 26px"}}>
+    <div onClick={onClose} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.72)",zIndex:2400,display:"flex",alignItems:"flex-end",justifyContent:"center",padding:"0 14px 26px"}}><Atras cerrar={onClose}/>
       <div onClick={e=>e.stopPropagation()} style={{width:"100%",maxWidth:380,background:"linear-gradient(180deg,#1d3a14,#142a0e)",
-        border:`2px solid ${T.g1}`,borderRadius:22,padding:"18px 18px 14px",boxShadow:"0 12px 44px rgba(0,0,0,0.6)",animation:"scaleIn 0.35s cubic-bezier(0.34,1.56,0.64,1)"}}>
+        border:`2px solid ${T.g1}`,borderRadius:22,maxHeight:"88vh",overflowY:"auto",padding:"18px 18px 14px",boxShadow:"0 12px 44px rgba(0,0,0,0.6)",animation:"scaleIn 0.35s cubic-bezier(0.34,1.56,0.64,1)"}}>
         <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:10}}>
           <span style={{fontSize:22}}>🪞</span>
           <div style={{fontWeight:900,fontSize:15,color:T.g2,fontFamily:"'Nunito',sans-serif",flex:1}}>
@@ -14791,7 +14830,7 @@ export function OverlayGenerando({lang}){
   React.useEffect(()=>{ const id=setInterval(()=>setI(x=>(x+1)%msgs.length),2600); return ()=>clearInterval(id); },[msgs.length]);
   return(
     <div style={{position:"fixed",inset:0,background:"rgba(6,20,9,0.93)",zIndex:3000,
-      display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"32px"}}>
+      display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"32px"}}><Atras cerrar={()=>{}}/>
       <div style={{fontSize:64,animation:"tomaBob 1.4s ease-in-out infinite",marginBottom:18}}>👨‍🍳</div>
       <div style={{fontWeight:900,fontSize:19,color:T.wh,fontFamily:"'Nunito',sans-serif",marginBottom:10,textAlign:"center"}}>
         {lang==='en'?'Generating your plan…':'Generando tu programación…'}
@@ -15116,7 +15155,7 @@ function RewardsModal({onClose, currentLevel}){
   return(
     <div style={{position:"fixed",inset:0,zIndex:12000,background:"rgba(0,0,0,0.88)",
       backdropFilter:"blur(6px)",display:"flex",flexDirection:"column",
-      alignItems:"center",justifyContent:"flex-start",overflowY:"auto",padding:"20px 0 40px"}}>
+      alignItems:"center",justifyContent:"flex-start",overflowY:"auto",padding:"calc(20px + env(safe-area-inset-top, 0px)) 0 40px"}}><Atras cerrar={onClose}/>
       <div style={{width:"100%",maxWidth:420,padding:"0 16px"}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
           <div>

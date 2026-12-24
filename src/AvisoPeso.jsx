@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { sbDirect, T, alpha } from "./App.jsx";
 import { avisoPeso, textoDesvio } from "./ajustePeso.js";
 import { objetivoCaduco } from "./objetivoCaduco.js";
+import { Atras } from "./atras.js";
 
 const TOPE_LECTURA_MS = 5000;
 const TOPE_NO_MS = 4000;
@@ -94,7 +95,7 @@ export function AvisoPeso({ aviso, lang, onRespuesta }) {
   const boton = { width: "100%", minHeight: 54, borderRadius: 16, fontSize: 16, fontWeight: 900, fontFamily: "'Nunito',sans-serif", cursor: "pointer", opacity: guardando ? 0.6 : 1 };
   const cuerpo = (
     <div role="dialog" aria-modal="true" aria-labelledby="aviso-peso-titulo" style={{ position: "fixed", inset: 0, background: "rgba(6,20,9,0.93)", zIndex: 3000,
-      overflowY: "auto", display: "flex", padding: "calc(env(safe-area-inset-top,0px) + 20px) 20px calc(env(safe-area-inset-bottom,0px) + 20px)" }}>
+      overflowY: "auto", display: "flex", padding: "calc(env(safe-area-inset-top,0px) + 20px) 20px calc(env(safe-area-inset-bottom,0px) + 20px)" }}><Atras cerrar={() => pulsar("no")}/>
       <div style={{ margin: "auto", width: "100%", maxWidth: 360, textAlign: "center", color: T.wh }}>
         <div aria-hidden="true" style={{ fontSize: 48, lineHeight: 1, marginBottom: 14 }}>{L.icono}</div>
         <h2 id="aviso-peso-titulo" style={{ fontSize: 23, fontWeight: 900, lineHeight: 1.25, margin: "0 0 16px", fontFamily: "'Nunito',sans-serif", textWrap: "balance" }}>{L.titulo}</h2>

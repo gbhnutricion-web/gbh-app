@@ -3,6 +3,7 @@
 import React from "react";
 import { createPortal } from "react-dom";
 import { T, alpha, Sheep, REDUCED_MOTION } from "./App.jsx";
+import { Atras } from "./atras.js";
 
 export function ConsejoBo({ consejo, bo, lang, onIr, onCerrar }) {
   const nacido = React.useRef(Date.now());
@@ -16,7 +17,7 @@ export function ConsejoBo({ consejo, bo, lang, onIr, onCerrar }) {
   return createPortal(
     <div role="dialog" aria-modal="true" aria-labelledby="consejo-bo-titulo" data-consejo-bo={consejo.id}
       style={{ position: "fixed", inset: 0, zIndex: 2500, background: "rgba(6,20,9,0.9)", display: "flex", overflowY: "auto",
-        padding: "calc(20px + env(safe-area-inset-top,0px)) 20px calc(20px + env(safe-area-inset-bottom,0px))", boxSizing: "border-box" }}>
+        padding: "calc(20px + env(safe-area-inset-top,0px)) 20px calc(20px + env(safe-area-inset-bottom,0px))", boxSizing: "border-box" }}><Atras cerrar={onCerrar}/>
       <div style={{ margin: "auto", width: "100%", maxWidth: 350, boxSizing: "border-box", textAlign: "center", background: "linear-gradient(180deg,#1d3a14,#142a0e)",
         border: `2px solid ${T.g1}`, borderRadius: 24, padding: "22px 20px 20px", animation: REDUCED_MOTION ? "none" : "scaleIn 0.3s" }}>
         <div style={{ position: "relative", width: 132, margin: "0 auto" }}>

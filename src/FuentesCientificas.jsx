@@ -9,6 +9,7 @@
 // portal y en la capa 13000, por encima de cualquier capa de la app (la más alta es 12000).
 import React, { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { Atras } from "./atras.js";
 
 export const abrirFuentes = (tema) => {
   try { window.dispatchEvent(new CustomEvent("gbh:fuentes", { detail: { tema: tema || null } })); } catch { /* sin ventana */ }
@@ -136,7 +137,7 @@ export function FuentesCientificas({ tema, lang = "es", T, onClose }) {
   const cuerpo = (
     <div role="dialog" aria-modal="true" aria-label={L.titulo}
       style={{ position: "fixed", inset: 0, zIndex: CAPA_FUENTES, background: "rgba(0,0,0,0.86)", display: "flex", justifyContent: "center",
-        padding: "calc(12px + env(safe-area-inset-top, 0px)) 14px calc(12px + env(safe-area-inset-bottom, 0px))" }}>
+        padding: "calc(12px + env(safe-area-inset-top, 0px)) 14px calc(12px + env(safe-area-inset-bottom, 0px))" }}><Atras cerrar={onClose}/>
       <div style={{ width: "100%", maxWidth: 420, display: "flex", flexDirection: "column", background: "linear-gradient(180deg,#16301a,#0e2112)",
         border: `2px solid ${c.bW || "rgba(255,255,255,0.15)"}`, borderRadius: 22, overflow: "hidden" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 16px", borderBottom: "1px solid rgba(255,255,255,0.08)" }}>

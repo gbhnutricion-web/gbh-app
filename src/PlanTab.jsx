@@ -21,6 +21,7 @@ import { precioEstandar } from "./precioEstandar.js";
 import { avisoGenerada, esConjunta, filtroPlanPareja, planDeLaPareja } from "./parejaSemana.js"; // la misma semana para los dos (24-dic-2026)
 import { AvisoPeso, leerObjetivo, responderAviso } from "./AvisoPeso.jsx"; // peso real frente al esperado (24-dic-2026)
 import { RenovarObjetivo } from "./RenovarObjetivo.jsx";
+import { Atras, usarSitio, NIVEL_VISTA, NIVEL_DETALLE } from "./atras.js";
 import { claveVisto, sePuedePreguntar } from "./objetivoCaduco.js"; // objetivo de hace más de 3 meses, meta lograda o cambiada
 
 export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,setSavedRecipes,descartadas,setDescartadas,showT,sfx,t,setTab,onMealRegistered,vistaInicial,onVistaConsumida,onTutoEvent,onSupl}){
@@ -103,6 +104,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
     setSelDay(todayPlan);
   },[hoyKey,todayPlan]);
   const [openToma,setOpenToma]=React.useState(null);
+  usarSitio(configView?'plan/ajustes':`plan${view?`/${view}${view==='daily'&&openToma?`/${openToma}`:''}`:''}`);
   const [tomaReceta,setTomaReceta]=React.useState(null);
   const [loadingToma,setLoadingToma]=React.useState(false);
   // ── Pareja vinculada (Fase 1) ──────────────────────────────────────────────
@@ -1304,6 +1306,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
   if(configView || (isStandard && !configCompleta)) {
     return (<>
       {generando&&<OverlayGenerando lang={lang}/>}{dialogoRenovar}{avisoPeso&&<AvisoPeso aviso={avisoPeso.datos} lang={lang} onRespuesta={responderPeso}/>}
+      {!(isStandard&&!configCompleta)&&<Atras nivel={NIVEL_VISTA} cerrar={()=>setConfigView(false)}/>}
       <PlanConfig profile={profile} lang={lang} config={config} setConfig={setConfig}
              sfx={sfx} showT={showT}
              onClose={()=>setConfigView(false)}
@@ -1538,7 +1541,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
   );
   if(view==='seguimiento') return(
     <div style={{paddingBottom:20}}>
-      <BtnVolver onClick={()=>setView(null)}/>
+      <BtnVolver onClick={()=>setView(null)}/><Atras nivel={NIVEL_VISTA} cerrar={()=>setView(null)}/>
       <SeguimientoView profile={profile} lang={lang}/>
     </div>
   );
@@ -1546,7 +1549,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
   // incluye la tabla 'Tu Semana de un Vistazo' generada por la automatización.
   if(view==='pdf') return(
     <div style={{padding:'0 0 16px'}}>
-      <WeekNav/><BtnVolver onClick={()=>setView(null)}/>
+      <WeekNav/><BtnVolver onClick={()=>setView(null)}/><Atras nivel={NIVEL_VISTA} cerrar={()=>setView(null)}/>
       <div style={{padding:'8px 16px'}}>
         {plan.pdf_url
           ?<a href={plan.pdf_url} target='_blank' rel='noreferrer' download={`GBH_Recetas_S${plan.semana}.pdf`} style={{display:'flex',alignItems:'center',justifyContent:'center',gap:10,background:'linear-gradient(135deg,'+T.au1+','+T.au2+')',color:'#000',fontWeight:900,fontSize:15,borderRadius:18,padding:'16px 24px',textDecoration:'none',boxShadow:'0 5px 0 '+T.au3,marginTop:16}}>
@@ -1565,7 +1568,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
     const marcados=listaItems.filter(it=>listaChecks[it.key]).length;
     return(
     <div style={{padding:'0 0 24px'}}>
-      <WeekNav/><BtnVolver onClick={()=>{setView(null);setListaConfirm(false);}}/>
+      <WeekNav/><BtnVolver onClick={()=>{setView(null);setListaConfirm(false);}}/><Atras nivel={NIVEL_VISTA} cerrar={()=>{setView(null);setListaConfirm(false);}}/>
       <div style={{padding:'4px 16px'}}>
         <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:6}}>
           <span style={{fontSize:26}}>🛒</span>
@@ -1722,6 +1725,8 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
         etiquetaRacion={miniCompra.etiquetaRacion}/>}
       <WeekNav/>
       <BtnVolver onClick={()=>{if(openToma){setOpenToma(null);setTomaReceta(null);setTomaMenu(null);}else setView(null);}}/>
+      <Atras nivel={NIVEL_VISTA} cerrar={()=>setView(null)}/>
+      {openToma&&<Atras nivel={NIVEL_DETALLE} cerrar={()=>{setOpenToma(null);setTomaReceta(null);setTomaMenu(null);}}/>}
       {!openToma&&(<>
         <div style={{overflowX:'auto',WebkitOverflowScrolling:'touch',padding:'0 16px 16px'}}>
           <div style={{display:'flex',gap:8,minWidth:'min-content'}}>

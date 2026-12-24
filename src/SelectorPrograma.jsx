@@ -19,6 +19,7 @@
 // personajes arcade»).
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
+import { Atras } from "./atras.js";
 
 const FUENTE = "'Press Start 2P', 'Courier New', monospace";
 const FUENTE_URL = "https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap";
@@ -254,7 +255,7 @@ export function SelectorPrograma({ lang = "es", T, Sheep, profile, valor, onEleg
     <div style={{ position: "fixed", inset: 0, zIndex: 9999, display: "flex", flexDirection: "column",
                   background: "#050A07",
                   backgroundImage: "repeating-linear-gradient(0deg, rgba(255,255,255,0.025) 0 1px, transparent 1px 3px)",
-                  color: "#FFFFFF", fontFamily: "'DM Sans', sans-serif" }}>
+                  color: "#FFFFFF", fontFamily: "'DM Sans', sans-serif" }}><Atras cerrar={onClose}/>
       {/* Cabecera «SELECT PLAYER» */}
       <div style={{ padding: "max(14px, env(safe-area-inset-top)) 14px 6px", textAlign: "center", position: "relative" }}>
         <button onClick={() => { sfx && sfx("tap"); onClose && onClose(); }}
