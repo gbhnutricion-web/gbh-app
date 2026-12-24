@@ -9,6 +9,7 @@
 // portal y en la capa 13000, por encima de cualquier capa de la app (la más alta es 12000).
 import React, { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { Atras } from "./atras.js";
 
 export const abrirFuentes = (tema) => {
   try { window.dispatchEvent(new CustomEvent("gbh:fuentes", { detail: { tema: tema || null } })); } catch { /* sin ventana */ }
@@ -19,8 +20,8 @@ const TEMAS = [
     id: "energia", icono: "🔥",
     titulo: { es: "Calorías y objetivo de peso", en: "Calories and weight goal" },
     que: {
-      es: "El metabolismo basal se calcula con la ecuación de Mifflin-St Jeor y se multiplica por tu nivel de actividad. El ajuste para llegar a tu peso objetivo es aproximado, y la app no baja nunca de 1.200 kcal al día en mujeres ni de 1.500 en hombres.",
-      en: "Basal metabolism uses the Mifflin-St Jeor equation, multiplied by your activity level. The adjustment to reach your goal weight is approximate, and the app never goes below 1,200 kcal a day for women or 1,500 for men.",
+      es: "El metabolismo basal se calcula con la ecuación de Mifflin-St Jeor y se multiplica por un factor que depende de cuántas veces entrenas a la semana. El ajuste para llegar a tu peso objetivo es aproximado, y la app no baja nunca de 1.200 kcal al día en mujeres ni de 1.500 en hombres.",
+      en: "Basal metabolism uses the Mifflin-St Jeor equation, multiplied by a factor that depends on how many times you train per week. The adjustment to reach your goal weight is approximate, and the app never goes below 1,200 kcal a day for women or 1,500 for men.",
     },
     refs: [
       { t: "Mifflin MD, St Jeor ST, Hill LA, et al. A new predictive equation for resting energy expenditure in healthy individuals. Am J Clin Nutr. 1990;51(2):241-247.", u: "https://doi.org/10.1093/ajcn/51.2.241" },
@@ -118,7 +119,7 @@ const TXT = {
   en: {
     titulo: "📚 Scientific sources",
     intro: "Where each recommendation in the app comes from. Tap a reference to open the original source.",
-    aviso: "The information in the app is for guidance and does not replace advice from your doctor or your dietitian. Check with your doctor before changing your diet or starting a supplement, and always if you have a medical condition, are pregnant or breastfeeding.",
+    aviso: "The information in the app is for guidance and does not replace advice from your doctor or your nutritionist. Check with your doctor before changing your diet or starting a supplement, and always if you have a medical condition, are pregnant or breastfeeding.",
     cerrar: "Close",
     abrir: "Open the source",
   },
@@ -136,7 +137,7 @@ export function FuentesCientificas({ tema, lang = "es", T, onClose }) {
   const cuerpo = (
     <div role="dialog" aria-modal="true" aria-label={L.titulo}
       style={{ position: "fixed", inset: 0, zIndex: CAPA_FUENTES, background: "rgba(0,0,0,0.86)", display: "flex", justifyContent: "center",
-        padding: "calc(12px + env(safe-area-inset-top, 0px)) 14px calc(12px + env(safe-area-inset-bottom, 0px))" }}>
+        padding: "calc(12px + env(safe-area-inset-top, 0px)) 14px calc(12px + env(safe-area-inset-bottom, 0px))" }}><Atras cerrar={onClose}/>
       <div style={{ width: "100%", maxWidth: 420, display: "flex", flexDirection: "column", background: "linear-gradient(180deg,#16301a,#0e2112)",
         border: `2px solid ${c.bW || "rgba(255,255,255,0.15)"}`, borderRadius: 22, overflow: "hidden" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 16px", borderBottom: "1px solid rgba(255,255,255,0.08)" }}>

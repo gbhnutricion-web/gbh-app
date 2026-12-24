@@ -49,7 +49,7 @@ export function textoMotivoSocio(r, en = false) {
   if (m === 'no_existe') return en ? 'We don’t recognise that code. Check it letter by letter.' : 'No reconocemos ese código. Revísalo letra a letra.';
   if (m === 'es_del_dueno') return en ? 'That code is for the gym owner. Ask for the members’ one: it starts with SOC.' : 'Ese código es el del dueño del gimnasio. Pide el de socios: empieza por SOC.';
   if (m === 'ya_usado') return en ? 'Your account already has a gym, and it can’t be changed.' : 'Tu cuenta ya tiene gimnasio y no se puede cambiar.';
-  if (m === 'no_es_alta') return en ? 'The code can be added during the first 30 days of the account.' : 'El código se puede poner durante los primeros 30 días de la cuenta.';
+  if (m === 'es_dueno') return en ? 'Your account runs a gym: you’re in its ranking without a code.' : 'Tu cuenta lleva un gimnasio: ya sales en su ranking sin código.';
   return en ? 'We couldn’t check the code. Try again in a moment.' : 'No hemos podido comprobar el código. Inténtalo de nuevo en un momento.';
 }
 
@@ -78,4 +78,21 @@ export function correoAmpliar(p) {
   const asunto = `Ampliar inscripciones · ${p.gimnasio}`;
   const cuerpo = `Hola, Alejandro:\n\nEn ${p.gimnasio} ya se han apuntado ${Number(p.altas) || 0} socios y queremos ampliar las inscripciones.\n\nPersonas que calculamos: \nTeléfono de contacto: \n`;
   return `mailto:${CORREO_GBH}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`;
+}
+
+// Lo que un cliente manda a su gimnasio para que se inscriba.
+export function textoInvitarGimnasio(en = false) {
+  const url = 'https://app.gbhnutricion.es/gimnasios';
+  return en ? `Hi! I use the GBH Nutrición app to plan my meals. If the gym joins, we members get our own ranking. The gym’s account is free: ${url}`
+    : `¡Hola! Uso la app de GBH Nutrición para organizar mis comidas. Si el gimnasio se inscribe, los socios tenemos nuestro propio ranking. La cuenta del gimnasio es gratis: ${url}`;
+}
+
+// Filas de gbh_ranking_gimnasio con los nombres de campo que usa la tabla del ranking global.
+// Peso desconocido es null, no 0: 0 sería «no ha cambiado».
+export function filasRankingGimnasio(r) {
+  return ((r && r.filas) || []).map((p) => {
+    const d = p.weight_diff == null ? null : Number(p.weight_diff);
+    return { ...p, streak: p.streak || 0, juegoPts: p.juego_pts || 0, weightDiff: d, weightAbs: d == null ? 0 : Math.abs(d),
+      lastWeightDate: d == null ? null : p.last_weight_date || null, fechaConocida: true };
+  });
 }

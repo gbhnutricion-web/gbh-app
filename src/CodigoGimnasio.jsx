@@ -3,7 +3,7 @@ import { normalizarCodigo, textoMotivoSocio } from "./gimnasios.js";
 
 // «Tu gimnasio» en el perfil. El código se escribe una vez: en cuanto el servidor lo acepta queda fijo y aquí
 // solo se enseña el nombre. No cambia el plan ni el precio, por eso puede estar también en las apps de tienda.
-export default function CodigoGimnasio({ id, lang, T, rpc, guardar, leer }) {
+export default function CodigoGimnasio({ id, lang, T, rpc, guardar, leer, alUnirse }) {
   const en = lang === "en";
   const [mio, setMio] = useState(() => leer(id));   // {gimnasio, puede} | null = aún no se sabe
   const [txt, setTxt] = useState("");
@@ -30,15 +30,15 @@ export default function CodigoGimnasio({ id, lang, T, rpc, guardar, leer }) {
     setOcupado(true); setErr("");
     const r = await rpc("gbh_gimnasio_socio_unir", { p_profile: id, p_codigo: visto.codigo });
     setOcupado(false);
-    if (r && r.ok) { apuntar({ gimnasio: r.gimnasio || visto.gimnasio, puede: false }); return; }
-    if (r && r.motivo === "ya_usado" && r.gimnasio) { apuntar({ gimnasio: r.gimnasio, puede: false }); return; }
+    if (r && r.ok) { apuntar({ gimnasio: r.gimnasio || visto.gimnasio, puede: false }); alUnirse && alUnirse(); return; }
+    if (r && r.motivo === "ya_usado" && r.gimnasio) { apuntar({ gimnasio: r.gimnasio, puede: false }); alUnirse && alUnirse(); return; }
     setErr(textoMotivoSocio(r, en)); if (r) setVisto(null);
   };
   const boton = { background: T.g1, border: "none", borderRadius: 10, padding: "10px 14px", color: T.t1, fontWeight: 900, fontSize: 13,
     fontFamily: "'Nunito',sans-serif", cursor: ocupado ? "wait" : "pointer", opacity: ocupado ? 0.6 : 1, flexShrink: 0 };
   const nota = { fontSize: 12, color: T.t2, fontFamily: "'DM Sans',sans-serif", lineHeight: 1.45, marginTop: 6 };
   return (
-    <div style={{ padding: "12px 0", borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
+    <div data-consejo="gimnasio" style={{ padding: "12px 0", borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
       <div style={{ fontSize: 10, color: T.t2, textTransform: "uppercase", letterSpacing: "0.08em", fontFamily: "'DM Sans',sans-serif", marginBottom: 3 }}>
         {en ? "Your gym" : "Tu gimnasio"}</div>
       {mio.gimnasio ? (
@@ -46,6 +46,8 @@ export default function CodigoGimnasio({ id, lang, T, rpc, guardar, leer }) {
       ) : visto ? (<>
         <div style={{ fontSize: 14, color: T.wh, fontFamily: "'DM Sans',sans-serif", lineHeight: 1.45 }}>
           {en ? <>Is <b>{visto.gimnasio}</b> your gym? You won’t be able to change it later.</> : <>¿Tu gimnasio es <b>{visto.gimnasio}</b>? Después no se puede cambiar.</>}</div>
+        <div style={nota}>{en ? "The people in your gym will see your first name, streak, game points and weight change in its ranking. The owner doesn’t see your weight."
+          : "La gente de tu gimnasio verá en su ranking tu nombre de pila, tu racha, tus puntos de juego y tu cambio de peso. El dueño no ve tu peso."}</div>
         <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
           <button onClick={confirmar} disabled={ocupado} style={boton}>{en ? "Yes, that’s it" : "Sí, es ese"}</button>
           <button onClick={() => { setVisto(null); setErr(""); }} disabled={ocupado} style={{ ...boton, background: "rgba(255,255,255,0.08)", color: T.t2 }}>{en ? "No, go back" : "No, volver"}</button>

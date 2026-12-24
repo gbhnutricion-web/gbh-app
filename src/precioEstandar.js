@@ -1,13 +1,14 @@
 // Precio del plan Estándar en la web (MAESTRO-2026-1944, aprobado por Alejandro el 23-dic-2026).
 // 9,99 €/mes o 79,99 €/año para altas nuevas; quien ya tenía cuenta antes del cambio sigue en 7 €/mes.
 //
-// APAGADO: mientras falte la fecha o cualquiera de los dos enlaces, TODO el mundo ve 7 € y paga por
-// el enlace de siempre. Encenderlo es rellenar los tres valores a la vez (y subir el precio en Apple).
+// ENCENDIDO el 24-dic-2026 por orden de Alejandro. Para apagarlo basta con dejar en null cualquiera de
+// los tres valores: TODO el mundo vuelve a ver 7 € y a pagar por el enlace de siempre.
+// Manda la fecha de ALTA de la cuenta, no la del pago: quien ya tenía cuenta conserva los 7 €.
 // El texto y el enlace salen de la misma función a propósito: no se puede enseñar un precio y cobrar otro.
 export const CAMBIO_PRECIO = {
-  desde: null,        // ISO con zona, p. ej. '2027-01-11T00:00:00+01:00'
-  enlaceMes: null,    // enlace de pago de Stripe de 9,99 €/mes
-  enlaceAnual: null,  // enlace de pago de Stripe de 79,99 €/año
+  desde: '2026-12-24T08:30:00+01:00',  // ISO con zona
+  enlaceMes: 'https://buy.stripe.com/5kQ7sMfd5aJb7Ox9HXbQY01',    // 9,99 €/mes
+  enlaceAnual: 'https://buy.stripe.com/fZu9AU0ib2cF3yh4nDbQY02',  // 79,99 €/año
 };
 
 const ENLACE_7 = 'https://buy.stripe.com/aFa00k9SL8B32ud4nDbQY00';

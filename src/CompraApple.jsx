@@ -8,6 +8,7 @@
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { productoEstandarIOS, comprarEstandarIOS, restaurarComprasIOS, suscripcionAppleActiva, gestionarSuscripcionApple } from "./comprasApple";
+import { Atras } from "./atras.js";
 
 export const URL_EULA_APPLE = "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/";
 export const URL_PRIVACIDAD = "https://app.gbhnutricion.es/legal/";
@@ -116,7 +117,7 @@ export function HojaCompraApple({ lang = "es", T, profile, getToken, onHecho, on
   const cuerpo = (
     <div role="dialog" aria-modal="true" aria-label={L.titulo}
       style={{ position: "fixed", inset: 0, zIndex: CAPA_COMPRA, background: "rgba(0,0,0,0.86)", display: "flex", justifyContent: "center", alignItems: "center",
-        padding: "calc(12px + env(safe-area-inset-top, 0px)) 14px calc(12px + env(safe-area-inset-bottom, 0px))" }}>
+        padding: "calc(12px + env(safe-area-inset-top, 0px)) 14px calc(12px + env(safe-area-inset-bottom, 0px))" }}><Atras cerrar={()=>{ if(!ocupado) onClose(); }}/>
       <div style={{ width: "100%", maxWidth: 420, maxHeight: "100%", display: "flex", flexDirection: "column", background: "linear-gradient(180deg,#16301a,#0e2112)",
         border: `2px solid ${c.bW || "rgba(255,255,255,0.15)"}`, borderRadius: 22, overflow: "hidden" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 16px", borderBottom: "1px solid rgba(255,255,255,0.08)" }}>

@@ -2,6 +2,7 @@ import React from "react";
 import { createPortal } from "react-dom";
 import { itemsDesdeFoto, mensajeFoto, olvidarEstadoFoto, avisarGuardado } from "./fotoIA";
 import { sumaItems, kcalItem, fmtKcal, num } from "./kcalDia";
+import { Atras } from "./atras.js";
 
 // ─── «¿Qué comiste?» con foto (MAESTRO-2026-1629, por orden de Alejandro) ──────
 // El paciente hace (o elige) la foto del plato; la app la reduce a ≤ 1024 px y la manda a
@@ -90,8 +91,8 @@ export function FotoPlato({ T, lang, servidor, sesion, estado, nutri, onAnadir, 
   const inp = { font: `800 15px ${FT}`, color: T.t1, background: 'rgba(255,255,255,0.06)', border: '2px solid rgba(255,255,255,0.14)', borderRadius: 12, padding: '10px 12px', width: '100%', boxSizing: 'border-box', outline: 'none' };
 
   return createPortal(
-    <div onClick={onCerrar} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.78)', zIndex: 2100, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 520, background: 'linear-gradient(180deg,#1d3a14,#142a0e)', border: '2px solid rgba(255,255,255,0.14)', borderBottom: 'none', borderRadius: '22px 22px 0 0', padding: '18px 16px 24px', boxSizing: 'border-box', color: T.t1, display: 'flex', flexDirection: 'column', gap: 10 }}>
+    <div onClick={onCerrar} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.78)', zIndex: 2100, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}><Atras cerrar={onCerrar}/>
+      <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 520, maxHeight: '92vh', overflowY: 'auto', background: 'linear-gradient(180deg,#1d3a14,#142a0e)', border: '2px solid rgba(255,255,255,0.14)', borderBottom: 'none', borderRadius: '22px 22px 0 0', padding: '18px 16px 24px', boxSizing: 'border-box', color: T.t1, display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ fontSize: 16, fontWeight: 900, fontFamily: FT }}>📸 {EN ? 'Photo of your plate' : 'Foto de tu plato'}</div>
         {fase === 'permiso' && (<>
           <div style={{ fontSize: 13, color: T.t2, fontFamily: FD, lineHeight: 1.45 }}>
@@ -122,7 +123,7 @@ export function FotoPlato({ T, lang, servidor, sesion, estado, nutri, onAnadir, 
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', padding: '10px 12px', borderRadius: 14, background: 'rgba(45,155,90,0.14)', border: '1.5px solid rgba(45,155,90,0.45)' }}>
             <b style={{ fontSize: 24, fontWeight: 900, fontFamily: FT }}>≈ {fmtKcal(tot.kcal, lang)} kcal</b>
-            <span style={{ fontSize: 12.5, color: T.t2, fontFamily: FD, fontWeight: 700 }}>P {Math.round(tot.p)} g · H {Math.round(tot.h)} g · G {Math.round(tot.g)} g</span>
+            <span style={{ fontSize: 12.5, color: T.t2, fontFamily: FD, fontWeight: 700 }}>P {Math.round(tot.p)} g · {EN?'C':'H'} {Math.round(tot.h)} g · {EN?'F':'G'} {Math.round(tot.g)} g</span>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 3, maxHeight: 170, overflowY: 'auto' }}>
             {res.items.map((x, i) => { const v = kcalItem(x); return (

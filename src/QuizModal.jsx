@@ -4,6 +4,7 @@
 // El orden del banco combinado no cambia: la pregunta de cada día es la misma.
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { SFX, T, alpha, getQuizFact, getQuizOpts, getQuizQ } from "./App.jsx";
+import { Atras } from "./atras.js";
 
 const QUIZ_BANK = [
   {q:"¿Cuántas calorías tiene aproximadamente 100g de pechuga de pollo a la plancha?",q_en:"How many calories does 100g of grilled chicken breast have?",opts:["85 kcal","165 kcal","240 kcal","310 kcal"],ans:1},
@@ -221,7 +222,7 @@ export default function QuizModal({onClose, onComplete, todayKey, lang, onGoHome
   const gemGain = correct ? 8  : 1;
 
   return(
-    <div style={{position:"fixed",inset:0,zIndex:11000,background:"rgba(0,0,0,0.92)",backdropFilter:"blur(8px)",display:"flex",alignItems:"center",justifyContent:"center",padding:20}} onClick={phase==="result"?onClose:undefined}>
+    <div className="centro-fila" style={{position:"fixed",inset:0,zIndex:11000,background:"rgba(0,0,0,0.92)",backdropFilter:"blur(8px)",display:"flex",alignItems:"center",justifyContent:"center",padding:"calc(20px + env(safe-area-inset-top, 0px)) 20px 20px"}} onClick={phase==="result"?onClose:undefined}><Atras cerrar={onClose}/>
       <div style={{background:`linear-gradient(180deg,#1A3A10,${T.bgWood})`,borderRadius:28,width:"100%",maxWidth:360,border:`2px solid ${T.bW}`,boxShadow:"0 24px 60px rgba(0,0,0,0.8)",animation:"popIn 0.35s cubic-bezier(0.34,1.56,0.64,1)",overflow:"hidden"}} onClick={e=>e.stopPropagation()}>
 
         {phase==="question"&&(
