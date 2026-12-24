@@ -6839,7 +6839,7 @@ export function GBHApp(){
       sbReq("PATCH", `profiles?id=eq.${profile.id}`, { plan:"free" });
       showT&&showT({icon:"🌱",
         title: lang==="en" ? "Your free trial has ended" : "Tu prueba gratis ha terminado",
-        sub:   lang==="en" ? "Subscribe to keep your weekly plan 💚" : `Suscríbete (${precioEstandar(profile).es}/mes) para seguir con tu programación 💚`});
+        sub:   lang==="en" ? "Subscribe to keep your weekly plan 💚" : `Suscríbete${ES_NATIVO?"":` (${precioEstandar(profile).es}/mes)`} para seguir con tu programación 💚`});
     }catch{} })();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[profile?.id, profile?.plan, profile?.trial_ends_at]);
@@ -7014,7 +7014,7 @@ export function GBHApp(){
       sbReq("PATCH", `profiles?id=eq.${profile.id}`, { plan:"free" });
       showT&&showT({icon:"💳",
         title: lang==="en" ? "Your subscription has expired" : "Tu suscripción ha caducado",
-        sub:   lang==="en" ? `Renew (${precioEstandar(profile).en}/mo) to keep your weekly plan 💚` : `Renueva (${precioEstandar(profile).es}/mes) para seguir con tu programación 💚`});
+        sub:   lang==="en" ? `Renew${ES_NATIVO?"":` (${precioEstandar(profile).en}/mo)`} to keep your weekly plan 💚` : `Renueva${ES_NATIVO?"":` (${precioEstandar(profile).es}/mes)`} para seguir con tu programación 💚`});
     }catch{} })();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[profile?.id, profile?.plan, profile?.plan_until]);
