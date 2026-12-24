@@ -6,7 +6,8 @@ import { precioEstandar } from "./precioEstandar.js";
 // Se llega con la invitación del correo (?c=GYM-…), que se comprueba sola y sin gastarse; se canjea al entrar
 // con la cuenta del correo invitado (GBHApp, efecto «gimnasio»). La cuenta del dueño es gratis, sin plazo.
 const CSS = `
-.gy{font-family:'DM Sans',system-ui,sans-serif;color:#0d2818;background:#fafdf6;line-height:1.5;font-size:17px;min-height:100vh}
+html,body{margin:0;background:#0b1a12}
+.gy{font-family:'DM Sans',system-ui,sans-serif;color:#e8faf0;background:#0b1a12;color-scheme:dark;line-height:1.5;font-size:17px;min-height:100vh}
 .gy *{box-sizing:border-box}
 .gy .w{max-width:680px;margin:0 auto}
 .gy header{background:#0f4a2a;color:#fff;padding:28px 20px 40px}
@@ -15,25 +16,27 @@ const CSS = `
 .gy h1{font-size:32px;line-height:1.15;margin:22px 0 10px;text-wrap:balance}
 .gy header p{margin:0;color:#e8faf0}
 .gy main{padding:0 20px 48px}
-.gy h2{color:#1a6b3c;font-size:22px;margin:34px 0 10px}
+.gy h2{color:#4dc97a;font-size:22px;margin:34px 0 10px}
 .gy ul,.gy ol{margin:0;padding-left:22px}
 .gy li{margin-bottom:8px}
-.gy .caja{background:#fff;border:2px solid #4dc97a;border-radius:16px;padding:20px;margin-top:-16px}
+.gy .caja{background:#12301f;border:2px solid #4dc97a;border-radius:16px;padding:20px;margin-top:-16px}
 .gy label{font-weight:600;display:block;margin-bottom:6px}
 .gy .fila{display:flex;gap:10px;flex-wrap:wrap}
-.gy input[type=text]{flex:1 1 180px;min-width:0;font:inherit;font-size:18px;padding:13px;border:1.5px solid #1a6b3c;border-radius:10px;text-transform:uppercase;color:#0d2818;background:#fff}
-.gy .btn{font:inherit;font-weight:600;padding:14px 20px;border:1.5px solid #1a6b3c;border-radius:10px;background:#1a6b3c;color:#fff;cursor:pointer}
-.gy .btn.sec{background:#fff;color:#1a6b3c}
+.gy input[type=text]{flex:1 1 180px;min-width:0;font:inherit;font-size:18px;padding:13px;border:1.5px solid #4dc97a;border-radius:10px;text-transform:uppercase;color:#e8faf0;background:#0b1a12}
+.gy input[type=text]::placeholder{color:#8fae9b;opacity:1}
+.gy .btn{font:inherit;font-weight:700;padding:14px 20px;border:1.5px solid #4dc97a;border-radius:10px;background:#4dc97a;color:#0a2e1a;cursor:pointer}
+.gy .btn.sec{background:transparent;color:#b8f5cc}
 .gy .btn:disabled{opacity:.6;cursor:wait}
-.gy .btn:focus-visible,.gy input:focus-visible,.gy a:focus-visible{outline:3px solid #c9a84c;outline-offset:2px}
-.gy .nota{font-size:15px;color:#3a5a46;margin:10px 0 0}
+.gy .btn:focus-visible,.gy input:focus-visible,.gy a:focus-visible{outline:3px solid #e0bd55;outline-offset:2px}
+.gy .nota{font-size:15px;color:#b9d3c3;margin:10px 0 0}
 .gy .codigo{font-size:22px;font-weight:700;letter-spacing:.04em;margin:4px 0 0;user-select:all}
-.gy .nota.mal{color:#a12622}
+.gy .nota.mal{color:#ffb4a8}
+.gy .nota+.btn{margin-top:12px}
 .gy .precio{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline}
-.gy .precio b{font-size:38px;color:#0f4a2a}
-.gy .calc{background:#e8faf0;border-radius:16px;padding:18px 20px;margin-top:16px}
-.gy .calc input{width:100%;accent-color:#1a6b3c}
-.gy a{color:#1a6b3c}
+.gy .precio b{font-size:38px;color:#e0bd55}
+.gy .calc{background:#12301f;border-radius:16px;padding:18px 20px;margin-top:16px}
+.gy .calc input{width:100%;accent-color:#4dc97a}
+.gy a{color:#7fe89c}
 .gy footer{border-top:2px solid #c9a84c;padding-top:16px;margin-top:36px;font-size:15px}
 `;
 
