@@ -92,7 +92,7 @@ export default {
     calcSubtitle:"Daily calories to reach your goal in 3 months",
     calcSex:"Sex", calcMan:"♂ Male", calcWoman:"♀ Female",
     calcHeight:"Height (cm)", calcHeightPH:"e.g. 170",
-    calcAge:"Age range", calcActivity:"Activity level",
+    calcAge:"Age range", calcActivity:"How many times do you train per week?",
     calcBtn:"Calculate my calories 🔢",
     calcResultTitle:"Your daily target",
     calcKcal:"kcal / day", calcBMR:"Basal metabolism (BMR)",
@@ -106,7 +106,6 @@ export default {
     calcResetBtn:"🔄 Recalculate",
     backToHome:"← Back to home",
     calcAgeRanges:["18 – 25 years","26 – 35 years","36 – 45 years","46 – 55 years","56 – 65 years","Over 65 years"],
-    calcActivityLevels:["Sedentary (no exercise)","Light (1-3 days/week)","Moderate (3-5 days/week)","Active (6-7 days/week)","Very active (physical job + exercise)"],
     // Bubbles
     b_celebrating:"🎉 Perfect day, {n}! All missions done",
     b_legend:"👑 {s} days, {n}! Absolute legend",

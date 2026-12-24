@@ -42,6 +42,7 @@ import { rolPlatoMenu, listasPlatoMenu, elegirPlatoMenu, recomponerMenu } from "
 import { CribadoRecetas, BarraMacros } from "./CribadoRecetas";          // 🎯 cribado por kcal y orden por macros en cada categoría (3-dic-2026)
 import { precioEstandar, yaPaga } from "./precioEstandar.js";                     // 7 € / 9,99 €: precio y enlace, juntos (MAESTRO-2026-1944)
 import { canjeCerrado, leerPendiente, normalizarCodigo, textoBienvenida, textoMotivo, textoMotivoSocio, guardarPendiente, filasRankingGimnasio } from "./gimnasios.js";
+import { AGE_LABELS, ACT_LABELS, ENTRENOS, entrenosACategoria, textoEntrenos, calcularKcal } from "./calculoKcal.js";
 import { AmbitoRanking, SinGimnasio, SinRedGimnasio, PocosEnGimnasio } from "./RankingGimnasio.jsx";
 import CodigoGimnasio from "./CodigoGimnasio.jsx"; // invitación del dueño de un gimnasio y sus socios
 import { prevision, fechaLarga } from "./prevision";                       // 📅 previsión de llegada al peso objetivo (3-dic-2026)
@@ -173,7 +174,7 @@ const TRANS = {
     calcSubtitle:"Calorías diarias para llegar a tu objetivo en 3 meses",
     calcSex:"Sexo", calcMan:"♂ Hombre", calcWoman:"♀ Mujer",
     calcHeight:"Estatura (cm)", calcHeightPH:"Ej: 170",
-    calcAge:"Rango de edad", calcActivity:"Nivel de actividad",
+    calcAge:"Rango de edad", calcActivity:"¿Cuántas veces entrenas a la semana?",
     calcBtn:"Calcular mis calorías 🔢",
     calcResultTitle:"Tu objetivo diario",
     calcKcal:"kcal / día", calcBMR:"Metabolismo basal (BMR)",
@@ -187,7 +188,6 @@ const TRANS = {
     calcResetBtn:"🔄 Recalcular",
     backToHome:"← Volver a inicio",
     calcAgeRanges:["18 – 25 años","26 – 35 años","36 – 45 años","46 – 55 años","56 – 65 años","Más de 65 años"],
-    calcActivityLevels:["Sedentario (sin ejercicio)","Ligero (1-3 días/semana)","Moderado (3-5 días/semana)","Activo (6-7 días/semana)","Muy activo (trabajo físico + ejercicio)"],
     // Bubbles
     b_celebrating:"🎉 ¡Día perfecto, {n}! Misiones completadas",
     b_legend:"👑 ¡{s} días, {n}! Leyenda absoluta",
@@ -2835,16 +2835,20 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
   // Se mira una vez al abrir: si se leyera en cada pintada, guardar el código cambiaría los pasos a mitad del alta.
   const [socioPrevio]=React.useState(()=>!!leerPendiente(lsGet('gbh:socio',null),Date.now(),'SOC'));
   const PASOS=(gym||(ES_IOS_NATIVO&&socioPrevio))
-    ? ['nombre','email','altura','peso','sexo','objetivo','bo','privacidad','cierre']
-    : ['nombre','email','altura','peso','sexo','objetivo','codigo','bo','privacidad','cierre'];
+    ? ['nombre','email','ti','medidas','objetivo','entrenos','bo','cierre']
+    : ['nombre','email','ti','medidas','objetivo','entrenos','codigo','bo','cierre'];
+  // 24-dic-2026: dos preguntas más (edad y entrenos) y una pantalla menos. Con ellas la cuenta nace
+  // con sus calorías puestas y el tour no manda a nadie a rellenar otra vez lo que acaba de contestar.
   const [paso,setPaso]=React.useState(0);
   const [msgs,setMsgs]=React.useState([]);   // {de:'bo'|'yo', tx}
-  const [dato,setDato]=React.useState({nombre:'',email:(emailInicial||''),altura:170,peso:'',sexo:null,objetivo:'',codigo:'',bo:'',privacidad:false});
+  const [dato,setDato]=React.useState({nombre:'',email:(emailInicial||''),altura:170,peso:'',sexo:null,edad:null,ent:null,objetivo:'',codigo:'',bo:'',privacidad:false});
   const [inputVal,setInputVal]=React.useState(emailInicial||'');
   const [err,setErr]=React.useState('');
   const [ocupado,setOcupado]=React.useState(false);
   const [cuentaExiste,setCuentaExiste]=React.useState(null); // {nombre,email}
   const finRef=React.useRef(null);
+  // Las calorías con lo ya contestado: se enseñan antes de crear la cuenta. null si falta algo.
+  const kcalDe=(d)=>calcularObjetivo({sex:d.sexo,height:String(d.altura),age:d.edad,ent:d.ent,goal:d.objetivo,currentW:parseFloat(d.peso)},lang)?.res.target||null;
   const boDe=(p,d)=>{
     const n=(d.nombre||'').trim().split(' ')[0]||'';
     switch(p){
@@ -2852,12 +2856,12 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
                                 :'¡Hola! Soy Bo, la oveja de GBH. Voy a acompañarte en esto. ¿Cómo te llamas? Mejor con nombre y apellido 😉';
       case 'email':    return EN?`Nice to meet you, ${n} 🐑 Your email? That\u2019s how you\u2019ll log in — no weird passwords.`
                                 :`Encantado, ${n} 🐑 ¿Tu correo? Es con lo que entrarás — sin contraseñas raras.`;
-      case 'altura':   return EN?'To get your calories right I need two things. Height?'
-                                :'Para calcular bien tus calorías necesito dos cosas. ¿Estatura?';
-      case 'peso':     return EN?'And your current weight?':'¿Y tu peso actual?';
-      case 'sexo':     return EN?'Sex?':'¿Sexo?';
+      case 'ti':       return EN?'Now two taps so I can work out your calories: sex and age.'
+                                :'Ahora dos toques para calcular tus calorías: sexo y edad.';
+      case 'medidas':  return EN?'Your height and today\u2019s weight?':'¿Tu estatura y tu peso de hoy?';
       case 'objetivo': return EN?'Is there a weight you\u2019d like to reach? If you\u2019re not sure, we can leave it for later.'
                                 :'¿Tienes un peso al que te gustaría llegar? Si no lo tienes claro, lo dejamos para luego.';
+      case 'entrenos': return EN?'How many times do you train per week?':'¿Cuántas veces entrenas a la semana?';
       case 'codigo':   return ES_IOS_NATIVO
         ? (EN?'Does your gym use GBH? If they gave you a code, drop it here. You enter it once and it can\u2019t be changed. If not, we just carry on.'
              :'¿Tu gimnasio usa GBH? Si te ha dado un código, ponlo aquí. Se pone una vez y no se puede cambiar. Si no, seguimos sin más.')
@@ -2868,23 +2872,26 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
              :'¿Tienes un código? El de un amigo deja tu primer mes de Premium a mitad de precio. El de tu gimnasio te apunta a él: se pone una vez y no se puede cambiar. Si no, seguimos sin más.');
       case 'bo':       return EN?'One more thing: I need a name too. They call me Bo… but you\u2019re the boss.'
                                 :'Una cosa más: yo también necesito nombre. Me llaman Bo… pero tú mandas.';
-      case 'privacidad':return EN?'The legal bit, quickly: to create your account I need you to accept GBH\u2019s privacy policy.'
-                                :'Lo legal, rapidito: para crear tu cuenta necesito que aceptes la política de privacidad de GBH.';
       case 'cierre':   return ES_IOS_NATIVO
-                                ? (EN?'That\u2019s it. Come on, let me show you the app — it takes two minutes.'
-                                     :'Pues ya está. Ven, que te enseño la app — son dos minutos.')
+                                ? (EN?'All set. These are your calories; the app starts from them.'
+                                     :'Listo. Estas son tus calorías; la app parte de ellas.')
                                 : gym
-                                ? (EN?'That\u2019s it. I\u2019m activating your gym account now: free, with no end date. Come on, let me show you the app.'
-                                     :'Pues ya está. Ahora activo tu cuenta de gimnasio: gratis y sin plazo. Ven, que te enseño la app.')
-                                : (EN?'That\u2019s it. This week is on the house: 7 days of trial with the full Standard plan. Come on, let me show you the app — it takes two minutes and we\u2019ll leave with your first week set up.'
-                                :'Pues ya está. Esta semana invita la casa: 7 días de prueba con todo el plan Estándar. Ven, que te enseño la app — son dos minutos y salimos con tu primera semana montada.');
+                                ? (EN?'All set. Your gym account is free, with no end date. Come in and let\u2019s set up your first week of meals.'
+                                     :'Listo. Tu cuenta de gimnasio es gratis y sin plazo. Entra y montamos tu primera semana de comidas.')
+                                : (EN?'All set. This week is on the house: 7 days of trial with the full Standard plan. Come in and let\u2019s set up your first week of meals.'
+                                     :'Listo. Esta semana invita la casa: 7 días de prueba con todo el plan Estándar. Entra y montamos tu primera semana de comidas.');
       default: return '';
     }
   };
   // Primer bocadillo al montar
   React.useEffect(()=>{ setMsgs([{de:'bo',tx:boDe('nombre',dato)}]); // eslint-disable-next-line react-hooks/exhaustive-deps
   },[]);
-  React.useEffect(()=>{ try{ finRef.current&&finRef.current.scrollIntoView({behavior:'smooth',block:'end'}); }catch{} },[msgs,paso,err,cuentaExiste]);
+  // El panel de respuesta va fijo abajo y mide distinto en cada paso: sin descontarlo, la pregunta nueva
+  // quedaba tapada justo detrás de los botones (visto a 375 px el 24-dic-2026).
+  const pieRef=React.useRef(null);
+  const [altoPie,setAltoPie]=React.useState(0);
+  React.useLayoutEffect(()=>{ setAltoPie(pieRef.current?pieRef.current.offsetHeight:0); },[paso,cuentaExiste,dato,lang]);
+  React.useEffect(()=>{ try{ finRef.current&&finRef.current.scrollIntoView({behavior:'smooth',block:'end'}); }catch{} },[msgs,paso,err,cuentaExiste,altoPie]);
   const avanza=(respuestaVisible, patchDato)=>{
     const d={...dato,...patchDato}; setDato(d); setErr('');
     const sig=PASOS[paso+1];
@@ -2913,10 +2920,10 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
       setOcupado(false);
       avanza(em,{email:em}); return;
     }
-    if(p==='peso'){
+    if(p==='medidas'){
       const w=parseFloat(v.replace(',','.'));
       if(isNaN(w)||w<20||w>300){ setErr(EN?'Enter your weight in kg (e.g. 75.5)':'Pon tu peso en kg (p. ej. 75,5)'); return; }
-      avanza(`${w} kg`,{peso:String(w)}); return;
+      avanza(`${dato.altura} cm · ${String(w).replace('.',EN?'.':',')} kg`,{peso:String(w)}); return;
     }
     if(p==='objetivo'){
       const g=parseFloat(v.replace(',','.'));
@@ -2944,9 +2951,16 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
       avanza(nb,{bo:nb}); return;
     }
   };
+  // Sexo y edad van juntos: al tener los dos se pasa solo, sin botón de continuar.
+  const SEXOS=EN?['Man','Woman']:['Hombre','Mujer'];
+  const tocarTi=(patch)=>{
+    const d={...dato,...patch}; setDato(d); SFX.tap?.();
+    if(d.sexo && d.edad!=null) avanza(`${d.sexo==='M'?SEXOS[0]:SEXOS[1]} · ${AGE_LABELS[d.edad]}`,patch);
+  };
   const crear=async()=>{
     if(ocupado) return; setOcupado(true); setErr('');
-    const e=await onCrear(dato);
+    // El botón dice que se acepta la política: pulsarlo ES la aceptación.
+    const e=await onCrear({...dato,privacidad:true});
     setOcupado(false);
     if(e) setErr(e);
   };
@@ -2975,7 +2989,7 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
         </div>
       </div>
       {/* Chat */}
-      <div style={{flex:1,overflowY:'auto',padding:'16px 14px 200px'}}>
+      <div style={{flex:1,padding:`16px 14px ${altoPie+16}px`}}>
         {msgs.map((m,i)=>m.de==='bo'?(
           <div key={i} style={{display:'flex',gap:9,alignItems:'flex-end',marginBottom:12,animation:'scaleIn 0.25s'}}>
             <div style={{flexShrink:0}}><Sheep estado="feliz" equipados={[]} color="blanca" size={44}/></div>
@@ -3009,11 +3023,11 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
             ⚠️ {err}
           </div>
         )}
-        <div ref={finRef}/>
+        <div ref={finRef} style={{scrollMarginBottom:altoPie+12}}/>
       </div>
       {/* Zona de respuesta inline (fija abajo) */}
       {!cuentaExiste&&(
-      <div style={{position:'fixed',bottom:0,left:'50%',transform:'translateX(-50%)',width:'100%',maxWidth:420,background:'rgba(8,18,8,0.97)',backdropFilter:'blur(24px)',borderTop:`2px solid ${T.bW}`,padding:'14px 14px calc(14px + env(safe-area-inset-bottom))',boxSizing:'border-box',zIndex:30}}>
+      <div ref={pieRef} style={{position:'fixed',bottom:0,left:'50%',transform:'translateX(-50%)',width:'100%',maxWidth:420,background:'rgba(8,18,8,0.97)',backdropFilter:'blur(24px)',borderTop:`2px solid ${T.bW}`,padding:'14px 14px calc(14px + env(safe-area-inset-bottom))',boxSizing:'border-box',zIndex:30}}>
         {(p==='nombre'||p==='bo')&&(<>
           <input value={inputVal} onChange={e=>setInputVal(e.target.value)} maxLength={p==='bo'?12:60}
             onKeyDown={e=>e.key==='Enter'&&enviarTexto()} autoFocus
@@ -3030,7 +3044,27 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
             style={{...inp2,marginBottom:10}}/>
           <button onClick={enviarTexto} disabled={ocupado} style={{...btnG,opacity:ocupado?0.6:1}}>{ocupado?(EN?'Checking…':'Comprobando…'):(EN?'Continue':'Continuar')+' →'}</button>
         </>)}
-        {p==='altura'&&(<>
+        {p==='ti'&&(<>
+          <div style={{display:'flex',gap:10,marginBottom:14}}>
+            {[{v:'M',l:SEXOS[0],c:'#64B5F6'},{v:'F',l:SEXOS[1],c:'#F48FB1'}].map(({v,l,c})=>(
+              <button key={v} data-sexo={v} aria-pressed={dato.sexo===v} onClick={()=>tocarTi({sexo:v})}
+                style={{flex:1,minHeight:52,borderRadius:16,border:`2.5px solid ${c}`,background:dato.sexo===v?c:`${c}22`,color:dato.sexo===v?'#0a1a08':c,fontSize:16,fontWeight:900,cursor:'pointer',fontFamily:"'Nunito',sans-serif"}}>
+                {l}
+              </button>
+            ))}
+          </div>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:8}}>
+            {AGE_LABELS.map((l,i)=>(
+              <button key={l} data-edad={i} aria-pressed={dato.edad===i} onClick={()=>tocarTi({edad:i})}
+                style={{minHeight:48,borderRadius:14,border:`2px solid ${dato.edad===i?T.g1:'rgba(255,255,255,0.14)'}`,background:dato.edad===i?'rgba(45,155,90,0.25)':'rgba(255,255,255,0.05)',color:dato.edad===i?T.g2:T.cr,fontSize:15,fontWeight:900,cursor:'pointer',fontFamily:"'Nunito',sans-serif"}}>
+                {l}
+              </button>
+            ))}
+          </div>
+        </>)}
+        {p==='entrenos'&&<BotonesEntrenos valor={dato.ent} lang={lang}
+          onElegir={n=>{ SFX.tap?.(); avanza(textoEntrenos({ent:n},lang),{ent:n}); }}/>}
+        {p==='medidas'&&(<>
           <div style={{display:'flex',justifyContent:'space-between',alignItems:'baseline',marginBottom:4}}>
             <span style={{fontSize:13,color:T.t2,fontFamily:"'DM Sans',sans-serif"}}>{EN?'Height':'Estatura'}</span>
             <div style={{display:'flex',alignItems:'baseline',gap:4}}>
@@ -3040,12 +3074,12 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
           </div>
           <input type="range" className="gbh-slider" min={140} max={220} step={1} value={dato.altura}
             onChange={e=>setDato(d=>({...d,altura:Number(e.target.value)}))}/>
-          <button onClick={()=>avanza(`${dato.altura} cm`,{})} style={{...btnG,marginTop:10}}>{EN?'That\u2019s me':'Esa es'} →</button>
+          <div style={{height:12}}/>
         </>)}
-        {(p==='peso'||p==='objetivo')&&(<>
+        {(p==='medidas'||p==='objetivo')&&(<>
           <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:10}}>
             <input type="number" inputMode="decimal" value={inputVal} onChange={e=>setInputVal(e.target.value)}
-              onKeyDown={e=>e.key==='Enter'&&enviarTexto()} autoFocus placeholder={p==='peso'?'75.5':'70.0'} step="0.1" min="20" max="300"
+              onKeyDown={e=>e.key==='Enter'&&enviarTexto()} autoFocus={p==='objetivo'} key={p} aria-label={p==='medidas'?(EN?'Current weight in kg':'Peso actual en kg'):(EN?'Target weight in kg':'Peso objetivo en kg')} placeholder={p==='medidas'?(EN?'Your weight':'Tu peso'):(EN?'Target weight':'Peso objetivo')} step="0.1" min="20" max="300"
               style={{...inp2,flex:1}}/>
             <span style={{color:T.t2,fontSize:15,fontWeight:700,flexShrink:0}}>kg</span>
           </div>
@@ -3054,16 +3088,6 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
             <button onClick={enviarTexto} style={{...btnG,flex:1}}>{EN?'Continue':'Continuar'} →</button>
           </div>
         </>)}
-        {p==='sexo'&&(
-          <div style={{display:'flex',gap:10}}>
-            {[{v:'M',l:EN?'Man':'Hombre',c:'#64B5F6'},{v:'F',l:EN?'Woman':'Mujer',c:'#F48FB1'}].map(({v,l,c})=>(
-              <button key={v} onClick={()=>avanza(l,{sexo:v})}
-                style={{flex:1,padding:'15px 0',borderRadius:16,border:`2.5px solid ${c}`,background:`${c}22`,color:c,fontSize:15,fontWeight:900,cursor:'pointer',fontFamily:"'Nunito',sans-serif",boxShadow:`0 4px 0 ${c}55`}}>
-                {l}
-              </button>
-            ))}
-          </div>
-        )}
         {p==='codigo'&&(<>
           <input value={inputVal} onChange={e=>setInputVal(e.target.value.toUpperCase())} maxLength={16}
             onKeyDown={e=>e.key==='Enter'&&inputVal.trim()&&!ocupado&&enviarTexto()} placeholder={ES_IOS_NATIVO?"SOC-XXXXXXXX":socioPrevio?"GBH-XXXXX":(EN?"GBH-… or SOC-…":"GBH-… o SOC-…")} autoCapitalize="characters"
@@ -3073,18 +3097,21 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
             <button onClick={enviarTexto} disabled={!inputVal.trim()||ocupado} style={{...btnG,flex:1,opacity:inputVal.trim()&&!ocupado?1:0.5}}>{EN?'Apply code':'Aplicar código'} →</button>
           </div>
         </>)}
-        {p==='privacidad'&&(<>
-          <div style={{fontSize:12,color:T.t2,fontFamily:"'DM Sans',sans-serif",lineHeight:1.5,marginBottom:10}}>
-            {EN?<span>I have read and accept the <span onClick={()=>window.open(GBH_PRIVACY_URL,'_blank','noopener')} style={{color:T.g2,fontWeight:700,textDecoration:'underline',cursor:'pointer'}}>privacy policy</span> of GBH Nutricion. I understand how my data is managed.</span>
-               :<span>He leído y acepto la <span onClick={()=>window.open(GBH_PRIVACY_URL,'_blank','noopener')} style={{color:T.g2,fontWeight:700,textDecoration:'underline',cursor:'pointer'}}>política de privacidad</span> de GBH Nutrición. Entiendo cómo se gestionan mis datos.</span>}
-          </div>
-          <button onClick={()=>avanza(EN?'I accept ✓':'Acepto ✓',{privacidad:true})} style={btnG}>✓ {EN?'I accept the privacy policy':'Acepto la política de privacidad'}</button>
-        </>)}
-        {p==='cierre'&&(
+        {p==='cierre'&&(<>
+          {kcalDe(dato)&&(
+            <div data-alta-kcal style={{textAlign:'center',marginBottom:12,animation:'scaleIn 0.4s'}}>
+              <div style={{fontSize:44,fontWeight:900,color:T.g2,lineHeight:1,fontFamily:"'Nunito',sans-serif"}}>{kcalDe(dato)}</div>
+              <div style={{fontSize:14,color:T.t2,fontWeight:700,marginTop:4}}>{EN?'kcal a day':'kcal al día'}</div>
+            </div>
+          )}
           <button onClick={crear} disabled={ocupado} style={{...btnG,opacity:ocupado?0.6:1}}>
-            {ocupado?(EN?'Creating your account…':'Creando tu cuenta…'):(EN?'Let\u2019s go! 🐑':'¡Vamos! 🐑')}
+            {ocupado?(EN?'Creating your account…':'Creando tu cuenta…'):(EN?'Accept and create my account 🐑':'Aceptar y crear mi cuenta 🐑')}
           </button>
-        )}
+          <div style={{fontSize:12,color:T.t2,fontFamily:"'DM Sans',sans-serif",lineHeight:1.5,marginTop:12,textAlign:'center'}}>
+            {EN?<span>By tapping it you accept the <span onClick={()=>window.open(GBH_PRIVACY_URL,'_blank','noopener')} style={{color:T.g2,fontWeight:700,textDecoration:'underline',cursor:'pointer'}}>privacy policy</span> and how it handles your data.</span>
+               :<span>Al pulsarlo aceptas la <span onClick={()=>window.open(GBH_PRIVACY_URL,'_blank','noopener')} style={{color:T.g2,fontWeight:700,textDecoration:'underline',cursor:'pointer'}}>política de privacidad</span> y cómo se tratan tus datos.</span>}
+          </div>
+        </>)}
       </div>)}
     </div>
   );
@@ -3094,9 +3121,17 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
 // los overlays existentes), la zona a tocar iluminada y ÚNICA interactiva,
 // bocadillo de Bo anclado cerca y «Saltar tutorial» siempre visible.
 const TUTO_Z = 9400;
-function TutorialOverlay({targetSel, texto, onSkip, onNext, lang, boNombre, avatar, children}){
+// `targetSel` admite varios objetivos separados por «|»: se ilumina el primero que esté en pantalla, así
+// cada toque lleva al siguiente sin buscar. `texto` puede ser un objeto {objetivo: frase, _: por defecto}.
+// `accion` = {en: objetivo, tx, fn}: botón dentro del bocadillo solo cuando se ilumina ese objetivo.
+// Con un elemento [data-tuto-pausa] abierto (una hoja, un diálogo) el tour se quita de en medio.
+function TutorialOverlay({targetSel, texto, onSkip, onNext, accion=null, lang, boNombre, avatar, children}){
   const EN=lang==='en';
   const [rect,setRect]=React.useState(null);
+  const [cual,setCual]=React.useState(null);
+  const [pausa,setPausa]=React.useState(false);
+  const frase=texto&&typeof texto==='object'?(texto[cual]||texto._):texto;
+  const pulsar=accion&&accion.en===cual?accion:null;
   // El bocadillo se APARTA para no tapar el formulario (p. ej. el botón
   // Calcular del objetivo): en pasos de ACCIÓN (sin «Siguiente» y sin selector
   // dentro del bocadillo), el primer toque del usuario en la zona iluminada lo
@@ -3104,7 +3139,7 @@ function TutorialOverlay({targetSel, texto, onSkip, onNext, lang, boNombre, avat
   // manual (▾) para esconderlo cuando se quiera.
   const [mini,setMini]=React.useState(false);
   const bubbleRef=React.useRef(null);
-  React.useEffect(()=>{ setMini(false); },[targetSel,texto]);
+  React.useEffect(()=>{ setMini(false); },[targetSel,frase]);
   React.useEffect(()=>{
     if(onNext||children) return;
     const h=(e)=>{ try{ if(bubbleRef.current&&bubbleRef.current.contains(e.target)) return; }catch{} setMini(true); };
@@ -3112,15 +3147,19 @@ function TutorialOverlay({targetSel, texto, onSkip, onNext, lang, boNombre, avat
     return ()=>document.removeEventListener('pointerdown',h,true);
   },[onNext,children,targetSel]);
   React.useEffect(()=>{
-    let vivo=true, scrolleado=false;
+    let vivo=true, scrolleado=null;
+    const claves=targetSel?targetSel.split('|'):[];
     const medir=()=>{
       if(!vivo) return;
-      const el=targetSel?document.querySelector(`[data-tuto="${targetSel}"]`):null;
+      setPausa(!!document.querySelector('[data-tuto-pausa]'));
+      let el=null, clave=null;
+      for(const k of claves){ el=document.querySelector(`[data-tuto="${k}"]`); if(el){ clave=k; break; } }
+      setCual(clave);
       if(el){
         const r=el.getBoundingClientRect();
-        if(!scrolleado&&(r.top<70||r.bottom>window.innerHeight-110)){
-          scrolleado=true;
-          try{ el.scrollIntoView({block:'center',behavior:'smooth'}); }catch{}
+        if(scrolleado!==clave&&(r.top<70||r.bottom>window.innerHeight-110)){
+          scrolleado=clave;
+          try{ el.scrollIntoView({block:r.height>window.innerHeight*0.55?'start':'center',behavior:'smooth'}); }catch{}
         }
         const y=Math.max(0,r.top-6), fin=Math.min(window.innerHeight,r.bottom+6);
         setRect({x:Math.max(0,r.left-6),y,w:Math.min(window.innerWidth,r.width+12),h:Math.max(0,fin-y)});
@@ -3132,6 +3171,7 @@ function TutorialOverlay({targetSel, texto, onSkip, onNext, lang, boNombre, avat
     window.addEventListener('scroll',medir,true);
     return ()=>{vivo=false;clearInterval(id);window.removeEventListener('resize',medir);window.removeEventListener('scroll',medir,true);};
   },[targetSel]);
+  if(pausa) return null;
   const H=typeof window!=='undefined'?window.innerHeight:800;
   const zonaGrande=rect&&rect.h>H*0.55;
   const bubbleAbajo=rect&&!zonaGrande&&(rect.y+rect.h+240<H);
@@ -3180,7 +3220,7 @@ function TutorialOverlay({targetSel, texto, onSkip, onNext, lang, boNombre, avat
         <div style={{flexShrink:0}}>{avatar}</div>
         <div style={{flex:1,minWidth:0}}>
           <div style={{fontSize:11,fontWeight:900,color:T.g2,marginBottom:3,fontFamily:"'Nunito',sans-serif"}}>🐑 {boNombre||'Bo'}</div>
-          <div style={{fontSize:13.5,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.55,whiteSpace:'pre-wrap'}}>{texto}</div>
+          <div style={{fontSize:13.5,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.55,whiteSpace:'pre-wrap'}}>{frase}</div>
         </div>
         {!onNext&&(
           <button onClick={()=>setMini(true)} aria-label={EN?'Tuck Bo away':'Apartar a Bo'}
@@ -3190,11 +3230,11 @@ function TutorialOverlay({targetSel, texto, onSkip, onNext, lang, boNombre, avat
         )}
       </div>
       {children}
-      {onNext&&(
-        <button onClick={onNext} style={{width:'100%',marginTop:12,padding:'12px 0',borderRadius:14,
+      {(onNext||pulsar)&&(
+        <button onClick={onNext||pulsar.fn} style={{width:'100%',marginTop:12,padding:'12px 0',borderRadius:14,
           border:`2.5px solid ${T.g3}`,background:`linear-gradient(135deg,${T.g1},${T.g2})`,color:'#fff',
           fontSize:14.5,fontWeight:900,cursor:'pointer',boxShadow:`0 4px 0 ${T.g3}`,fontFamily:"'Nunito',sans-serif"}}>
-          {EN?'Next':'Siguiente'} →
+          {pulsar&&!onNext?pulsar.tx:(EN?'Next':'Siguiente')} →
         </button>
       )}
     </div>
@@ -3204,17 +3244,15 @@ function TutorialOverlay({targetSel, texto, onSkip, onNext, lang, boNombre, avat
 
 // B9 · Cierre — celebración a pantalla completa con la mascota personalizada y
 // el resumen de lo YA HECHO. Los artefactos creados en el tour permanecen.
-function TutoCierre({nombre, boNombre, boColor, boEquipados, lang, onFin, sinPlan=false}){
+// `hecho` = lo que de verdad ha hecho en el tour: antes decía «semana creada» aunque hubiera fallado.
+function TutoCierre({nombre, boNombre, boColor, boEquipados, lang, onFin, kcal=null, hecho={}, dueno=false, sinPrueba=false, meta=null}){
   const EN=lang==='en';
   const n=(nombre||'').split(' ')[0];
-  const hechos=sinPlan ? [
-    EN?'Goal set':'Objetivo puesto',
-    EN?'First daily missions ticked':'Primeras misiones del día marcadas',
-  ] : [
-    EN?'Goal set':'Objetivo puesto',
-    EN?'Your week of meals created':'Tu semana de comidas creada',
-    EN?'First meal logged':'Primera comida registrada',
-  ];
+  const hechos=[
+    kcal && (EN?`Your goal: ${kcal} kcal a day`:`Tu objetivo: ${kcal} kcal al día`),
+    hecho.semana && (EN?'Your week of meals, created':'Tu semana de comidas, creada'),
+    hecho.comida && (EN?'First meal, logged':'Primera comida, registrada'),
+  ].filter(Boolean);
   return(
     <div style={{position:'fixed',inset:0,background:'radial-gradient(ellipse at top,#1A3A10,#0A1A08)',zIndex:TUTO_Z+5,
       display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:'28px 22px',textAlign:'center'}}>
@@ -3234,37 +3272,49 @@ function TutoCierre({nombre, boNombre, boColor, boEquipados, lang, onFin, sinPla
             <span style={{fontSize:13.5,fontWeight:800,color:T.t1,fontFamily:"'DM Sans',sans-serif"}}>{h}</span>
           </div>
         ))}
-        <div style={{display:'flex',alignItems:'center',gap:10,background:'rgba(255,140,40,0.10)',
-          border:'1.5px solid rgba(255,140,40,0.4)',borderRadius:14,padding:'11px 14px',
-          animation:'slideInLeft 0.4s 0.51s both cubic-bezier(0.34,1.12,0.64,1)'}}>
-          <span style={{fontSize:17}}>🔥</span>
-          <span style={{fontSize:13.5,fontWeight:800,color:T.t1,fontFamily:"'DM Sans',sans-serif"}}>{EN?'Streak underway':'Racha en marcha'}</span>
+      </div>
+      <div style={{fontSize:14,color:T.t2,fontFamily:"'DM Sans',sans-serif",lineHeight:1.6,margin:'8px 0 18px',maxWidth:310}}>
+        {dueno?(EN?'Your account is free, with no end date.':'Tu cuenta es gratis y sin plazo.')
+          :sinPrueba?(EN?'See you tomorrow.':'Nos vemos mañana.')
+          :(EN?'This week is on the house.':'Esta semana invita la casa.')}
+        {!meta&&<><br/><b style={{color:T.t1}}>{EN?'How many days in a row will you go for? 🔥':'¿A cuántos días seguidos vas a por ello? 🔥'}</b></>}
+      </div>
+      {!meta&&(
+        <div style={{display:'flex',gap:8,width:'100%',maxWidth:320,marginBottom:12}}>
+          {METAS_RACHA.map(nm=>(
+            <button key={nm} data-meta={nm} onClick={()=>onFin(nm)}
+              style={{flex:1,minHeight:64,borderRadius:16,border:`3px solid ${T.g3}`,background:`linear-gradient(135deg,${T.g1},${T.g2})`,color:'#fff',fontWeight:900,fontSize:21,lineHeight:1.1,cursor:'pointer',boxShadow:`0 5px 0 ${T.g3}`,fontFamily:"'Nunito',sans-serif"}}>
+              {nm}<div style={{fontSize:12,fontWeight:800}}>{EN?'days':'días'}</div>
+            </button>
+          ))}
         </div>
-      </div>
-      <div style={{fontSize:13,color:T.t2,fontFamily:"'DM Sans',sans-serif",lineHeight:1.6,margin:'8px 0 20px',maxWidth:300}}>
-        {EN?'This week is on the house. See you tomorrow.':'Esta semana invita la casa. Nos vemos mañana.'}
-      </div>
-      <button onClick={onFin} style={{width:'100%',maxWidth:320,padding:'17px 20px',borderRadius:18,
+      )}
+      <button onClick={()=>onFin()} style={meta?{width:'100%',maxWidth:320,padding:'17px 20px',borderRadius:18,
         border:`3px solid ${T.g3}`,background:`linear-gradient(135deg,${T.g1},${T.g2})`,color:'#fff',
-        fontSize:17,fontWeight:900,cursor:'pointer',boxShadow:`0 6px 0 ${T.g3}`,fontFamily:"'Nunito',sans-serif"}}>
-        {EN?'Let\u2019s do this! 🐑':'¡A por ello! 🐑'}
+        fontSize:17,fontWeight:900,cursor:'pointer',boxShadow:`0 6px 0 ${T.g3}`,fontFamily:"'Nunito',sans-serif"}
+        :{background:'none',border:'none',color:T.t2,fontSize:14,fontWeight:800,padding:'12px 20px',cursor:'pointer',fontFamily:"'Nunito',sans-serif"}}>
+        {meta?(EN?'Let\u2019s do this! 🐑':'¡A por ello! 🐑'):(EN?'Not now':'Ahora no')}
       </button>
     </div>
   );
 }
 
 // Máquina de estados del tour (persistencia: localStorage gbh:tuto:{profileId})
-// B1_foto (2-dic-2026): el botón 📸 de Inicio, solo a quien lo tiene (el servidor lo da al plan de
-// pago y a la prueba); quien no lo tiene se lo salta. No se hace la foto: gasta la del día.
-const TUTO_ORDEN=['B1_agua','B1_pasos','B1_sueno','B1_foto','B1_cierre','B2_objetivo','B2_racha',
-  // La 🛒 Lista de la compra va DESPUÉS de registrar el plato: antes obligaba
-  // a salir de Platos diarios y volver a entrar (ida y vuelta que rompía el
-  // ritmo). Ahora el bloque B4 es un solo movimiento: receta → registro → lista.
-  // B3_dieta y B3_alergias (7-sep-2026): la pantalla de plan cambió el 6-sep
-  // —selector de programación con 6 estilos y sección «Alimentos que no
-  // quieres»— y el tour seguía hablando de un botón «✨ Generar» retirado.
-  'B3_dieta','B3_alergias','B3_generar','B3_listo','B4_receta','B4_info','B4_comida','B4_lista',
-  'B5_peso','B6_recetas','B7_consulta','B8_ranking','B9_cierre'];
+// 24-dic-2026: de 19 pasos a los que llevan a comer con el plan (generar, abrir receta, marcar la
+// comida, ver la compra). Lo demás se descubre usando la app: cada paso de más era gente que saltaba.
+//   · Con plan:  B3_generar → B4_receta → B4_comida → B4_lista → B4_compra → (dueño: BA_socios) → B9_cierre
+//   · iOS sin plan (tutoSinPlan): B1_agua → B6_recetas → B9_cierre
+//   · B2_objetivo solo si la cuenta no tiene calorías; B6_recetas también si el plan no se generó.
+const TUTO_ORDEN=['B1_agua','B2_objetivo','B3_generar','B4_receta','B4_comida','B4_lista','B4_compra','B6_recetas','BA_socios','B9_cierre'];
+// Pasos del tour anterior guardados en un móvil → dónde seguir en este.
+const tutoClave=(v)=>{
+  if(typeof v!=='string') return null;
+  if(v==='B4_compra') return 'B4_lista';   // al volver a entrar, la lista está cerrada
+  if(TUTO_ORDEN.includes(v)) return v;
+  if(/^B[123]_/.test(v)) return v==='B3_listo'?'B4_receta':'B2_objetivo';
+  if(v==='B4_info') return 'B4_comida';
+  return /^B[5-8]_/.test(v)?'B9_cierre':null;
+};
 
 // ─── AvatarDisplay usa directamente el Mascot SVG ──────────────────────────
 function AvatarDisplay({expr="idle", size=200}){
@@ -4645,6 +4695,87 @@ function HydrationWidget({done,onToggle}){
   );
 }
 
+// ─── Objetivo de calorías: un solo cálculo para la calculadora y para el alta ──
+/** Devuelve { res, perfil } o null si falta un dato. No escribe nada. */
+function calcularObjetivo({sex,height,age,ent,goal,currentW},lang){
+  const actIdx=entrenosACategoria(ent);
+  const edadIdx=(age===""||age==null)?null:parseInt(age,10);
+  const k=calcularKcal({sexo:sex,altura:height,peso:currentW,edadIdx,actIdx,objetivo:goal});
+  if(!k) return null;
+  const now=new Date().toISOString();
+  const h=Math.round(parseFloat(String(height).replace(",",".")));
+  return {
+    res:{
+      // `at` es la fecha en ISO: `date` es texto para el ojo ('04 jul 2026') y
+      // no sirve para comparar cuál de dos resultados es el más reciente.
+      bmr:k.bmr,tdee:k.tdee,adj:k.adj,target:k.target,
+      loseGain:k.goalW?(currentW>k.goalW?"deficit":"surplus"):null,at:now,
+      inputs:{sex,height:String(height),age:String(edadIdx),act:String(actIdx),ent:String(ent),goal:String(goal??"")},
+      goalW:k.goalW,currentW,date:new Date().toLocaleDateString(lang==="en"?"en-GB":"es-ES",{day:"2-digit",month:"short",year:"numeric"})
+    },
+    perfil:{sex,height_cm:h,age_range:AGE_LABELS[edadIdx],activity:ACT_LABELS[actIdx],
+      target_kcal:k.target,calc_updated_at:now,goal_weight:k.goalW},
+  };
+}
+
+/** Guarda el objetivo en el móvil y en Supabase. La promesa acaba con el perfil ya escrito. */
+function guardarObjetivo(profile,{res,perfil}){
+  const id=profile.id;
+  // 1 localStorage — acceso inmediato offline
+  lsSet(`gbh:calc:saved:${id}`,res);
+  lsSet(`gbh:p:${id}`,{...profile,...perfil});
+  // 1b Supabase: el resultado completo viaja en weekly_state.calc para que
+  //    sobreviva a borrados de caché (si no, había que recalcular el objetivo)
+  patchWeeklyState(id, mergeWeeklyState(id, { calc: res }));
+  // 2 Supabase: historial completo en calorie_targets
+  sbReq("POST","calorie_targets",{
+    profile_id:id,sex:perfil.sex,height_cm:perfil.height_cm,
+    age_range:perfil.age_range,activity:perfil.activity,current_weight:res.currentW,
+    goal_weight:res.goalW||null,bmr:res.bmr,tdee:res.tdee,
+    adjustment:res.adj,target_kcal:res.target,
+    lose_gain:res.loseGain,calculated_at:res.at,
+  });
+  // 3 Supabase: patient_config SOLO con los campos de la calculadora.
+  //   OJO: el upsert con merge-duplicates SOBREESCRIBE lo que envíes, así que
+  //   aquí NO van tipo_dieta / patron_dias / dist_* — esos los elige el
+  //   paciente en la pantalla "Configura tu plan" y recalcular el objetivo
+  //   no debe machacárselos.
+  sbReq("POST","patient_config?on_conflict=profile_id",{
+    profile_id:   id,
+    kcal_objetivo: res.target,
+    auto_generado: true,
+    altura_cm:    perfil.height_cm,
+    sexo:         perfil.sex,
+    actividad:    perfil.activity,
+  });
+  // 4 Supabase: el perfil con los datos antropométricos
+  return sbReq("PATCH",`profiles?id=eq.${id}`,perfil);
+}
+
+/** «¿Cuántas veces entrenas a la semana?» — de 0 a 8+, un toque. */
+function BotonesEntrenos({valor,onElegir,lang}){
+  const EN=lang==="en";
+  return(
+    <div>
+      <div role="radiogroup" aria-label={EN?"Workouts per week":"Entrenos a la semana"} style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:8}}>
+        {ENTRENOS.map(n=>{
+          const on=String(valor)===String(n);
+          return(
+            <button key={n} type="button" role="radio" aria-checked={on} data-entrenos={n} onClick={()=>onElegir(String(n))}
+              style={{minHeight:52,borderRadius:14,border:`2.5px solid ${on?T.g1:"rgba(255,255,255,0.12)"}`,background:on?alpha(T.g1,0.18):"rgba(255,255,255,0.05)",color:on?T.g1:T.cr,fontSize:19,fontWeight:900,cursor:"pointer",fontFamily:"'Nunito',sans-serif",boxShadow:on?`0 4px 0 ${T.g3}`:"0 3px 0 rgba(0,0,0,0.4)"}}>
+              {n===0?(EN?"None":"Ninguna"):n===8?(EN?"8 or more":"8 o más"):n}
+            </button>
+          );
+        })}
+      </div>
+      <div style={{fontSize:12,color:T.t2,fontFamily:"'DM Sans',sans-serif",marginTop:10,lineHeight:1.5}}>
+        {EN?"Count sessions, not days: gym, running, classes, matches… A stroll does not count."
+           :"Cuenta sesiones, no días: gimnasio, correr, clases, partidos… Pasear no cuenta."}
+      </div>
+    </div>
+  );
+}
+
 // ─── CalcTab — Calculadora calórica con resultado persistido ─────────────────
 function CalcTab({weights,profile,setProfile,lang}){
   const t=useLang();
@@ -4652,16 +4783,13 @@ function CalcTab({weights,profile,setProfile,lang}){
   const currentW=weights.filter(w=>!w.isInitial).slice(-1)[0]?.weight??weights.find(w=>w.isInitial)?.weight??null;
   const goalW=profile?.goal_weight??null;
 
-  // Estas dos listas van ANTES de los useState porque el pre-relleno las
-  // necesita para traducir de vuelta lo que el perfil guarda ('26-35',
-  // 'moderate') al índice del desplegable. Hace falta desde que el resultado
-  // guardado puede venir vacío a propósito (ver la restauración de weekly_state
-  // en el arranque): sin esto, al pedir recalcular el objetivo la franja de
-  // edad y la actividad volvían a la primera opción aunque el perfil las tenga.
-  const AGE_LABELS=["18-25","26-35","36-45","46-55","56-65","65+"];
-  const ACT_LABELS=["sedentary","light","moderate","active","very_active"];
+  // Pre-relleno: el perfil guarda etiquetas ('26-35', 'moderate') y aquí se
+  // traducen de vuelta. Hace falta desde que el resultado guardado puede venir
+  // vacío a propósito (ver la restauración de weekly_state en el arranque).
+  // Lo que NO se sabe se queda SIN marcar y hay que contestarlo: antes salía
+  // «18-25» y «sedentario» puestos de fábrica, y quien no los tocaba se llevaba
+  // unas calorías que no eran las suyas.
   const _idxAge = AGE_LABELS.indexOf(profile?.age_range);
-  const _idxAct = ACT_LABELS.indexOf(profile?.activity);
 
   // Cargar resultado guardado desde localStorage al montar
   const [saved,   setSaved]   = useState(()=>lsGet(calcKey, null));
@@ -4670,92 +4798,30 @@ function CalcTab({weights,profile,setProfile,lang}){
   // Pre-rellenar desde el perfil si no hay cálculo guardado
   const [cSex,    setCsex]   = useState(saved?.inputs?.sex    || profile?.sex    || "M");
   const [cHeight, setCheight]= useState(saved?.inputs?.height || (profile?.height_cm ? String(profile.height_cm) : ""));
-  const [cAge,    setCage]   = useState(saved?.inputs?.age    ?? (_idxAge>=0 ? String(_idxAge) : "0"));
-  const [cAct,    setCact]   = useState(saved?.inputs?.act    ?? (_idxAct>=0 ? String(_idxAct) : "0"));
+  const [cAge,    setCage]   = useState(saved?.inputs?.age    ?? (_idxAge>=0 ? String(_idxAge) : ""));
+  // Entrenos a la semana (0-8). La categoría de actividad se deduce por dentro.
+  const [cEnt,    setCent]   = useState(saved?.inputs?.ent    ?? "");
   const [cGoal,   setCgoal]  = useState(saved?.inputs?.goal   || (profile?.goal_weight ? String(profile.goal_weight) : ""));
 
-  const ageMids =[22,30,40,50,60,70];
-  const actMults=[1.2,1.375,1.55,1.725,1.9];
   const ageOpts =t("calcAgeRanges");
-  const actOpts =t("calcActivityLevels");
   const compute=async()=>{
-    const h=parseFloat(cHeight);
-    if(!currentW||isNaN(h)||h<100||h>250)return;
-    const w=currentW,age=ageMids[parseInt(cAge,10)]||30,mul=actMults[parseInt(cAct,10)]||1.2;
-    const bmr=cSex==="M"?10*w+6.25*h-5*age+5:10*w+6.25*h-5*age-161;
-    const tdee=Math.round(bmr*mul);
-    // Peso objetivo editable AQUÍ (antes solo en Ajustes): factor del ajuste
-    // calórico junto a actividad y edad. Vacío/no válido → sin ajuste.
-    const gVal=parseFloat(String(cGoal).replace(",","."));
-    const goalEff=(!isNaN(gVal)&&gVal>20&&gVal<300)?gVal:null;
-    const diff=goalEff?(w-goalEff)*7700/90:0;
-    const adjRaw=Math.min(Math.max(diff,-1000),1000);
-    const target=Math.round(tdee-adjRaw);
-    const safe=cSex==="M"?Math.max(target,1500):Math.max(target,1200);
-    const ageLabel=AGE_LABELS[parseInt(cAge,10)]||"";
-    const actLabel=ACT_LABELS[parseInt(cAct,10)]||"";
-    const loseGain=goalEff?(w>goalEff?"deficit":"surplus"):null;
-    const now=new Date().toISOString();
-    const res={
-      // `at` es la fecha en ISO: `date` es texto para el ojo ('04 jul 2026') y
-      // no sirve para comparar cuál de dos resultados es el más reciente.
-      bmr:Math.round(bmr),tdee,adj:Math.round(adjRaw),target:safe,loseGain,at:now,
-      inputs:{sex:cSex,height:cHeight,age:cAge,act:cAct,goal:cGoal},
-      goalW:goalEff,currentW,date:new Date().toLocaleDateString(lang==="en"?"en-GB":"es-ES",{day:"2-digit",month:"short",year:"numeric"})
-    };
-    // 1 localStorage — acceso inmediato offline
-    lsSet(calcKey,res);
-    setSaved(res);
+    const r=calcularObjetivo({sex:cSex,height:cHeight,age:cAge,ent:cEnt,goal:cGoal,currentW},lang);
+    if(!r) return;
+    setSaved(r.res);
     setEditing(false);
-    // 1b Supabase: el resultado completo viaja en weekly_state.calc para que
-    //    sobreviva a borrados de caché (si no, había que recalcular el objetivo)
-    patchWeeklyState(profile.id, mergeWeeklyState(profile.id, { calc: res }));
-    // 2 Supabase: historial completo en calorie_targets
-    sbReq("POST","calorie_targets",{
-      profile_id:profile.id,sex:cSex,height_cm:Math.round(h),
-      age_range:ageLabel,activity:actLabel,current_weight:w,
-      goal_weight:goalEff||null,bmr:Math.round(bmr),tdee,
-      adjustment:Math.round(adjRaw),target_kcal:safe,
-      lose_gain:loseGain,calculated_at:now,
-    });
-    // 3 Supabase: actualizar perfil con datos antropométricos
-    sbReq("PATCH",`profiles?id=eq.${profile.id}`,{
-      sex:cSex,height_cm:Math.round(h),age_range:ageLabel,
-      activity:actLabel,target_kcal:safe,calc_updated_at:now,
-      goal_weight:goalEff,
-    });
-    // 3b Reflejar el objetivo en el perfil EN MEMORIA (y en localStorage) al
-    //    instante. Sin esto, al ir a la pestaña Plan en la misma sesión saltaba
-    //    el gate "Define tu objetivo" porque profile.target_kcal seguía obsoleto
-    //    (el PATCH de arriba solo toca Supabase, no el estado de React).
-    if(setProfile){
-      const updP = {...profile, sex:cSex, height_cm:Math.round(h),
-        age_range:ageLabel, activity:actLabel, target_kcal:safe, calc_updated_at:now,
-        goal_weight:goalEff};
-      setProfile(updP);
-      lsSet(`gbh:p:${profile.id}`, updP);
-    }
-    // 4 Supabase: actualizar patient_config SOLO con los campos de la calculadora.
-    //   OJO: el upsert con merge-duplicates SOBREESCRIBE lo que envíes, así que
-    //   aquí NO van tipo_dieta / patron_dias / dist_* — esos los elige el
-    //   paciente en la pantalla "Configura tu plan" y recalcular el objetivo
-    //   no debe machacárselos.
-    sbReq("POST","patient_config?on_conflict=profile_id",{
-      profile_id:   profile.id,
-      kcal_objetivo: safe,
-      auto_generado: true,
-      altura_cm:    Math.round(h),
-      sexo:         cSex,
-      actividad:    actLabel,
-    });
+    // Reflejar el objetivo en el perfil EN MEMORIA al instante. Sin esto, al ir a
+    // la pestaña Plan en la misma sesión saltaba el gate "Define tu objetivo"
+    // porque profile.target_kcal seguía obsoleto.
+    if(setProfile) setProfile({...profile,...r.perfil});
+    guardarObjetivo(profile,r);
   };
-  const canCompute=!!currentW&&parseFloat(cHeight)>=100&&parseFloat(cHeight)<=250;
+  const canCompute=!!currentW&&parseFloat(cHeight)>=100&&parseFloat(cHeight)<=250&&cAge!==""&&cEnt!=="";
   const startEdit=()=>{
     if(saved?.inputs){
       setCsex(saved.inputs.sex||"M");
       setCheight(saved.inputs.height||"");
-      setCage(saved.inputs.age||"0");
-      setCact(saved.inputs.act||"0");
+      setCage(saved.inputs.age ?? "");
+      setCent(saved.inputs.ent ?? "");
       setCgoal(saved.inputs.goal ?? (profile?.goal_weight?String(profile.goal_weight):""));
     }
     setEditing(true);
@@ -4800,7 +4866,7 @@ function CalcTab({weights,profile,setProfile,lang}){
             {icon:"📏", val:`${saved.inputs?.height} cm`},
             {icon:saved.inputs?.sex==="M"?"♂":"♀", val:saved.inputs?.sex==="M"?(lang==="en"?"Male":"Hombre"):(lang==="en"?"Female":"Mujer")},
             {icon:"🎂", val:ageOpts[parseInt(saved.inputs?.age||0,10)]},
-            {icon:"🏃", val:actOpts[parseInt(saved.inputs?.act||0,10)]?.split(" ")[0]},
+            {icon:"🏃", val:textoEntrenos(saved.inputs||{},lang)},
           ].map(({icon,val})=>(
             <div key={icon} style={{background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:8,padding:"4px 10px",fontSize:11,color:T.t2,fontFamily:"'DM Sans',sans-serif"}}>
               {icon} {val}
@@ -4863,14 +4929,13 @@ function CalcTab({weights,profile,setProfile,lang}){
       <Card style={{marginBottom:12}}>
         <div style={{fontSize:10,color:T.au1,textTransform:"uppercase",letterSpacing:"0.1em",fontWeight:900,marginBottom:12}}>{t("calcAge")}</div>
         <select className="gbh-select" value={cAge} onChange={e=>setCage(e.target.value)}>
+          {cAge===""&&<option value="" disabled>{lang==="en"?"Choose…":"Elige…"}</option>}
           {ageOpts.map((o,i)=><option key={i} value={String(i)}>{o}</option>)}
         </select>
       </Card>
       <Card style={{marginBottom:20}}>
         <div style={{fontSize:10,color:T.au1,textTransform:"uppercase",letterSpacing:"0.1em",fontWeight:900,marginBottom:12}}>{t("calcActivity")}</div>
-        <select className="gbh-select" value={cAct} onChange={e=>setCact(e.target.value)}>
-          {actOpts.map((o,i)=><option key={i} value={String(i)}>{o}</option>)}
-        </select>
+        <BotonesEntrenos valor={cEnt} onElegir={setCent} lang={lang}/>
       </Card>
       <button onClick={compute} disabled={!canCompute} style={{width:"100%",padding:"18px 0",borderRadius:20,border:`3px solid ${canCompute?T.g3:"rgba(255,255,255,0.08)"}`,background:canCompute?`linear-gradient(135deg,${T.g1},${T.g2})`:"rgba(255,255,255,0.08)",color:canCompute?T.t1:T.t3,fontSize:17,fontWeight:900,cursor:canCompute?"pointer":"not-allowed",fontFamily:"'Nunito',sans-serif",boxShadow:canCompute?`0 6px 0 ${T.g3}`:"none",transition:"all 0.18s",marginBottom:saved?12:0}}>
         {t("calcBtn")}
@@ -7609,15 +7674,27 @@ export function GBHApp(){
     return ()=>window.removeEventListener("gbh:fuentes",h);
   },[]);
   const tutoTapRef=useRef(false);
-  const fotoInicioRef=useRef(false);   // ¿sale el 📸 en Inicio? Lo escribe el efecto de fotoInicio (más abajo)
   const tutoIr=(p)=>{ try{ if(profile?.id) lsSet(`gbh:tuto:${profile.id}`,p); }catch{} setTutoPaso(p); };
   const tutoTerminar=()=>{ try{ if(profile?.id) lsSet(`gbh:tuto:${profile.id}`,'done'); }catch{} setTutoPaso(null); };
   // En iOS, quien no es Premium no tiene programación (vistaTienda): el tour se salta los pasos del
   // plan (B3 y B4) en vez de llevarle a una pantalla que no puede usar (7-nov-2026).
   // Desde el 11-nov el Estándar de Apple también la tiene.
   const tutoSinPlan = ES_IOS_NATIVO && profile?.plan!=='premium' && profile?.plan!=='standard';
-  const tutoPasoValido=(p)=> (tutoSinPlan && /^B[34]_/.test(p)) ? 'B5_peso' : p;
-  const tutoSeSalta=(p)=> (tutoSinPlan && /^B[34]_/.test(p)) || (p==='B1_foto' && !fotoInicioRef.current);
+  const tutoSeSalta=(p)=> p==='B1_agua' ? !tutoSinPlan
+    : p==='B2_objetivo' ? Number(profile?.target_kcal)>0
+    : /^B[34]_/.test(p) ? tutoSinPlan
+    : p==='B6_recetas' ? !tutoSinPlan
+    : p==='BA_socios' ? !esDuenoGym : false;
+  // Paso con el que se abre o se reanuda: el guardado, o el primero que le toque a esta cuenta.
+  const tutoPasoValido=(p)=>{
+    if(tutoSinPlan && /^B[34]_/.test(p)) return 'B6_recetas';
+    let j=TUTO_ORDEN.indexOf(p); if(j<0) return 'B9_cierre';
+    if(p==='B6_recetas') return p;
+    while(TUTO_ORDEN[j+1] && tutoSeSalta(TUTO_ORDEN[j])) j++;
+    return TUTO_ORDEN[j];
+  };
+  // Lo que ha hecho de verdad en el tour: es lo que enseña el cierre.
+  const tutoHecho=(k)=>{ try{ if(profile?.id){ const c=`gbh:tuto:hecho:${profile.id}`; lsSet(c,{...(lsGet(c,null)||{}),[k]:true}); } }catch{} };
   const tutoAvanzar=()=>{
     const i=TUTO_ORDEN.indexOf(tutoPaso);
     if(i<0) return;
@@ -7636,14 +7713,23 @@ export function GBHApp(){
   // Acción real completada en un hijo (PlanTab) → el paso correspondiente avanza
   const tutoEvento=(ev)=>{
     if(!tutoPaso) return;
+    if(ev==='plan_generado') tutoHecho('semana');
+    if(ev==='comida_marcada') tutoHecho('comida');
     if(ev==='plan_generado' && tutoPaso==='B3_generar') tutoAvanzar();
     // §4: si la acción real no puede ejecutarse (servidor caído, sin conexión),
-    // el paso se salta SIN romper el flujo. B3_listo y B4_* dependen del plan,
-    // así que un fallo de generación salta directo a B5 (peso).
-    else if(ev==='plan_fallo' && tutoPaso==='B3_generar') tutoIr('B5_peso');
+    // el paso se salta SIN romper el flujo: B4_* depende del plan, así que un
+    // fallo de generación salta directo al recetario.
+    else if(ev==='plan_fallo' && tutoPaso==='B3_generar') tutoIr('B6_recetas');
     else if(ev==='receta_abierta' && tutoPaso==='B4_receta') tutoAvanzar();
     else if(ev==='lista_vista' && tutoPaso==='B4_lista') tutoAvanzar();
-    else if(ev==='comida_marcada' && tutoPaso==='B4_comida') tutoAvanzar();
+    // Un respiro para que se vea la marca y su celebración; luego Plan vuelve solo al menú.
+    // Vale también si la marca antes de abrir la receta: ya sabe hacerlo, no se le pide otra vez.
+    else if(ev==='comida_marcada' && (tutoPaso==='B4_comida'||tutoPaso==='B4_receta') && !tutoTapRef.current){
+      tutoTapRef.current=true;
+      setTimeout(()=>{ tutoTapRef.current=false; setPlanVista('menu'); tutoIr('B4_lista'); },1300);
+    }
+    // Semana que aún no ha empezado: no hay comida que marcar todavía.
+    else if(ev==='dia_sin_registro' && tutoPaso==='B4_comida'){ setPlanVista('menu'); tutoAvanzar(); }
   };
   // Toque real sobre agua/pasos en Inicio → avanza (con un respiro para que
   // suene su pequeña celebración)
@@ -7658,13 +7744,13 @@ export function GBHApp(){
     try{
       const v=lsGet(`gbh:tuto:${profile.id}`,null);
       if(!v || v==='done') return;
-      if(TUTO_ORDEN.includes(v)){ setTutoPaso(tutoPasoValido(v)); return; }
+      const k=tutoClave(v); if(k){ setTutoPaso(tutoPasoValido(k)); return; }
       if(typeof v==='string' && v.startsWith('skip:')){
         const dia=lsGet(`gbh:tuto:skipday:${profile.id}`,null);
         const ofrecido=lsGet(`gbh:tuto:reofrecido:${profile.id}`,false);
         if(!ofrecido && dia && dia<toKey()){
           lsSet(`gbh:tuto:reofrecido:${profile.id}`,true);
-          setTutoReoffer(TUTO_ORDEN.includes(v.slice(5))?tutoPasoValido(v.slice(5)):'B1_agua');
+          setTutoReoffer(tutoPasoValido(tutoClave(v.slice(5))||'B1_agua'));
         }
       }
     }catch{}
@@ -7673,14 +7759,11 @@ export function GBHApp(){
   // El tour lleva de la mano: cada paso fuerza su pestaña real
   useEffect(()=>{
     if(!tutoPaso) return;
-    const destino={B1:'home',B2:'objetivo',B3:'plan',B4:'plan',B5:'peso',B6:'receta',B7:'consulta',B8:'ranking',B9:'home'}[tutoPaso.slice(0,2)];
+    const destino={B1:'home',B2:'objetivo',B3:'plan',B4:'plan',B6:'receta',BA:'afiliados',B9:'home'}[tutoPaso.slice(0,2)];
     if(destino) irA(destino);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[tutoPaso]);
   // Pasos que se completan con la acción real observada en el estado
-  useEffect(()=>{ if(tutoPaso==='B1_sueno' && tLog.sleep) tutoAvanzar();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[tutoPaso, tLog.sleep]);
   useEffect(()=>{ if(tutoPaso==='B2_objetivo' && Number(profile?.target_kcal)>0) tutoAvanzar();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[tutoPaso, profile?.target_kcal]);
@@ -8774,8 +8857,15 @@ export function GBHApp(){
       // La adopción de Bo vive AQUÍ (paso 7 del alta): el modal antiguo no vuelve
       try{ localStorage.setItem("gbh_bo_bienvenida","1"); }catch{}
       if(!fp.bo_nombre) fp={...fp,bo_nombre:np.bo_nombre};
+      // Sus calorías quedan puestas con lo que acaba de contestar (24-dic-2026). Si algo falla, la
+      // cuenta se crea igual y el tour le lleva a la calculadora (B2_objetivo).
+      const calc=calcularObjetivo({sex:d.sexo,height:String(d.altura),age:d.edad,ent:d.ent,goal:d.objetivo,currentW:w0},lang);
+      if(calc){
+        try{ await guardarObjetivo(fp,calc); }catch(e){ console.warn("[alta] objetivo sin guardar:",e); }
+        fp={...fp,...calc.perfil};
+      }
       // El tour guiado arranca en su primer paso — SOLO para esta alta nueva
-      try{ lsSet(`gbh:tuto:${fp.id}`,'B1_agua'); }catch{}
+      try{ lsSet(`gbh:tuto:${fp.id}`,ES_IOS_NATIVO?'B1_agua':calc?'B3_generar':'B2_objetivo'); }catch{}
       await enterApp(fp);
       return null;
     }catch(err){
@@ -9208,15 +9298,6 @@ export function GBHApp(){
     return ()=>{ vivo=false; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[profile?.id, tab]);
-  fotoInicioRef.current=!!fotoInicio;
-  // Tour, paso B1_foto: si el 📸 no ha salido (sin plan de pago, foto cerrada o sin red), el paso se
-  // salta solo. Se espera un poco: la respuesta del servidor puede llegar después de entrar en el paso.
-  useEffect(()=>{
-    if(tutoPaso!=='B1_foto' || fotoInicio) return;
-    const id=setTimeout(()=>{ if(!fotoInicioRef.current) tutoAvanzar(); },2500);
-    return ()=>clearTimeout(id);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[tutoPaso, fotoInicio]);
   const tomasHoy = React.useMemo(()=>{
     if(!planTomas) return null;
     const dowJS=new Date(hoyKey+"T12:00:00").getDay(); const d=String(dowJS===0?7:dowJS);
@@ -11197,50 +11278,32 @@ export function GBHApp(){
       {tutoPaso&&tutoPaso!=='B9_cierre'&&(()=>{
         const EN=lang==='en';
         const kcalObj=Number(profile?.target_kcal)||null;
-        const pesoUlt=(weights&&weights.length)?weights[weights.length-1]?.weight:null;
         const bn=boNombre||'Bo';
         const D={
-          B1_agua:{sel:'agua',tx:EN?'This is your day-to-day. Let’s start easy: have you drunk water? Tap it.':'Esto es tu día a día. Empecemos por lo fácil: ¿has bebido agua? Tócalo.'},
-          B1_pasos:{sel:'pasos',tx:EN?'Now your steps: add them as you move those legs.':'Ahora tus pasos: súmalos cuando muevas las patas.'},
-          B1_sueno:{sel:'sueno',tx:EN?'And sleep: tick it if you slept well.':'Y el sueño: márcalo si has dormido bien.'},
-          B1_foto:{sel:'foto',next:true,tx:EN?'And if you eat something that isn’t on your plan, snap your plate here: I estimate what it has and log it in your day. No need to try it now.':'Y si comes algo que no está en tu plan, hazle una foto al plato aquí: calculo lo que lleva y lo apunto en tu día. No hace falta probarlo ahora.'},
-          B1_cierre:{sel:null,next:true,tx:EN?'You don’t need to complete everything today — what matters is starting. Tomorrow this fills itself in with your real day.':'Hoy no hace falta completarlo todo — lo importante es empezar. Mañana esto se rellena solo con tu día real.'},
-          B2_objetivo:{sel:'objetivo',tx:EN?'Here, inside Progress, lives your goal. Let’s set it: fill in your details and hit calculate — I’ll handle the maths.':'Aquí, dentro de Progreso, vive tu objetivo. Vamos a ponerlo: rellena tus datos y pulsa calcular — de las cuentas me encargo yo.'},
-          B2_racha:{sel:'objetivo',racha:true,tx:(kcalObj?(EN?`${kcalObj} kcal a day to get there in about 3 months. `:`${kcalObj} kcal al día para llegar en unos 3 meses. `):'')+(EN?'Will you commit to logging a few days in a row? Pick your goal — and if you miss a day, nothing happens: that’s what pauses are for.':'¿Te comprometes a registrar unos días seguidos? Elige tu meta — y si fallas un día no pasa nada, para eso están las pausas.')},
-          B3_dieta:{sel:'plan-zona',next:true,tx:EN?'And now the big one: your first week of meals. First, how you eat: tap the card up top and pick one of the six programmes — normal, vegetarian, vegan, gluten-free, keto or weigh-in. You can change it whenever you like.':'Y ahora lo gordo: tu primera semana de comidas. Lo primero es cómo comes: toca la ficha de arriba y elige una de las seis programaciones — normal, vegetariano, vegano, sin gluten, cetogénica o descarga. Puedes cambiarla cuando quieras.'},
-          B3_alergias:{sel:'plan-zona',next:true,tx:EN?'Now scroll down to «Foods you don’t want» and add anything you dislike or are allergic to. Whatever you put there never shows up in your plan — neither the food nor any recipe that uses it.':'Ahora baja hasta «Alimentos que no quieres» y añade lo que no te guste o te dé alergia. Lo que pongas ahí no aparece nunca en tu programación: ni el alimento ni las recetas que lo llevan.'},
-          B3_generar:{sel:'plan-zona',tx:EN?'Set your calorie split and how often you cook if you like, and press GUARDAR Y GENERAR at the bottom.':'Ajusta el reparto de calorías y cuántas veces cocinas si quieres, y pulsa GUARDAR Y GENERAR abajo del todo.'},
-          B3_listo:{sel:'plan-zona',next:true,tx:EN?'Done. And if something doesn’t convince you, you can regenerate it or swap recipes for free while the trial lasts: it’s on the house.':'Hecha. Y si algo no te convence, puedes regenerarla o cambiar recetas gratis mientras dure la prueba: invita la casa.'},
-          B4_receta:{sel:'plan-zona',tx:EN?'Go into 🍽️ Daily Meals and open one of today’s recipes.':'Entra en 🍽️ Platos diarios y abre una receta de hoy.'},
-          B4_info:{sel:'plan-zona',next:true,tx:EN?'The amounts already come adjusted to YOUR portion. Some lunches and dinners come as a dish + side, or as a first and second course: you swap each part on its own. From here you can swap it for free during the trial, save it to your book or mark that you don’t like it.':'Las cantidades ya vienen ajustadas a TU ración. Algunas comidas y cenas vienen como plato + guarnición, o con primero y segundo: cada parte se cambia por separado. Desde aquí puedes cambiarla gratis durante la prueba, guardarla en tu recetario o marcar que no te gusta.'},
-          B4_lista:{sel:'plan-zona',tx:EN?'Last thing here: open the 🛒 Shopping List. It builds itself from your week — tick off ingredients as you shop.':'Y lo último de tu plan: entra en la 🛒 Lista de la compra. Se hace sola con tu semana — marca los ingredientes mientras compras.'},
-          B4_comida:{sel:'plan-zona',tx:EN?`Go back to 🍽️ Daily Meals and log today’s meal with one of the 5 states (followed · less · added · swapped · skipped). It doesn’t need to be perfect: what counts is logging what you actually did, not complying. If you ate something else, «swapped» lets you search for it${escanerDisponible()?', scan its barcode 📷':''}${fotoInicio?' or snap it 📸':''}. At the bottom, «Your day» shows the calories you have logged against your plan.`:`Vuelve atrás a 🍽️ Platos diarios y marca tu comida de hoy con uno de los 5 estados (seguida · menos · añadí · la cambié · me la salté). No hace falta que salga perfecto: lo que cuenta es registrar lo que has hecho de verdad, no cumplir. Si comiste otra cosa, «la cambié» te deja buscarla${escanerDisponible()?', escanear su código 📷':''}${fotoInicio?' o hacerle una foto 📸':''}. Abajo del todo, «Tu día» te enseña las kcal que llevas frente a tu programación.`},
-          B5_peso:{sel:null,next:true,tx:(EN?`I already have today’s weight from sign-up${pesoUlt?` (${pesoUlt} kg)`:''}. Here you’ll see the trend; up top you switch between Weight, Goal and Ranking. The scale opens on Wednesdays and at the weekend. A tip: weigh yourself always at the same time, fasted — and look at the line over several weeks, never a single day.`:`Tu peso de hoy ya lo tengo del registro${pesoUlt?` (${pesoUlt} kg)`:''}. Aquí verás la evolución; arriba cambias entre Peso, Objetivo y Ranking. La báscula se abre los miércoles y el fin de semana. Un consejo: pésate siempre a la misma hora, en ayunas — y mira la línea de varias semanas, nunca un solo día.`)},
-          B6_recetas:{sel:null,next:true,tx:(tutoSinPlan?(EN?'Here is the GBH recipe of the day, with its ingredients and how to make it; the ones you save stay in My recipe book.':'Aquí tienes la receta del día de GBH, con sus ingredientes y su preparación; las que guardes se quedan en Mi recetario.'):EN?'The whole GBH recipe book. Search, open, and save the ones you like with 📖 Save — they stay in My book.':'Todo el recetario GBH. Busca, abre, y guarda las que te gusten con 📖 Guardar — se quedan en Mi recetario.')
-            +(fotoInicio?(EN?' Your photos have their own corner, «My photo dishes»: tap ⭐ on one and I’ll turn it into a recipe.':' Tus fotos tienen su rincón, «Mis platos de fotos»: toca ⭐ en una y la convierto en receta.'):'')},
-          B7_consulta:{sel:null,next:true,tx:ES_IOS_NATIVO?(profile?.plan==='premium'
-            ?(EN?'This tab is you: your profile up top and, right below, the direct line to Alejandro: your consultation, weekly follow-up and his WhatsApp. Further down, your settings: reminders, sounds, language and PIN.':'Esta pestaña eres tú: arriba tu perfil y, justo debajo, la línea directa con Alejandro: tu consulta, el seguimiento semanal y su WhatsApp. Más abajo tienes tus ajustes: avisos, sonidos, idioma y PIN.')
-            :(EN?'This tab is you: your profile up top and, further down, your settings: reminders, sounds, language and PIN.':'Esta pestaña eres tú: arriba tu perfil y, más abajo, tus ajustes: avisos, sonidos, idioma y PIN.'))
-            :EN?'This tab is you: your profile up top and, right below, the direct line to Alejandro — the Premium side of the plan: in-person consultation, weekly follow-up and his WhatsApp. If the trial wins you over, this is where you level up. Further down, your code to invite a friend and your settings: reminders, sounds, language and PIN.':'Esta pestaña eres tú: arriba tu perfil y, justo debajo, la línea directa con Alejandro — la parte del plan Premium: consulta presencial, seguimiento semanal y su WhatsApp. Si la prueba te convence, aquí es donde se sube de nivel. Más abajo tienes tu código para invitar a un amigo y tus ajustes: avisos, sonidos, idioma y PIN.'},
-          B8_ranking:{sel:null,next:true,tx:EN?`And here, inside Progress, is the whole flock. Your ${bn} competes with its XP. No pressure — the ranking is the least of it; your week is what matters.`:`Y aquí, dentro de Progreso, el rebaño entero. Tu ${bn} compite con su XP. Sin presión — el ranking es lo de menos; tu semana es lo de más.`},
+          B1_agua:{sel:'agua',tx:EN?'Let’s start easy: have you drunk water today? Tap it.':'Empecemos por lo fácil: ¿has bebido agua hoy? Tócalo.'},
+          B2_objetivo:{sel:'objetivo',tx:EN?'First, your calories: fill this in and press calculate.':'Primero, tus calorías: rellena esto y pulsa calcular.'},
+          B3_generar:{sel:'plan-zona',tx:EN?`${kcalObj?`${kcalObj} kcal a day: that’s yours. `:''}Pick how you eat, add what you don’t want or are allergic to, and press SAVE & GENERATE.`
+                                         :`${kcalObj?`${kcalObj} kcal al día: eso es lo tuyo. `:''}Elige cómo comes, añade lo que no quieras o te dé alergia y pulsa GUARDAR Y GENERAR.`},
+          B4_receta:{sel:'toma-hoy|plan-platos|plan-zona',tx:{
+            'plan-platos':EN?'Done, your whole week! Tap here to see today’s meals.':'¡Hecha, toda tu semana! Toca aquí y verás lo de hoy.',
+            'toma-hoy':EN?'Your first meal. Tap it: recipe and exact amounts.':'Tu primer plato. Tócalo: receta y cantidades exactas.',
+            _:EN?'Open one of today’s recipes.':'Abre una receta de hoy.'}},
+          B4_comida:{sel:'toma-hoy|plan-platos|plan-zona',tx:{
+            'toma-hoy':EN?'When you eat it, log it here: ✅ and done. Try it. If you ate something else, it counts too.':'Cuando la comas, la apuntas aquí: ✅ y listo. Pruébalo. Si comiste otra cosa, también cuenta.',
+            'plan-platos':EN?'Back to today’s meals to log one.':'Vuelve a tus platos de hoy y apunta uno.',
+            _:EN?'These amounts are YOUR portion, already worked out.':'Estas cantidades son TU ración, ya calculada.'},
+            accion:{en:'plan-zona',tx:EN?'Got it, how do I log it?':'Vista, ¿cómo la apunto?',fn:()=>setPlanVista('dia')}},
+          B4_lista:{sel:'plan-lista|plan-zona',tx:EN?'Logged! Last one: your shopping, already added up.':'¡Apuntada! Lo último: tu compra, ya sumada.'},
+          B4_compra:{sel:'plan-zona',next:true,tx:EN?'Everything for your week, by section. Tick it off at the store.':'Todo lo de tu semana, por secciones. En el súper vas marcando.'},
+          B6_recetas:{sel:null,next:true,tx:tutoSinPlan?(EN?'Here is the recipe of the day, with ingredients and steps. The ones you save stay in My recipe book.':'Aquí tienes la receta del día, con ingredientes y pasos. Las que guardes se quedan en Mi recetario.')
+            :(EN?'Your week couldn’t be created right now; you can try again from Plan. Meanwhile, here is the whole recipe book.':'Tu semana no se ha podido crear ahora mismo; lo reintentas desde Plan. Mientras, aquí tienes todo el recetario.')},
+          BA_socios:{sel:null,next:true,tx:EN?'And this is your gym’s tab: share your code and here you’ll see who joins and what you earn.':'Y esta es la pestaña de tu gimnasio: comparte tu código y aquí verás quién se apunta y lo que ganas.'},
         };
         const TD=D[tutoPaso]; if(!TD) return null;
-        if(tutoPaso==='B1_foto' && !fotoInicio) return null;   // sin 📸 el paso se salta solo (efecto de B1_foto)
         return(
           <TutorialOverlay targetSel={TD.sel} texto={TD.tx} lang={lang} boNombre={bn}
             avatar={<Sheep estado="feliz" equipados={boEquipados} color={boColor} size={48}/>}
-            onSkip={tutoSaltar} onNext={TD.next?tutoAvanzar:null}>
-            {TD.racha&&(
-              <div style={{display:"flex",gap:8,marginTop:12}}>
-                {METAS_RACHA.map(nm=>(
-                  <button key={nm} onClick={()=>{ elegirMeta(nm); tutoAvanzar(); }}
-                    style={{flex:1,padding:"13px 0",borderRadius:14,border:`2px solid ${T.g1}`,background:"rgba(45,155,90,0.12)",color:T.g2,fontWeight:900,fontSize:15,cursor:"pointer",fontFamily:"'Nunito',sans-serif"}}>
-                    {nm}{lang==='en'?' d':' d'}
-                  </button>
-                ))}
-              </div>
-            )}
-          </TutorialOverlay>
+            onSkip={tutoSaltar} onNext={TD.next?tutoAvanzar:null} accion={TD.accion}/>
         );
       })()}
       {fuentesTema!==undefined&&(
@@ -11251,8 +11314,10 @@ export function GBHApp(){
           onHecho={()=>refrescarPlanRef.current?.()} onClose={()=>setCompraApple(false)}/>
       )}
       {tutoPaso==='B9_cierre'&&(
-        <TutoCierre nombre={profile?.name} boNombre={boNombre} boColor={boColor} boEquipados={boEquipados} sinPlan={tutoSinPlan}
-          lang={lang} onFin={()=>{ sfx("streakCelebration"); tutoTerminar(); }}/>
+        <TutoCierre nombre={profile?.name} boNombre={boNombre} boColor={boColor} boEquipados={boEquipados} 
+          kcal={Number(profile?.target_kcal)||null} hecho={lsGet(`gbh:tuto:hecho:${profile?.id}`,null)||{}} dueno={esDuenoGym} sinPrueba={tutoSinPlan}
+          meta={profile?.meta_racha||null}
+          lang={lang} onFin={(n)=>{ if(n) elegirMeta(n); sfx("streakCelebration"); tutoTerminar(); }}/>
       )}
       {/* Reoferta ÚNICA al día siguiente de saltar el tour */}
       {tutoReoffer&&(
@@ -11264,8 +11329,8 @@ export function GBHApp(){
             </div>
             <div style={{fontSize:12.5,color:T.t2,fontFamily:"'DM Sans',sans-serif",lineHeight:1.5,marginBottom:14}}>
               {tutoSinPlan
-                ? (lang==='en'?'Two minutes and you’ll know your way around the app.':'Dos minutos y te enseño la app.')
-                : (lang==='en'?'Two minutes and we’ll leave with your week set up.':'Dos minutos y salimos con tu semana montada.')}
+                ? (lang==='en'?'One minute and you’ll know your way around the app.':'Un minuto y te enseño la app.')
+                : (lang==='en'?'Two minutes and your week is set up.':'Dos minutos y tu semana queda montada.')}
             </div>
             <button onClick={()=>{ const pr=tutoReoffer; setTutoReoffer(null); tutoIr(pr); }}
               style={{width:"100%",padding:"13px 0",borderRadius:15,border:`2.5px solid ${T.g3}`,background:`linear-gradient(135deg,${T.g1},${T.g2})`,color:"#fff",fontSize:15,fontWeight:900,cursor:"pointer",boxShadow:`0 4px 0 ${T.g3}`,fontFamily:"'Nunito',sans-serif",marginBottom:8}}>
@@ -11570,14 +11635,15 @@ export function GBHApp(){
       {/* Banner de notificaciones push eliminado (6-ago-2026): pedía un
           permiso que ya no se usa. Los avisos internos (20:00, plan nuevo,
           racha, trial…) no necesitan banner ni permiso. */}
-      {/* Banner quiz diario — si no se ha hecho hoy */}
-      {!quizDone&&!quizBannerDismissed&&(
+      {/* Banner quiz diario — si no se ha hecho hoy. Ni este ni el de instalar salen
+          durante el tutorial: allí solo se pide una cosa cada vez (24-dic-2026). */}
+      {!tutoPaso&&!quizDone&&!quizBannerDismissed&&(
         <div style={{background:"linear-gradient(135deg,rgba(123,47,190,0.97),rgba(74,14,143,0.97))",padding:"10px 14px",display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,animation:"slideDown 0.35s ease"}}>
           <div role="button" tabIndex={0} onClick={()=>{setShowQuiz(true);setQuizBannerDismissed(true);}} style={{display:"flex",alignItems:"center",gap:10,flex:1,cursor:"pointer"}}>
             <div style={{width:38,height:38,borderRadius:11,background:"rgba(255,255,255,0.15)",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,fontSize:20}}>🧠</div>
             <div>
-              <div style={{fontSize:12,fontWeight:900,color:T.t1,fontFamily:"'Nunito',sans-serif",lineHeight:1.2}}>¡Quiz de nutrición disponible!</div>
-              <div style={{fontSize:10,color:"rgba(255,255,255,0.75)",fontFamily:"'DM Sans',sans-serif",marginTop:1}}>Responde y gana hasta +20 XP +8 💎 →</div>
+              <div style={{fontSize:12,fontWeight:900,color:T.t1,fontFamily:"'Nunito',sans-serif",lineHeight:1.2}}>{lang==='en'?'Nutrition quiz ready!':'¡Quiz de nutrición disponible!'}</div>
+              <div style={{fontSize:10,color:"rgba(255,255,255,0.75)",fontFamily:"'DM Sans',sans-serif",marginTop:1}}>{lang==='en'?'Answer and earn up to +20 XP +8 💎 →':'Responde y gana hasta +20 XP +8 💎 →'}</div>
             </div>
           </div>
           <button aria-label="Cerrar" onClick={()=>setQuizBannerDismissed(true)} style={{background:"rgba(255,255,255,0.12)",border:"1px solid rgba(255,255,255,0.2)",borderRadius:"50%",width:28,height:28,color:"rgba(255,255,255,0.6)",fontSize:14,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>✕</button>
@@ -11596,7 +11662,7 @@ export function GBHApp(){
         </div>
       )}
       {/* Banner instalación PWA — siempre visible hasta instalar o descartar */}
-      {!pwaInstalled&&!pwaDismissed&&(()=>{
+      {!tutoPaso&&!pwaInstalled&&!pwaDismissed&&(()=>{
         const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
         const isAndroid = /android/i.test(navigator.userAgent);
         const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
@@ -11608,14 +11674,14 @@ export function GBHApp(){
               <div style={{width:38,height:38,borderRadius:11,background:`linear-gradient(135deg,${T.g1},${T.g2})`,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,fontSize:20,boxShadow:`0 3px 0 ${T.g3}`}}>🐑</div>
               <div>
                 <div style={{fontSize:12,fontWeight:900,color:T.wh,fontFamily:"'Nunito',sans-serif",lineHeight:1.3}}>
-                  Instalar GBH en tu móvil
+                  {lang==='en'?'Install GBH on your phone':'Instalar GBH en tu móvil'}
                 </div>
                 <div style={{fontSize:10,color:T.t2,fontFamily:"'DM Sans',sans-serif",marginTop:1,lineHeight:1.4}}>
                   {isIOS
-                    ? "Toca Share □↑ → 'Añadir a inicio'"
+                    ? (lang==='en'?"Tap Share □↑ → 'Add to Home Screen'":"Toca Share □↑ → 'Añadir a inicio'")
                     : pwaPrompt
-                      ? "Pulsa Instalar para añadirlo sin navegador"
-                      : "Menú ⋮ → 'Añadir a pantalla de inicio'"}
+                      ? (lang==='en'?"Tap Install to use it without the browser":"Pulsa Instalar para añadirlo sin navegador")
+                      : (lang==='en'?"Menu ⋮ → 'Add to Home screen'":"Menú ⋮ → 'Añadir a pantalla de inicio'")}
                 </div>
               </div>
             </div>
@@ -11627,7 +11693,7 @@ export function GBHApp(){
                   if(outcome==="accepted")setPwaInstalled(true);
                   setPwaPrompt(null);
                 }} style={{background:T.g1,border:`2px solid ${T.g3}`,borderRadius:12,padding:"7px 14px",color:T.t1,fontWeight:900,fontSize:12,cursor:"pointer",fontFamily:"'Nunito',sans-serif",boxShadow:`0 3px 0 ${T.g3}`,whiteSpace:"nowrap"}}>
-                  Instalar
+                  {lang==='en'?'Install':'Instalar'}
                 </button>
               )}
               <button aria-label="Cerrar" onClick={()=>{setPwaDismissed(true);lsSet("gbh:pwaDismissed",Date.now());}} style={{background:"rgba(255,255,255,0.08)",border:"1px solid rgba(255,255,255,0.15)",borderRadius:"50%",width:28,height:28,color:"rgba(255,255,255,0.5)",fontSize:14,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>✕</button>
@@ -11893,7 +11959,7 @@ export function GBHApp(){
             </React.Suspense>
           )}
           {fotoInicio&&(
-            <button data-tuto="foto" onClick={()=>{ if(tutoPaso==='B1_foto'){ tutoAvanzar(); return; } abrirFotoInicio(); }} className="stagger-in" style={{animationDelay:escalon(0),width:"100%",boxSizing:"border-box",
+            <button data-tuto="foto" onClick={abrirFotoInicio} className="stagger-in" style={{animationDelay:escalon(0),width:"100%",boxSizing:"border-box",
               display:"flex",alignItems:"center",gap:14,padding:"14px 16px",marginBottom:12,borderRadius:20,cursor:"pointer",textAlign:"left",
               background:`linear-gradient(135deg,${T.g1},${T.g2})`,border:`3px solid ${T.g3}`,boxShadow:`0 6px 0 ${T.g3}`,color:T.wh}}>
               <span style={{fontSize:34,lineHeight:1}}>📸</span>
@@ -11906,7 +11972,7 @@ export function GBHApp(){
           )}
 
           <div data-tuto="sueno" className="stagger-in" style={{animationDelay:escalon(1)}}><MRow num="2" icon="🌙" label={t("sleepLabel")} done={tLog.sleep} onToggle={()=>toggleM("sleep")} xpR={5}/></div>
-          <div data-tuto="pasos" className="stagger-in" style={{animationDelay:escalon(2)}} onClickCapture={()=>tutoTapAvanza('B1_pasos')}><StepsWidget done={tLog.steps} stepCount={pasosVista} onToggle={()=>toggleM("steps")} onUpdateSteps={updSteps}
+          <div data-tuto="pasos" className="stagger-in" style={{animationDelay:escalon(2)}}><StepsWidget done={tLog.steps} stepCount={pasosVista} onToggle={()=>toggleM("steps")} onUpdateSteps={updSteps}
             movil={pasosMovil.estado==="oculto"?null:{estado:pasosMovil.estado, plataforma:pasosMovil.plataforma, lang, ocupado:pasosMovil.ocupado,
               sensor:pasosMovil.sensor, onAbrirAjustes:pasosMovil.abrirAjustes, onInstalar:pasosMovil.instalar, onReintentar:pasosMovil.reintentar}}/></div>
           <div data-tuto="agua" className="stagger-in" style={{animationDelay:escalon(3)}} onClickCapture={()=>tutoTapAvanza('B1_agua')}><HydrationWidget key={hoyKey} done={tLog.hydration} onToggle={()=>toggleM("hydration")}/></div>
@@ -12961,7 +13027,7 @@ export function GBHApp(){
             onVerSeguimiento={espejoAbrirSeguimiento}
             onClose={()=>{sfx("tap");setEspejoDia(null);}}/>
         )}
-        {tab==="plan"&&<div data-tuto="plan-zona"><React.Suspense fallback={<div style={{minHeight:240}}/>}><PlanTab onSupl={()=>setSuplAbierta(true)} profile={profile} lang={lang} hoyKey={hoyKey} setProfile={setProfile} savedRecipes={savedRecipes} setSavedRecipes={setSavedRecipes} descartadas={descartadas} setDescartadas={setDescartadas} showT={showT} sfx={sfx} t={t} setTab={irA} onMealRegistered={onMealRegistered} vistaInicial={planVista} onVistaConsumida={()=>setPlanVista(null)} onTutoEvent={tutoEvento}/></React.Suspense></div>}
+        {tab==="plan"&&<div data-tuto="plan-zona" style={{scrollMarginTop:56,paddingBottom:tutoPaso&&/^B[34]_/.test(tutoPaso)?200:0}}><React.Suspense fallback={<div style={{minHeight:240}}/>}><PlanTab onSupl={()=>setSuplAbierta(true)} profile={profile} lang={lang} hoyKey={hoyKey} setProfile={setProfile} savedRecipes={savedRecipes} setSavedRecipes={setSavedRecipes} descartadas={descartadas} setDescartadas={setDescartadas} showT={showT} sfx={sfx} t={t} setTab={irA} onMealRegistered={onMealRegistered} vistaInicial={planVista} onVistaConsumida={()=>setPlanVista(null)} onTutoEvent={tutoEvento}/></React.Suspense></div>}
         {/* «Pregúntale a Bo» desde el bocadillo de Inicio (src/PreguntaBo.jsx). Las acciones
             solo abren pestañas que ya existen; la escritura va a bo_registro sin cola (sbDirect). */}
         {boInicio&&boActivo(profile)&&<PreguntaBo T={T} Sheep={Sheep} lang={lang} pid={profile?.id}
@@ -14602,6 +14668,7 @@ export function PlanConfig({profile,lang,config,setConfig,sfx,showT,onClose,onGe
     .slice(0,MAX_RECS)
     .map(r=>({nombre:r.nombre.trim().slice(0,40),tipo:r.tipo,hora:r.hora}));
 
+  const [finosAbiertos,setFinosAbiertos]=React.useState(false);
   const total=Object.values(dist).reduce((a,b)=>a+b,0);
 
   // Flechitas ▲▼: pasos de 5, SIN auto-reparto (nada se mueve solo).
@@ -14687,6 +14754,88 @@ export function PlanConfig({profile,lang,config,setConfig,sfx,showT,onClose,onGe
     onClose&&onClose();
   }
 
+  const nSec=(normal,primera)=>primeraVez?primera:normal;
+  const secFinos=(<>
+      {/* ── Densidad calórica de las recetas (SemaforoDensidad.jsx, 1-nov-2026): botón-ficha
+            que abre a Bo de policía junto a un semáforo; verde = baja-media, ámbar = todas,
+            rojo = media-alta (los colores del semáforo del PDF). ── */}
+      <div style={{padding:'12px 16px'}}>
+        <div style={{fontFamily:FUENTE_PIXEL,fontSize:8,color:T.au1,textTransform:'uppercase',letterSpacing:'0.04em',textShadow:'1px 1px 0 #000',lineHeight:1.6,marginBottom:4}}>
+          {lang==='en'?`${nSec(2,3)} · Calorie density`:`${nSec(2,3)} · Densidad calórica`}
+        </div>
+        <div style={{fontSize:11,color:T.t3,fontFamily:"'DM Sans',sans-serif",marginBottom:10,lineHeight:1.4}}>
+          {lang==='en'
+            ?'More volume or more energy per bite: your calories stay the same.'
+            :'Más volumen o más energía por bocado: tus calorías no cambian.'}
+        </div>
+        <BotonDensidad lang={lang} T={T} valor={densidad} onAbrir={()=>{sfx&&sfx("tap");setSemaforoAbierto(true);}} />
+        {semaforoAbierto && (
+          <SemaforoDensidad lang={lang} T={T} Sheep={Sheep} profile={profile} sfx={sfx} valor={densidad}
+            onElegir={(v)=>{setDensidad(v);setSemaforoAbierto(false);}}
+            onClose={()=>setSemaforoAbierto(false)} />
+        )}
+      </div>
+
+      {/* ── Distribución calórica — tabla con flechas (sin deslizadores que se
+            muevan solos al hacer scroll) ── */}
+      <div style={{padding:'12px 16px'}}>
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:10}}>
+          <div style={{fontFamily:FUENTE_PIXEL,fontSize:8,color:T.au1,textTransform:'uppercase',letterSpacing:'0.04em',textShadow:'1px 1px 0 #000',lineHeight:1.6}}>
+            {lang==='en'?`${nSec(3,4)} · Calorie split`:`${nSec(3,4)} · Distribución de calorías`}
+          </div>
+          <PillTotal lang={lang} total={total} />
+        </div>
+        {/* Tabla con la estética del selector arcade (PlanArcade.jsx); la lógica sigue aquí. */}
+        <DistribucionKcal lang={lang} T={T} TOMAS={TOMAS} dist={dist} ajustarToma={ajustarToma}
+          kcalBase={profile?.target_kcal>0?profile.target_kcal:0}
+          onReset={()=>setDist({dist_desayuno:20,dist_almuerzo:10,dist_comida:30,dist_merienda:10,dist_cena:30})} />
+      </div>
+
+      {/* ── Patrón de repetición — ¿cuántos menús distintos a la semana? ── */}
+      <div style={{padding:'12px 16px'}}>
+        <div style={{fontFamily:FUENTE_PIXEL,fontSize:8,color:T.au1,textTransform:'uppercase',letterSpacing:'0.04em',textShadow:'1px 1px 0 #000',lineHeight:1.6,marginBottom:4}}>
+          {lang==='en'?`${nSec(4,5)} · How often do you cook?`:`${nSec(4,5)} · ¿Cuántas veces cocinas a la semana?`}
+        </div>
+        <div style={{fontSize:11,color:T.t3,fontFamily:"'DM Sans',sans-serif",marginBottom:10,lineHeight:1.4}}>
+          {lang==='en'
+            ?'Repeating meals on several days = less cooking and a cheaper shopping list.'
+            :'Repetir comidas varios días = cocinar menos y lista de la compra más barata.'}
+        </div>
+        <PatronCocina lang={lang} T={T} opciones={PATRONES_OPC} valor={patron} onChange={setPatron} sfx={sfx} />
+      </div>
+
+  </>);
+  const secAlimentos=(<>
+      {/* ── Alimentos que no quiere / alergias (PlanArcade.jsx) ── */}
+      <div style={{padding:'12px 16px'}}>
+        <div style={{fontFamily:FUENTE_PIXEL,fontSize:8,color:T.au1,textTransform:'uppercase',letterSpacing:'0.04em',textShadow:'1px 1px 0 #000',lineHeight:1.6,marginBottom:4}}>
+          {lang==='en'?`${nSec(5,2)} · Foods you don't want`:`${nSec(5,2)} · Alimentos que no quieres`}
+        </div>
+        <div style={{fontSize:11,color:T.t3,fontFamily:"'DM Sans',sans-serif",marginBottom:10,lineHeight:1.4}}>
+          {lang==='en'
+            ?'Dislikes and allergies. They are kept out of your plan: the food and every recipe that uses it.'
+            :'Lo que no te gusta y tus alergias. No aparecerán en tu programación: ni el alimento ni las recetas que lo llevan.'}
+        </div>
+        <AlimentosDescartados lang={lang} T={T} lista={descartes} onChange={setDescartes} sfx={sfx} />
+      </div>
+
+  </>);
+  const secRecordatorios=(<>
+      {/* ── Recordatorios de suplementación/medicación (opcional, máx. 3) ── */}
+      <div style={{padding:'12px 16px'}}>
+        <div style={{fontFamily:FUENTE_PIXEL,fontSize:8,color:T.au1,textTransform:'uppercase',letterSpacing:'0.04em',textShadow:'1px 1px 0 #000',lineHeight:1.6,marginBottom:4}}>
+          {lang==='en'?'6 · Supplement/medication reminders':'6 · Recordatorios de suplementación/medicación'}
+        </div>
+        <div style={{fontSize:11,color:T.t3,fontFamily:"'DM Sans',sans-serif",marginBottom:10,lineHeight:1.4}}>
+          {lang==='en'
+            ?`Optional. Up to ${MAX_RECS}: name it and set the time. Each one completed = +5 💎.`
+            :`Opcional. Hasta ${MAX_RECS}: ponles nombre y hora. Cada uno completado = +5 💎.`}
+        </div>
+        <Recordatorios lang={lang} T={T} recs={recs} setRecs={setRecs} max={MAX_RECS} horaOk={horaOk}
+          iconos={SUPL_IC} aMedias={recsAMedias} sfx={sfx} />
+      </div>
+  </>);
+
   return(
     <div style={{paddingBottom:24}}>
       <CabeceraPlan lang={lang} primeraVez={primeraVez} />
@@ -14708,80 +14857,20 @@ export function PlanConfig({profile,lang,config,setConfig,sfx,showT,onClose,onGe
         )}
       </div>
 
-      {/* ── Densidad calórica de las recetas (SemaforoDensidad.jsx, 1-nov-2026): botón-ficha
-            que abre a Bo de policía junto a un semáforo; verde = baja-media, ámbar = todas,
-            rojo = media-alta (los colores del semáforo del PDF). ── */}
-      <div style={{padding:'12px 16px'}}>
-        <div style={{fontFamily:FUENTE_PIXEL,fontSize:8,color:T.au1,textTransform:'uppercase',letterSpacing:'0.04em',textShadow:'1px 1px 0 #000',lineHeight:1.6,marginBottom:4}}>
-          {lang==='en'?'2 · Calorie density':'2 · Densidad calórica'}
+      {/* La primera vez, solo las dos cosas que nadie más puede decidir: cómo come y qué no quiere
+            (24-dic-2026). Lo demás ya lleva un valor que funciona y queda en «Ajustes finos». */}
+      {primeraVez&&secAlimentos}
+      {primeraVez&&(
+        <div style={{padding:'4px 16px 12px'}}>
+          <button data-ajustes-finos aria-expanded={finosAbiertos} onClick={()=>{sfx&&sfx("tap");setFinosAbiertos(v=>!v);}}
+            style={{width:'100%',minHeight:48,borderRadius:14,border:'1.5px solid rgba(255,255,255,0.18)',background:'none',color:T.t2,fontSize:14,fontWeight:800,cursor:'pointer',fontFamily:"'Nunito',sans-serif"}}>
+            {lang==='en'?'Fine-tuning (optional)':'Ajustes finos (opcional)'} {finosAbiertos?'▴':'▾'}
+          </button>
         </div>
-        <div style={{fontSize:11,color:T.t3,fontFamily:"'DM Sans',sans-serif",marginBottom:10,lineHeight:1.4}}>
-          {lang==='en'
-            ?'More volume or more energy per bite: your calories stay the same.'
-            :'Más volumen o más energía por bocado: tus calorías no cambian.'}
-        </div>
-        <BotonDensidad lang={lang} T={T} valor={densidad} onAbrir={()=>{sfx&&sfx("tap");setSemaforoAbierto(true);}} />
-        {semaforoAbierto && (
-          <SemaforoDensidad lang={lang} T={T} Sheep={Sheep} profile={profile} sfx={sfx} valor={densidad}
-            onElegir={(v)=>{setDensidad(v);setSemaforoAbierto(false);}}
-            onClose={()=>setSemaforoAbierto(false)} />
-        )}
-      </div>
-
-      {/* ── Distribución calórica — tabla con flechas (sin deslizadores que se
-            muevan solos al hacer scroll) ── */}
-      <div style={{padding:'12px 16px'}}>
-        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:10}}>
-          <div style={{fontFamily:FUENTE_PIXEL,fontSize:8,color:T.au1,textTransform:'uppercase',letterSpacing:'0.04em',textShadow:'1px 1px 0 #000',lineHeight:1.6}}>
-            {lang==='en'?'3 · Calorie split':'3 · Distribución de calorías'}
-          </div>
-          <PillTotal lang={lang} total={total} />
-        </div>
-        {/* Tabla con la estética del selector arcade (PlanArcade.jsx); la lógica sigue aquí. */}
-        <DistribucionKcal lang={lang} T={T} TOMAS={TOMAS} dist={dist} ajustarToma={ajustarToma}
-          kcalBase={profile?.target_kcal>0?profile.target_kcal:0}
-          onReset={()=>setDist({dist_desayuno:20,dist_almuerzo:10,dist_comida:30,dist_merienda:10,dist_cena:30})} />
-      </div>
-
-      {/* ── Patrón de repetición — ¿cuántos menús distintos a la semana? ── */}
-      <div style={{padding:'12px 16px'}}>
-        <div style={{fontFamily:FUENTE_PIXEL,fontSize:8,color:T.au1,textTransform:'uppercase',letterSpacing:'0.04em',textShadow:'1px 1px 0 #000',lineHeight:1.6,marginBottom:4}}>
-          {lang==='en'?'4 · How often do you cook?':'4 · ¿Cuántas veces cocinas a la semana?'}
-        </div>
-        <div style={{fontSize:11,color:T.t3,fontFamily:"'DM Sans',sans-serif",marginBottom:10,lineHeight:1.4}}>
-          {lang==='en'
-            ?'Repeating meals on several days = less cooking and a cheaper shopping list.'
-            :'Repetir comidas varios días = cocinar menos y lista de la compra más barata.'}
-        </div>
-        <PatronCocina lang={lang} T={T} opciones={PATRONES_OPC} valor={patron} onChange={setPatron} sfx={sfx} />
-      </div>
-
-      {/* ── Alimentos que no quiere / alergias (PlanArcade.jsx) ── */}
-      <div style={{padding:'12px 16px'}}>
-        <div style={{fontFamily:FUENTE_PIXEL,fontSize:8,color:T.au1,textTransform:'uppercase',letterSpacing:'0.04em',textShadow:'1px 1px 0 #000',lineHeight:1.6,marginBottom:4}}>
-          {lang==='en'?"5 · Foods you don't want":'5 · Alimentos que no quieres'}
-        </div>
-        <div style={{fontSize:11,color:T.t3,fontFamily:"'DM Sans',sans-serif",marginBottom:10,lineHeight:1.4}}>
-          {lang==='en'
-            ?'Dislikes and allergies. They are kept out of your plan: the food and every recipe that uses it.'
-            :'Lo que no te gusta y tus alergias. No aparecerán en tu programación: ni el alimento ni las recetas que lo llevan.'}
-        </div>
-        <AlimentosDescartados lang={lang} T={T} lista={descartes} onChange={setDescartes} sfx={sfx} />
-      </div>
-
-      {/* ── Recordatorios de suplementación/medicación (opcional, máx. 3) ── */}
-      <div style={{padding:'12px 16px'}}>
-        <div style={{fontFamily:FUENTE_PIXEL,fontSize:8,color:T.au1,textTransform:'uppercase',letterSpacing:'0.04em',textShadow:'1px 1px 0 #000',lineHeight:1.6,marginBottom:4}}>
-          {lang==='en'?'6 · Supplement/medication reminders':'6 · Recordatorios de suplementación/medicación'}
-        </div>
-        <div style={{fontSize:11,color:T.t3,fontFamily:"'DM Sans',sans-serif",marginBottom:10,lineHeight:1.4}}>
-          {lang==='en'
-            ?`Optional. Up to ${MAX_RECS}: name it and set the time. Each one completed = +5 💎.`
-            :`Opcional. Hasta ${MAX_RECS}: ponles nombre y hora. Cada uno completado = +5 💎.`}
-        </div>
-        <Recordatorios lang={lang} T={T} recs={recs} setRecs={setRecs} max={MAX_RECS} horaOk={horaOk}
-          iconos={SUPL_IC} aMedias={recsAMedias} sfx={sfx} />
-      </div>
+      )}
+      {(!primeraVez||finosAbiertos)&&secFinos}
+      {!primeraVez&&secAlimentos}
+      {(!primeraVez||finosAbiertos)&&secRecordatorios}
 
       <BotonesGuardar lang={lang} T={T} onGuardar={guardar} guardando={guardando} total={total} aMedias={recsAMedias}
         generaAlGuardar={!!onGenerar} primeraVez={primeraVez} onCancelar={onClose} sfx={sfx} />

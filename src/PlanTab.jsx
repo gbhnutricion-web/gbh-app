@@ -41,6 +41,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
     if(vistaInicial){
       if(typeof vistaInicial==='object'){ setView('daily'); setBoNav({dia:vistaInicial.dia, toma:vistaInicial.toma, bo:vistaInicial.bo||null, foto:vistaInicial.foto||null}); }
       else if(vistaInicial==='config'){ if(isStandard) setConfigView(true); }
+      else if(vistaInicial==='menu'||vistaInicial==='dia'){ setOpenToma(null); setTomaReceta(null); setTomaMenu(null); setView(vistaInicial==='dia'?'daily':null); }   // tour: vuelve solo
       else setView(vistaInicial);
       onVistaConsumida&&onVistaConsumida(); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -248,7 +249,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
     // quedan todas las tomas del día registradas, completa la misión de dieta (racha).
     if(toma && typeof onMealRegistered==='function') onMealRegistered(dateKey, meals);
   };
-  const setEstadoComida = (toma,estado)=>{ if(!puedeRegistrar) return; const seSetea = regDia[selDateKey]?.meals?.[toma]!==estado; persistDia(selDateKey,{toma,estado}); sfx&&sfx('step'); onTutoEvent&&onTutoEvent('comida_marcada');
+  const setEstadoComida = (toma,estado)=>{ if(!puedeRegistrar) return; const seSetea = regDia[selDateKey]?.meals?.[toma]!==estado; persistDia(selDateKey,{toma,estado}); sfx&&sfx('step'); if(estado!=='fuera'&&estado!=='anadida') onTutoEvent&&onTutoEvent('comida_marcada');   // con hoja, avisa al cerrarla
     if(seSetea&&estado==='fuera') setHoja({toma,modo:'sustituir'}); else if(seSetea&&estado==='anadida') setHoja({toma,modo:'anadir'});   // al marcar: 🔄 pregunta qué comiste en vez de la receta; ➕ qué añadiste (las dos se cierran con «Ahora no»)
     if(seSetea&&boActivo(profile)) avisoBoMomento(estado); };
   // «Pregúntale a Bo»: al marcar ⏭️ o 🔄, el texto FIRMADO de ese momento, una vez al día (hoyKey,
@@ -267,6 +268,15 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
   // Kcal reales (fase 2): la hoja «¿Qué comiste?» — 'sustituir' (la cambié / comí fuera) o 'extras' (sobre cualquier estado).
   // Los ítems viajan con sus números dentro; el total se recalcula aquí con sumaItems y se guarda en meals_real[toma].
   const [hoja,setHoja] = React.useState(null);                 // {toma, modo} | null
+  // Tour: la comida marcada con hoja («¿Qué comiste?») cuenta al cerrarla, no antes; y si la semana
+  // aún no ha empezado no hay nada que marcar.
+  const hojaAntes = React.useRef(null);
+  React.useEffect(()=>{ if(hojaAntes.current&&!hoja) onTutoEvent&&onTutoEvent('comida_marcada'); hojaAntes.current=hoja;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[hoja]);
+  React.useEffect(()=>{ if(view==='daily'&&!openToma&&!puedeRegistrar) onTutoEvent&&onTutoEvent('dia_sin_registro');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[view,openToma,puedeRegistrar]);
   // 🕘 «Lo de siempre» (anexo 10 de MAESTRO-2026-1685): las 4 últimas semanas de meals_real, del servidor y,
   // detrás, de la caché local (si no hay red); src/loDeSiempre.js elige y ordena. Solo lee.
   const cargarRecientes = async ()=>{
@@ -1386,12 +1396,12 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
           <div style={{flex:1}}><div style={{fontWeight:900,fontSize:16,color:T.t1,marginBottom:4,fontFamily:"'Nunito',sans-serif"}}>{lang==='en'?'Plan & Recipes':'Plan y recetas'}</div><div style={{fontSize:12,color:T.t2,fontFamily:"'DM Sans',sans-serif",lineHeight:1.5}}>{lang==='en'?'Your week at a glance, recipes and progress (PDF)':'Tu semana de un vistazo, recetas y tu progreso (PDF)'}</div></div>
           <div style={{color:T.au1,fontSize:20,flexShrink:0}}>›</div>
         </button>
-        <button onClick={()=>setView('daily')} style={{background:'rgba(100,181,246,0.12)',border:'2px solid rgba(100,181,246,0.3)',borderRadius:20,padding:'20px 20px',textAlign:'left',cursor:'pointer',display:'flex',alignItems:'center',gap:16,boxShadow:'0 4px 0 rgba(0,0,0,0.3)'}}>
+        <button data-tuto="plan-platos" onClick={()=>setView('daily')} style={{background:'rgba(100,181,246,0.12)',border:'2px solid rgba(100,181,246,0.3)',borderRadius:20,padding:'20px 20px',textAlign:'left',cursor:'pointer',display:'flex',alignItems:'center',gap:16,boxShadow:'0 4px 0 rgba(0,0,0,0.3)'}}>
           <div style={{fontSize:40,flexShrink:0}}>🍽️</div>
           <div style={{flex:1}}><div style={{fontWeight:900,fontSize:16,color:T.t1,marginBottom:4,fontFamily:"'Nunito',sans-serif"}}>{lang==='en'?'Daily Meals':'Platos diarios'}</div><div style={{fontSize:12,color:T.t2,fontFamily:"'DM Sans',sans-serif",lineHeight:1.5}}>{lang==='en'?'Your meals for today with full recipe details':'Tus platos de hoy con receta e ingredientes'}</div></div>
           <div style={{color:T.platos,fontSize:20,flexShrink:0}}>›</div>
         </button>
-        <button onClick={()=>setView('lista')} style={{background:'rgba(255,140,60,0.10)',border:'2px solid rgba(255,140,60,0.32)',borderRadius:20,padding:'20px 20px',textAlign:'left',cursor:'pointer',display:'flex',alignItems:'center',gap:16,boxShadow:'0 4px 0 rgba(0,0,0,0.3)'}}>
+        <button data-tuto="plan-lista" onClick={()=>setView('lista')} style={{background:'rgba(255,140,60,0.10)',border:'2px solid rgba(255,140,60,0.32)',borderRadius:20,padding:'20px 20px',textAlign:'left',cursor:'pointer',display:'flex',alignItems:'center',gap:16,boxShadow:'0 4px 0 rgba(0,0,0,0.3)'}}>
           <div style={{fontSize:40,flexShrink:0}}>🛒</div>
           <div style={{flex:1}}><div style={{fontWeight:900,fontSize:16,color:T.t1,marginBottom:4,fontFamily:"'Nunito',sans-serif"}}>{lang==='en'?'Shopping List':'Lista de la compra'}</div><div style={{fontSize:12,color:T.t2,fontFamily:"'DM Sans',sans-serif",lineHeight:1.5}}>{lang==='en'?'Tick off ingredients as you shop':'Marca los ingredientes mientras compras'}</div></div>
           <div style={{color:T.compra,fontSize:20,flexShrink:0}}>›</div>
@@ -1657,6 +1667,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
             const suplEn=(tras)=>!mostrarSupl?null:
               suplHoy.filter(it=>suplTrasToma(it.hora)===tras && !suplHechos[it.nombre])
                      .map(it=><SuplBtn key={it.nombre} it={it}/>);
+            const tomaTour=PLAN_TOMAS.find(x=>planJ?.[x]?.[String(selDay)]?.Nombre_Receta);   // la que ilumina el tour
             return(<>
           {suplEn('')}
           {PLAN_TOMAS.map(toma=>{
@@ -1664,7 +1675,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
             const hasMeal=!!meal?.Nombre_Receta;
             const mostrarChips=hasMeal&&puedeRegistrar;
             const estado=regDia[selDateKey]?.meals?.[toma];
-            return(<React.Fragment key={toma}><div key={toma}>
+            return(<React.Fragment key={toma}><div key={toma} data-tuto={toma===tomaTour?'toma-hoy':undefined}>
               <button onClick={()=>hasMeal&&abrirToma(toma)} disabled={!hasMeal} style={{width:'100%',boxSizing:'border-box',background:hasMeal?(PLAN_TIPO_BG[meal?.Tipo]||'rgba(255,255,255,0.06)'):'rgba(255,255,255,0.04)',border:hasMeal?'1.5px solid rgba(255,255,255,0.12)':'1.5px solid rgba(255,255,255,0.05)',borderRadius:mostrarChips?'16px 16px 0 0':16,padding:'14px 16px',textAlign:'left',cursor:hasMeal?'pointer':'default',display:'flex',alignItems:'center',gap:12,transition:'all 0.2s'}}>
                 <div style={{fontSize:26,width:44,height:44,display:'flex',alignItems:'center',justifyContent:'center',borderRadius:14,background:'rgba(255,255,255,0.06)',flexShrink:0}}>{PLAN_TOMA_IC[toma]||'🍴'}</div>
                 <div style={{flex:1,minWidth:0}}>
@@ -1728,6 +1739,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
           <TuDia T={T} lang={lang} planJ={planJ} dia={selDay} meals={regDia[selDateKey]?.meals} real={realDia}
                  tomas={PLAN_TOMAS} activo={puedeRegistrar} kcalVisible={profile?.kcal_visible!==false}
                  diaNombre={PLAN_DIAS_F[selDay-1]} semana={plan?.semana} onCuantificar={(toma)=>abrirHoja(toma,'sustituir')}/>
+          {hoja&&<span data-tuto-pausa="" hidden/>}
           {hoja&&<QueComiste T={T} lang={lang} toma={hoja.toma} modo={hoja.modo} estado={regDia[selDateKey]?.meals?.[hoja.toma]}
                  cargarRecetas={cargarRecetasCache} nutri={_NUTRI_ING}
                  inicial={hoja.modo==='extras'?(realDia[hoja.toma]?.extras||[]):(realDia[hoja.toma]?.items||[])}

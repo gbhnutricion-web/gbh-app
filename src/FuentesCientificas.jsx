@@ -19,8 +19,8 @@ const TEMAS = [
     id: "energia", icono: "🔥",
     titulo: { es: "Calorías y objetivo de peso", en: "Calories and weight goal" },
     que: {
-      es: "El metabolismo basal se calcula con la ecuación de Mifflin-St Jeor y se multiplica por tu nivel de actividad. El ajuste para llegar a tu peso objetivo es aproximado, y la app no baja nunca de 1.200 kcal al día en mujeres ni de 1.500 en hombres.",
-      en: "Basal metabolism uses the Mifflin-St Jeor equation, multiplied by your activity level. The adjustment to reach your goal weight is approximate, and the app never goes below 1,200 kcal a day for women or 1,500 for men.",
+      es: "El metabolismo basal se calcula con la ecuación de Mifflin-St Jeor y se multiplica por un factor que depende de cuántas veces entrenas a la semana. El ajuste para llegar a tu peso objetivo es aproximado, y la app no baja nunca de 1.200 kcal al día en mujeres ni de 1.500 en hombres.",
+      en: "Basal metabolism uses the Mifflin-St Jeor equation, multiplied by a factor that depends on how many times you train per week. The adjustment to reach your goal weight is approximate, and the app never goes below 1,200 kcal a day for women or 1,500 for men.",
     },
     refs: [
       { t: "Mifflin MD, St Jeor ST, Hill LA, et al. A new predictive equation for resting energy expenditure in healthy individuals. Am J Clin Nutr. 1990;51(2):241-247.", u: "https://doi.org/10.1093/ajcn/51.2.241" },
