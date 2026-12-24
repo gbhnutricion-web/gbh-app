@@ -71,6 +71,8 @@ import { usePasosMovil } from "./usePasosMovil";                            // p
 import { FilaPasosMovil } from "./PasosMovil";
 import { DistribucionKcal, AlimentosDescartados, leerDescartes, escribirDescartes, BannerSemanaNueva,
          CabeceraPlan, PillTotal, PatronCocina, Recordatorios, BotonesGuardar, FUENTE_PIXEL } from "./PlanArcade";
+import { hechos, elegirConsejo, unirVistos } from "./consejosBo";                 // consejos de la oveja: uno al día, una vez cada uno (24-dic-2026)
+import { ConsejoBo } from "./ConsejoBo.jsx";
 import { PreguntaBo, BoMomento } from "./PreguntaBo";                     // «Pregúntale a Bo», fase 1 sin IA (2-oct-2026, BRIEF_pregunta_a_bo.md): interruptor profiles.bo_activo
 import { boActivo, planBo, filaMomento, textoTema, firmaTema, momentoVisto, marcarMomentoVisto, enPrimeraSemana, contieneIngrediente } from "./boLogica";
 
@@ -4752,6 +4754,21 @@ function guardarObjetivo(profile,{res,perfil}){
   return sbReq("PATCH",`profiles?id=eq.${id}`,perfil);
 }
 
+/** Tras aceptar un ajuste por su peso (AvisoPeso.jsx): la base ya tiene las kcal nuevas; aquí se ponen
+    al día el perfil y el «calc» de este móvil, que solo vale si coincide con profiles.target_kcal.
+    `base` son las kcal de su objetivo sin ajustar. Devuelve el perfil nuevo. */
+export function guardarKcalAjustadas(profile,kcal,base){
+  const id=profile.id, perfil={...profile,target_kcal:kcal};
+  lsSet(`gbh:p:${id}`,perfil);
+  const calc=lsGet(`gbh:calc:saved:${id}`,null);
+  if(calc?.tdee){
+    const nuevo={...calc,target:kcal,adj:calc.tdee-kcal,base:kcal===base?null:base};
+    lsSet(`gbh:calc:saved:${id}`,nuevo);
+    patchWeeklyState(id,mergeWeeklyState(id,{calc:nuevo}));
+  }
+  return perfil;
+}
+
 /** «¿Cuántas veces entrenas a la semana?» — de 0 a 8+, un toque. */
 function BotonesEntrenos({valor,onElegir,lang}){
   const EN=lang==="en";
@@ -4848,6 +4865,11 @@ function CalcTab({weights,profile,setProfile,lang}){
             <span style={{fontSize:13,fontWeight:900,color:saved.loseGain==="deficit"?"#FF8080":T.g2}}>
               {saved.loseGain==="deficit"?"▼":"▲"} {Math.abs(saved.adj)} kcal {t(`calc${saved.loseGain.charAt(0).toUpperCase()+saved.loseGain.slice(1)}`)}
             </span>
+          </div>
+        )}
+        {saved.base&&saved.base!==saved.target&&(
+          <div style={{marginTop:12,fontSize:13,color:T.t2,lineHeight:1.5,fontFamily:"'DM Sans',sans-serif"}}>
+            {lang==="en"?`Adjusted for how your weight is going. Usually: ${saved.base.toLocaleString()} kcal`:`Ajustadas según va tu peso. Las de siempre: ${saved.base.toLocaleString()} kcal`}
           </div>
         )}
       </div>
@@ -9767,6 +9789,124 @@ export function GBHApp(){
     setProfile(prev=>{ if(!prev) return prev; const u={...prev, pasos_movil:nuevo}; lsSet(`gbh:p:${u.id}`,u); return u; });
     sbReq("PATCH",`profiles?id=eq.${id}`,{pasos_movil:nuevo});
   },[profile?.id]);
+  // ── Los consejos de la oveja (24-dic-2026, orden de Alejandro) ─────────────
+  // Uno al día como mucho y cada uno UNA vez en la vida. Qué toca lo decide consejosBo.js; aquí solo se
+  // junta lo que sabe la pantalla y se espera a que Inicio lleve unos segundos en calma. Cede ante
+  // cualquier otro pop-up: si hoy ya ha salido uno de la app, la oveja se calla hasta mañana.
+  const [consejo,setConsejo]=useState(null);
+  const consejoBloqueoRef=useRef(false);
+  consejoBloqueoRef.current=!!(tutoPaso||tutoReoffer||pinPrompt||compraApple||fuentesTema!==undefined||suplAbierta||cafeinaAbierta||creatinaAbierta
+    ||zonaJuego||panelBo||showChallenges||showQuiz||showRuleta||showChest||showWeekChest||rewardsOpen||streakAnim||missionsAnim||levelUpAnim
+    ||avisoNuevoPlan||avisoRegistro||avisoSupl||avisoTrial||hitoCard||avisoVictoria||avisoRacha||metaAsk||metaLograda||espejoDia||refCard
+    ||showAvisos||showPhotoPicker||boInicio||fotoHoja);
+  const otroPopupHoy=!!(avisoNuevoPlan||avisoRegistro||avisoTrial||hitoCard||avisoRacha||avisoVictoria||metaAsk||metaLograda||refCard||espejoDia);
+  useEffect(()=>{ if(profile?.id&&otroPopupHoy) lsSet(`gbh:consejodia:${profile.id}`,toKey()); },[profile?.id,otroPopupHoy]);
+  // Lo que solo sabe la base: si ya vinculó a su pareja, si ya se mide y si ya ha jugado. Mientras no conteste (o si
+  // falla) cuenta como que sí: la app no pregunta lo que ya sabe.
+  const usoRealRef=useRef({});
+  useEffect(()=>{
+    const id=profile?.id; if(!id||screen!=="main") return;
+    usoRealRef.current={id};
+    const hay=(k,q)=>sbReq("GET",q+"&limit=1").then(f=>{ if(Array.isArray(f)&&usoRealRef.current.id===id) usoRealRef.current[k]=f.length>0; }).catch(()=>{});
+    hay("pareja",`couple_links?select=id&estado=in.(pendiente,aceptado)&or=(de_id.eq.${id},a_id.eq.${id})`);
+    hay("medidas",`body_measurements?select=fecha&profile_id=eq.${id}`);
+    hay("juego",`juego_partidas?select=fecha&profile_id=eq.${id}`);
+  },[profile?.id,screen]);
+  const consejoCtx=()=>{
+    const id=profile.id, hoy=toKey(), ahora=new Date(), usoReal=usoRealRef.current.id===id?usoRealRef.current:{};
+    const ay=new Date(); ay.setDate(ay.getDate()-1);
+    const la=logs.find(l=>l.date===toKey(ay));
+    const nac=lsGet(`gbh:alta:fecha:${id}`,null)||Date.parse(profile.created_at||"");
+    const gen=planFechaGen?Date.parse(planFechaGen):NaN;
+    const claves=[]; try{ for(let i=0;i<localStorage.length;i++) claves.push(localStorage.key(i)); }catch{}
+    const hay=(p)=>claves.some(k=>k.startsWith(p));
+    return { ...hechos({hoy,logs,weights,profile}),
+      plan:profile.plan==="premium"||profile.plan==="standard"?profile.plan:"free",
+      tienePlan:!!planFechaGen, planDeEstaSemana:!isNaN(gen)&&(Date.now()-gen)<8*864e5,
+      ayerVacio:!(la&&(la.diet||Object.keys(la.meals||{}).length)), diaSemana:ahora.getDay()||7,
+      targetKcal:Number(profile.target_kcal)||0, hoySePesa:esDiaDeMedicion(ahora), proximoPeso:proximoDiaMedicion(ahora,lang),
+      sexo:profile.sex, gemas:gems, racha:streak, escudos:profile.shields||0, nombreBo:boNombre, nativo:ES_NATIVO, ios:ES_IOS_NATIVO,
+      foto:!!fotoInicio, escaner:escanerDisponible(), supl:true, dueno:esDuenoGym, codigoAmigo:!!profile.referral_code, esPrueba:trialDiasRest!=null&&trialDiasRest>0,
+      quizHoy:!!quizDone, ruletaHoy:!!ruletaDone,
+      diasDesdeAlta:nac&&!isNaN(nac)?Math.floor((Date.now()-nac)/864e5):99,
+      usa:{ avisos:!!(avisosOn||profile.avisos_activos), lista:hay(`gbh:listacompra3:${id}:`), pasos:profile.pasos_movil_activo===true,
+        medidas:usoReal.medidas!==false, guardadas:!!(savedRecipes&&savedRecipes.length), foto:platosFoto.length>0,
+        cafeina:hay(`gbh:cafeina:${id}`), creatina:hay(`gbh:creatina:${id}`), ciclo:!!profile.ciclo_retencion,
+        quiz:logs.some(l=>l.quiz_done), ruleta:logs.some(l=>l.ruleta_done),
+        desafios:claves.some(k=>k.startsWith("gbh:challenges:")&&(lsGet(k,[])||[]).length>0),
+        juego:usoReal.juego!==false, bo:boNombre!=="Bo"||(boEquipados||[]).length>0||!["blanca","blanco",null,undefined].includes(boColor),
+        gym:!!lsGet(`gbh:migym:${id}`,null)?.gimnasio, pareja:usoReal.pareja!==false },
+      puedeGym:lsGet(`gbh:migym:${id}`,null)?.puede===true };
+  };
+  const consejoCtxRef=useRef(null); consejoCtxRef.current=consejoCtx;
+  // Para no preguntarle «¿vienes de un gimnasio?» a quien ya es socio de uno: se mira una vez por móvil.
+  useEffect(()=>{
+    const id=profile?.id; if(!id||screen!=="main"||lsGet(`gbh:migym:${id}`,null)) return;
+    sbPinRpc("gbh_gimnasio_socio_mio",{p_profile:id}).then(r=>{ if(r&&r.ok) lsSet(`gbh:migym:${id}`,{gimnasio:r.gimnasio||null,puede:!!r.puede}); }).catch(()=>{});
+  },[profile?.id,screen]);
+  const consejosVistos=(id)=>unirVistos((lsGet(WSTATE_KEY(id),{})||{}).consejos, lsGet(`gbh:consejos:${id}`,{}));
+  useEffect(()=>{
+    if(!profile?.id||screen!=="main"||tab!=="home"||consejo) return;
+    const id=profile.id;
+    if(lsGet(`gbh:consejodia:${id}`,"")===toKey()) return;
+    let tm=null, vueltas=0;
+    const mirar=()=>{
+      try{
+        const tuto=lsGet(`gbh:tuto:${id}`,null);
+        if(typeof tuto==="string"&&tuto!=="done"&&!tuto.startsWith("skip")) return;     // tutorial a medias
+        if(lsGet(`gbh:consejodia:${id}`,"")===toKey()) return;
+        // Algo abierto (o la pantalla en segundo plano): se vuelve a mirar, sin gastar el día.
+        if(consejoBloqueoRef.current||document.hidden){ if(++vueltas<20) tm=setTimeout(mirar,4000); return; }
+        const c=elegirConsejo(consejoCtxRef.current(),{vistos:consejosVistos(id),ultimoDia:"",hoy:toKey(),lang});
+        if(!c) return;
+        lsSet(`gbh:consejodia:${id}`,toKey());
+        setConsejo(c);
+      }catch(e){ console.warn("consejo:",e); }
+    };
+    tm=setTimeout(mirar,4000);
+    return ()=>clearTimeout(tm);
+  // logs y weights a propósito: cada llegada del servidor reinicia la espera y se decide con datos frescos
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[profile?.id,screen,tab,logs,weights,planFechaGen,lang,consejo]);
+  const cerrarConsejo=(c)=>{
+    setConsejo(null); sfx("tap");
+    const id=profile?.id; if(!id) return;
+    const v={...consejosVistos(id),[c.id]:toKey()};
+    lsSet(`gbh:consejos:${id}`,v);
+    patchWeeklyState(id,mergeWeeklyState(id,{consejos:v}));
+  };
+  // Lleva hasta un trozo de pantalla que quizá aún se está cargando.
+  const desplazarA=(sel)=>{ let n=0; const ir=()=>{ const e=document.querySelector(sel);
+    if(e) e.scrollIntoView({behavior:REDUCED_MOTION?"auto":"smooth",block:"center"}); else if(++n<20) setTimeout(ir,150); }; setTimeout(ir,120); };
+  // Y si es una tarjeta plegada, la abre.
+  const abrirAncla=(sel)=>{ let n=0; const ir=()=>{ const b=document.querySelector(`${sel} button[aria-expanded]`);
+    if(b){ if(b.getAttribute("aria-expanded")==="false") b.click(); desplazarA(sel); } else if(++n<20) setTimeout(ir,150); }; setTimeout(ir,300); };
+  const irDesdeConsejo=(c)=>{
+    cerrarConsejo(c);
+    const d=c.dest||"";
+    if(d==="plan") setTab("plan");
+    else if(d==="plan:ayer"){ const a=new Date(); a.setDate(a.getDate()-1); setTab("plan"); setPlanVista({dia:a.getDay()||7}); }
+    else if(d.startsWith("plan:")){ setTab("plan"); setPlanVista(d.slice(5)); }
+    else if(d==="peso"||d==="objetivo"){ setMedidasVista("peso"); irA(d); }
+    else if(d==="medidas"){ irA("peso"); setMedidasVista("cuerpo"); }
+    else if(d==="ciclo"){ setMedidasVista("peso"); irA("peso"); desplazarA('[data-consejo="ciclo"]'); }
+    else if(d==="ranking"||d==="ranking:gym"){ setRankAmbito(d==="ranking"?"global":"gym"); irA("ranking"); }
+    else if(d==="pausa"){ setPausaOpen(true); desplazarA('[data-consejo="pausa"]'); }
+    else if(d==="home:pasos") desplazarA('[data-tuto="pasos"]');
+    else if(d==="avisos") setShowAvisos(true);
+    else if(d==="foto") abrirFotoInicio();
+    else if(d==="cafeina") setCafeinaAbierta(true);
+    else if(d==="creatina") abrirCreatina();
+    else if(d==="quiz") setShowQuiz(true);
+    else if(d==="ruleta") setShowRuleta(true);
+    else if(d==="desafios") setShowChallenges(true);
+    else if(d==="juego"){ cargarPartidasHoy(); setZonaJuego(true); }
+    else if(d==="bo") setPanelBo(true);
+    else if(d==="perfil"){ setShowPhotoPicker(true); desplazarA('[data-consejo="gimnasio"]'); }
+    else if(d==="pareja"||d==="invitar"){ setTab("tu"); abrirAncla(`[data-consejo="${d}"]`); }
+    else if(d==="fuentes") setFuentesTema(null);
+    else if(["receta","tu","afiliados"].includes(d)) setTab(d);
+  };
   const pasosMovil=usePasosMovil({
     nativo:ES_NATIVO, activo:profile?.pasos_movil_activo===true, perfilId:profile?.id||null, hoyKey,
     puedePedir: tab==="home" && !tutoPaso && !pinPrompt && !avisosTarjeta && !showAvisos,
@@ -12014,7 +12154,7 @@ export function GBHApp(){
             const abierta=pausaOpen||pausaActiva;
             return(<>
               {!pausaActiva&&(
-                <button onClick={()=>{sfx("tap");setPausaOpen(o=>!o);}} style={{width:"100%",boxSizing:"border-box",
+                <button data-consejo="pausa" onClick={()=>{sfx("tap");setPausaOpen(o=>!o);}} style={{width:"100%",boxSizing:"border-box",
                   display:"flex",alignItems:"center",gap:10,background:T.bgWood,border:`2px solid ${T.bW}`,
                   borderRadius:18,padding:"13px 16px",cursor:"pointer",boxShadow:"0 4px 0 rgba(0,0,0,0.4)",
                   marginTop:4,textAlign:"left"}}>
@@ -12060,7 +12200,7 @@ export function GBHApp(){
                 </div>
               </Card>
               {chartData.length>0&&<WeightChart chartData={chartData} setWeightMode={setWeightMode} goalWeight={profile?.goal_weight||null} shareName={profile?.name} lang={lang}/>}
-              {profile?.sex==="F"&&chartData.length>0&&<React.Suspense fallback={null}><CicloPeso profile={profile} weights={weights} lang={lang} sbReq={sbReq} T={T} Card={Card} sfx={sfx}/></React.Suspense>}
+              {profile?.sex==="F"&&chartData.length>0&&<div data-consejo="ciclo"><React.Suspense fallback={null}><CicloPeso profile={profile} weights={weights} lang={lang} sbReq={sbReq} T={T} Card={Card} sfx={sfx}/></React.Suspense></div>}
               {profile?.plan==='premium'&&<TarjetaMetabolismo seg={segPlan} lang={lang}/>}
             </>
           );
@@ -12138,7 +12278,7 @@ export function GBHApp(){
               )}
               {/* Gráfica */}
               {chartData.length>0&&<WeightChart chartData={chartData} setWeightMode={setWeightMode} goalWeight={profile?.goal_weight||null} shareName={profile?.name} lang={lang}/>}
-              {profile?.sex==="F"&&chartData.length>0&&<React.Suspense fallback={null}><CicloPeso profile={profile} weights={weights} lang={lang} sbReq={sbReq} T={T} Card={Card} sfx={sfx}/></React.Suspense>}
+              {profile?.sex==="F"&&chartData.length>0&&<div data-consejo="ciclo"><React.Suspense fallback={null}><CicloPeso profile={profile} weights={weights} lang={lang} sbReq={sbReq} T={T} Card={Card} sfx={sfx}/></React.Suspense></div>}
               {profile?.plan==='premium'&&<TarjetaMetabolismo seg={segPlan} lang={lang}/>}
               {/* Empty state */}
               {chartData.length===0&&(
@@ -13027,6 +13167,7 @@ export function GBHApp(){
             onVerSeguimiento={espejoAbrirSeguimiento}
             onClose={()=>{sfx("tap");setEspejoDia(null);}}/>
         )}
+        {consejo&&<ConsejoBo consejo={consejo} lang={lang} bo={{equipados:boEquipados,color:boColor}} onIr={irDesdeConsejo} onCerrar={cerrarConsejo}/>}
         {tab==="plan"&&<div data-tuto="plan-zona" style={{scrollMarginTop:56,paddingBottom:tutoPaso&&/^B[34]_/.test(tutoPaso)?200:0}}><React.Suspense fallback={<div style={{minHeight:240}}/>}><PlanTab onSupl={()=>setSuplAbierta(true)} profile={profile} lang={lang} hoyKey={hoyKey} setProfile={setProfile} savedRecipes={savedRecipes} setSavedRecipes={setSavedRecipes} descartadas={descartadas} setDescartadas={setDescartadas} showT={showT} sfx={sfx} t={t} setTab={irA} onMealRegistered={onMealRegistered} vistaInicial={planVista} onVistaConsumida={()=>setPlanVista(null)} onTutoEvent={tutoEvento}/></React.Suspense></div>}
         {/* «Pregúntale a Bo» desde el bocadillo de Inicio (src/PreguntaBo.jsx). Las acciones
             solo abren pestañas que ya existen; la escritura va a bo_registro sin cola (sbDirect). */}
@@ -13072,12 +13213,12 @@ export function GBHApp(){
 
 // ── Plegable de tarjeta (Consulta): botón «título ▼» que despliega el
 //    contenido. abiertoForzado=true lo abre solo (invitación pendiente). ──────
-function TarjetaDesplegable({icono,titulo,sub,aviso,abiertoForzado,children,sfx}){
+function TarjetaDesplegable({icono,titulo,sub,aviso,abiertoForzado,children,sfx,ancla}){
   const [abierto,setAbierto]=React.useState(false);
   React.useEffect(()=>{ if(abiertoForzado) setAbierto(true); },[abiertoForzado]);
   return(
-    <div style={{marginTop:10}}>
-      <button onClick={()=>{sfx&&sfx("tap");setAbierto(o=>!o);}} style={{width:"100%",boxSizing:"border-box",
+    <div data-consejo={ancla} style={{marginTop:10}}>
+      <button aria-expanded={abierto} onClick={()=>{sfx&&sfx("tap");setAbierto(o=>!o);}} style={{width:"100%",boxSizing:"border-box",
         display:"flex",alignItems:"center",gap:10,background:T.bgWood,border:`2px solid ${T.bW}`,
         borderRadius:18,padding:"13px 16px",cursor:"pointer",boxShadow:"0 4px 0 rgba(0,0,0,0.4)",textAlign:"left"}}>
         <span style={{fontSize:18}}>{icono}</span>
@@ -13489,7 +13630,7 @@ function ConsultaTab({profile,lang,sfx,enTu=false}){
       </div>
       </>}
       <div style={{width:'100%',maxWidth:300,marginTop:6}}>
-        <TarjetaDesplegable sfx={sfx} icono="🍽️"
+        <TarjetaDesplegable sfx={sfx} icono="🍽️" ancla="pareja"
           titulo={lang==='en'?'Cook for two':'Cocinar para los dos'}
           sub={parejaEstado==='vinculada'?(lang==='en'?'Linked ✓':'Vinculada ✓')
               :(lang==='en'?'Link your account with your partner\u2019s':'Vincula tu cuenta con la de tu pareja')}
@@ -13500,7 +13641,7 @@ function ConsultaTab({profile,lang,sfx,enTu=false}){
         {/* En iOS no hay referidos: prometen un mes gratis y medio mes de Premium, y Apple no deja
             descuentos fuera de su compra (3.1.1, revisión del 4-nov-2026). */}
         {!ES_IOS_NATIVO&&(
-        <TarjetaDesplegable sfx={sfx} icono="🎁"
+        <TarjetaDesplegable sfx={sfx} icono="🎁" ancla="invitar"
           titulo={lang==='en'?'Invite a friend':'Invita a un amigo'}
           sub={lang==='en'?'A free month for every friend who stays':'Un mes gratis por cada amigo que se queda'}>
           <TarjetaInvitarAmigo profile={profile} lang={lang} sfx={sfx}/>
@@ -13568,7 +13709,7 @@ function ConsultaTab({profile,lang,sfx,enTu=false}){
         </button>
 
         {/* Invita a un amigo (referidos) */}
-        <TarjetaDesplegable sfx={sfx} icono="🍽️"
+        <TarjetaDesplegable sfx={sfx} icono="🍽️" ancla="pareja"
           titulo={lang==='en'?'Cook for two':'Cocinar para los dos'}
           sub={parejaEstado==='vinculada'?(lang==='en'?'Linked ✓':'Vinculada ✓')
               :(lang==='en'?'Link your account with your partner\u2019s':'Vincula tu cuenta con la de tu pareja')}
@@ -13579,7 +13720,7 @@ function ConsultaTab({profile,lang,sfx,enTu=false}){
         {/* En iOS no hay referidos: prometen un mes gratis y medio mes de Premium, y Apple no deja
             descuentos fuera de su compra (3.1.1, revisión del 4-nov-2026). */}
         {!ES_IOS_NATIVO&&(
-        <TarjetaDesplegable sfx={sfx} icono="🎁"
+        <TarjetaDesplegable sfx={sfx} icono="🎁" ancla="invitar"
           titulo={lang==='en'?'Invite a friend':'Invita a un amigo'}
           sub={lang==='en'?'A free month for every friend who stays':'Un mes gratis por cada amigo que se queda'}>
           <TarjetaInvitarAmigo profile={profile} lang={lang} sfx={sfx}/>

@@ -38,7 +38,7 @@ export default function CodigoGimnasio({ id, lang, T, rpc, guardar, leer, alUnir
     fontFamily: "'Nunito',sans-serif", cursor: ocupado ? "wait" : "pointer", opacity: ocupado ? 0.6 : 1, flexShrink: 0 };
   const nota = { fontSize: 12, color: T.t2, fontFamily: "'DM Sans',sans-serif", lineHeight: 1.45, marginTop: 6 };
   return (
-    <div style={{ padding: "12px 0", borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
+    <div data-consejo="gimnasio" style={{ padding: "12px 0", borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
       <div style={{ fontSize: 10, color: T.t2, textTransform: "uppercase", letterSpacing: "0.08em", fontFamily: "'DM Sans',sans-serif", marginBottom: 3 }}>
         {en ? "Your gym" : "Tu gimnasio"}</div>
       {mio.gimnasio ? (

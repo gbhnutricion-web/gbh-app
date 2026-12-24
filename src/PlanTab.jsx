@@ -16,8 +16,9 @@ import { claveMemoriaCambio, elegirPlatoMenu, elegirRecetaCambio, guardarMemoria
 import { costePorRacion, racionesDeLaLista, textosCajaRacion } from "./raciones";
 import { fusionarPlanes, persistirCelda } from "./celdaPlan";
 import { abrirCompraApple } from "./CompraApple"; // compra de Apple del Estándar en iOS (PEND-2026-319, 11-nov-2026)
-import { BotonCompartirReceta, EnlaceAnual, ES_ANDROID_NATIVO, ES_IOS_NATIVO, ES_NATIVO, GBHApp, GBH_GEN_TOKEN, GBH_SERVER_URL, GBH_WHATSAPP, MiniListaCompra, OverlayGenerando, PLAN_CUMPL, PLAN_DIAS, PLAN_DIAS_F, PLAN_TIPO_BG, PLAN_TIPO_COLOR, PLAN_TOMAS, PLAN_TOMA_IC, PlanConfig, REDUCED_MOTION, SUPL_IC, SeguimientoView, Sheep, T, _fmtCompra, abrirCheckoutStripe, agregarListaCompra, alpha, boIA, boIAConsentir, boRegistrar, costeListaItems, costeRecetaJS, emojiPlato, enqueue, escalarIngredientesJS, escalon, eurES, fusionarIngredientesJS, getSesion, interpretarRechazados, leerRecetarioCompleto, lsGet, lsSet, menuEtiqueta, menuEtiquetaCorta, normSupl, racionEtiqueta, racionTextoJS, recetaRechazadaJS, sbDirect, sbReq, suplHechosKey, suplTrasToma, toKey, txtWebAndroid, setPerfilActualId } from "./App.jsx";
+import { BotonCompartirReceta, EnlaceAnual, ES_ANDROID_NATIVO, ES_IOS_NATIVO, ES_NATIVO, GBHApp, GBH_GEN_TOKEN, GBH_SERVER_URL, GBH_WHATSAPP, MiniListaCompra, OverlayGenerando, PLAN_CUMPL, PLAN_DIAS, PLAN_DIAS_F, PLAN_TIPO_BG, PLAN_TIPO_COLOR, PLAN_TOMAS, PLAN_TOMA_IC, PlanConfig, REDUCED_MOTION, SUPL_IC, SeguimientoView, Sheep, T, _fmtCompra, abrirCheckoutStripe, agregarListaCompra, alpha, boIA, boIAConsentir, boRegistrar, costeListaItems, costeRecetaJS, emojiPlato, enqueue, escalarIngredientesJS, escalon, eurES, fusionarIngredientesJS, getSesion, guardarKcalAjustadas, interpretarRechazados, leerRecetarioCompleto, lsGet, lsSet, menuEtiqueta, menuEtiquetaCorta, normSupl, racionEtiqueta, racionTextoJS, recetaRechazadaJS, sbDirect, sbReq, suplHechosKey, suplTrasToma, toKey, txtWebAndroid, setPerfilActualId } from "./App.jsx";
 import { precioEstandar } from "./precioEstandar.js";
+import { AvisoPeso, leerAvisoPeso, responderAviso } from "./AvisoPeso.jsx"; // peso real frente al esperado (24-dic-2026)
 
 export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,setSavedRecipes,descartadas,setDescartadas,showT,sfx,t,setTab,onMealRegistered,vistaInicial,onVistaConsumida,onTutoEvent,onSupl}){
   const isPremium=profile?.plan==='premium';
@@ -312,8 +313,25 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
       .then(wp=>{setPlanes(wp||[]);return wp;});
   },[profile?.id]);
   // Llama al servidor Railway para generar la programación al instante
+  // ── ¿Su peso se ha separado de lo esperado? (Estándar, 24-dic-2026) ──
+  // Se pregunta antes de preparar la semana y se espera su respuesta: la programación
+  // sale ya con las kcal que elija. Sin datos o sin red, no se pregunta nada.
+  const [avisoPeso,setAvisoPeso]=useState(null);   // {datos, seguir}
+  const revisandoPeso=useRef(false);
+  async function revisarPeso(){
+    const datos=await leerAvisoPeso(profile.id);
+    if(datos){ lsSet(`gbh:consejodia:${profile.id}`, toKey());      // hoy ya ha salido un pop-up: la oveja calla
+      await new Promise(seguir=>setAvisoPeso({datos,seguir})); }
+  }
+  async function responderPeso(r){
+    const {datos,seguir}=avisoPeso, ok=await responderAviso(datos,r);
+    if(!ok && r==='si') return false;   // las kcal no han cambiado: se le dice y puede repetir
+    if(r==='si') setProfile(guardarKcalAjustadas(profile,datos.despues,datos.base));
+    setAvisoPeso(null); seguir();
+    return true;
+  }
   async function generarProgramacion(opts={}){
-    if(generando) return;
+    if(generando||revisandoPeso.current) return;
     if(!GBH_SERVER_URL){
       showT&&showT({icon:"⚙️",title:lang==='en'?'Not configured yet':'Aún no configurado',sub:lang==='en'?'The generation server is not set up.':'El servidor de generación no está configurado todavía.'});
       onTutoEvent&&onTutoEvent('plan_fallo');   // tour: sin servidor, el paso se salta
@@ -336,6 +354,10 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
           ? `Your new plan unlocks Monday (${diasDesbloqueo} day${diasDesbloqueo!==1?'s':''}). To vary a meal, swap that recipe with gems.`
           : `Tu nueva programación se desbloquea el lunes (${diasDesbloqueo} día${diasDesbloqueo!==1?'s':''}). Para variar una comida, cambia esa receta con gemas.`});
       return;
+    }
+    if(isStandard && tienePlan){   // en la primera programación aún no hay nada que comparar
+      revisandoPeso.current=true;
+      try{ await revisarPeso(); } finally{ revisandoPeso.current=false; }
     }
     setGenerando(true);   // el OverlayGenerando bloqueante informa del progreso
     // Semana de la que partimos: si tras el intento hay una MÁS NUEVA en
@@ -410,7 +432,17 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
       setGenerando(false);
     }
   }
-  React.useEffect(()=>{setView(null);setOpenToma(null);setTomaReceta(null);setTomaMenu(null);},[idx]);
+  // Al cambiar de semana se vuelve al menú. Pero ni al montarse ni cuando la pestaña se coloca sola en la semana
+  // vigente: ahí borraba la vista que se acababa de pedir («Ver mi seguimiento», la lista, la oveja). 24-dic-2026.
+  const idxPrevRef=React.useRef(idx), vistaPedidaRef=React.useRef(!!vistaInicial);
+  React.useEffect(()=>{
+    if(idxPrevRef.current===idx) return;
+    idxPrevRef.current=idx;
+    const respetar=vistaPedidaRef.current&&idx===idxActual; vistaPedidaRef.current=false;
+    if(respetar) return;
+    setView(null);setOpenToma(null);setTomaReceta(null);setTomaMenu(null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[idx]);
   React.useEffect(()=>{setOpenToma(null);setTomaReceta(null);setTomaMenu(null);},[selDay]);
   React.useEffect(()=>{
     if(!profile) return;
@@ -472,6 +504,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
     if(view!=='daily'){ setView('daily'); return; }
     if(selDay!==boNav.dia){ setSelDay(boNav.dia); return; }
     const nav = boNav; setBoNav(null);
+    if(!nav.toma) return;                                          // solo ir a ese día (consejo «Ayer se quedó en blanco»)
     if(nav.foto && Array.isArray(nav.foto.items)){                 // 📸 desde la ficha de Inicio: ya elegida la toma, se guarda
       const its = nav.foto.items, s = sumaItems(its);
       if(regDia[selDateKey]?.meals?.[nav.toma]!=='fuera') persistDia(selDateKey,{toma:nav.toma, estado:'fuera'});
@@ -1220,7 +1253,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
   // ── Pantalla de configuración del plan (paciente estándar) ──────────────────
   if(configView || (isStandard && !configCompleta)) {
     return (<>
-      {generando&&<OverlayGenerando lang={lang}/>}
+      {generando&&<OverlayGenerando lang={lang}/>}{avisoPeso&&<AvisoPeso aviso={avisoPeso.datos} lang={lang} onRespuesta={responderPeso}/>}
       <PlanConfig profile={profile} lang={lang} config={config} setConfig={setConfig}
              sfx={sfx} showT={showT}
              onClose={()=>setConfigView(false)}
@@ -1231,14 +1264,14 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
 
   if(!planes.length) return(
     <div style={{paddingBottom:16}}>
-      {generando&&<OverlayGenerando lang={lang}/>}
+      {generando&&<OverlayGenerando lang={lang}/>}{avisoPeso&&<AvisoPeso aviso={avisoPeso.datos} lang={lang} onRespuesta={responderPeso}/>}
       <div style={{padding:'24px 16px 8px',textAlign:'center'}}>
         <div style={{fontSize:40,marginBottom:10}}>📆</div>
         <div style={{fontSize:16,fontWeight:900,color:T.t1,marginBottom:8}}>
-          {lang==='en'?'Your plan isn\'t ready yet':'Tu programación todavía no está lista'}
+          {isStandard&&configCompleta?(lang==='en'?'Your week, one tap away':'Tu semana, a un toque'):(lang==='en'?'Your plan isn\'t ready yet':'Tu programación todavía no está lista')}
         </div>
         <div style={{fontSize:13,color:T.t2,lineHeight:1.7,fontFamily:"'DM Sans',sans-serif",marginBottom:24}}>
-          {lang==='en'?'Check back soon for updates!':'¡Espera para nuevas actualizaciones!'}
+          {isStandard&&configCompleta?(lang==='en'?'Choose how you want to eat and it\'s ready in a moment: meals, recipes and shopping list.':'Elige cómo quieres comer y la tienes en un momento: platos, recetas y lista de la compra.'):(lang==='en'?'Check back soon for updates!':'¡Espera para nuevas actualizaciones!')}
         </div>
       </div>
       {/* Botones visibles pero bloqueados */}
@@ -1282,7 +1315,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
                     color:generando?T.t3:T.t1,fontWeight:900,fontSize:16,borderRadius:20,
                     padding:'18px 24px',border:'none',cursor:generando?'default':'pointer',
                     boxShadow:generando?'none':'0 5px 0 '+T.g3,fontFamily:"'Nunito',sans-serif",
-                    display:'flex',alignItems:'center',justifyContent:'center',gap:10,marginTop:4}}>
+                    display:'flex',alignItems:'center',justifyContent:'center',gap:10,marginTop:4,order:-1}}>
             <span style={{fontSize:22}}>{generando?'⏳':'✨'}</span>
             {generando?(lang==='en'?'Generating…':'Generando…'):(lang==='en'?'Generate my plan':'Generar mi programación')}
           </button>
@@ -1349,6 +1382,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
       {isStandard&&!planBloqueado&&(
         <BannerSemanaNueva lang={lang} T={T} tienePlan={tienePlan} sfx={sfx} onGenerar={()=>setConfigView(true)} />
       )}
+      {avisoPeso&&<AvisoPeso aviso={avisoPeso.datos} lang={lang} onRespuesta={responderPeso}/>}
       <WeekNav/>
       {/* ── Etiqueta de optimización por favoritas (plan_json.fav_resumen) ──
           Va ENTRE la tabla de calorías generales (media diaria del WeekNav) y
