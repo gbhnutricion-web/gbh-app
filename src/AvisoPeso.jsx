@@ -5,28 +5,34 @@ import React from "react";
 import { createPortal } from "react-dom";
 import { sbDirect, T, alpha } from "./App.jsx";
 import { avisoPeso, textoDesvio } from "./ajustePeso.js";
+import { objetivoCaduco } from "./objetivoCaduco.js";
 
 const TOPE_LECTURA_MS = 5000;
 const TOPE_NO_MS = 4000;
 const conTope = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
 const filas = (r) => { if (!r?.ok || !Array.isArray(r.data)) throw new Error("lectura"); return r.data; };
 
-/** El aviso que toca hoy, o null. */
-export async function leerAvisoPeso(profileId) {
+/** Lo que hay que mirar hoy: {aviso, caduco, perfil}; cada uno null si no toca. `metaNueva`: la que acaba de poner. */
+export async function leerObjetivo(profileId, metaNueva) {
+  const nada = { aviso: null, caduco: null, perfil: null };
   try {
     const q = `profile_id=eq.${profileId}`;
     const r = await conTope(Promise.all([
-      sbDirect("GET", `profiles?id=eq.${profileId}&select=plan,target_kcal,goal_weight,sex,height_cm,ciclo_retencion&limit=1`),
-      sbDirect("GET", `calorie_targets?${q}&select=calculated_at,current_weight,goal_weight,tdee,target_kcal,sex&order=calculated_at.desc&limit=1`),
+      sbDirect("GET", `profiles?id=eq.${profileId}&select=plan,target_kcal,goal_weight,sex,height_cm,age_range,activity,ciclo_retencion&limit=1`),
+      sbDirect("GET", `calorie_targets?${q}&select=calculated_at,current_weight,goal_weight,tdee,target_kcal,sex,height_cm,age_range,activity&order=calculated_at.desc&limit=1`),
       sbDirect("GET", `weight_logs?${q}&select=log_date,weight_kg&order=log_date.desc&limit=40`),
       sbDirect("GET", `ajustes_kcal_estandar?${q}&select=creado_at,tipo,respuesta,kcal_base,kcal_antes,kcal_despues&order=creado_at.desc&limit=40`),
     ]), TOPE_LECTURA_MS);
-    if (!r) return null;
-    const [perfil, calculo, pesajes, ajustes] = r.map(filas);
-    if (perfil[0]?.plan !== "standard") return null;
-    const a = avisoPeso({ perfil: perfil[0], calculo: calculo[0], pesajes, ajustes });
-    return a.preguntar ? a : null;
-  } catch { return null; }
+    if (!r) return nada;
+    const [perfiles, calculos, pesajes, ajustes] = r.map(filas);
+    const p = perfiles[0], calculo = calculos[0];
+    if (!p || p.plan === "premium") return nada;
+    // Lo que falte en el perfil, de su último cálculo.
+    const perfil = { ...p, goal_weight: metaNueva ?? p.goal_weight };
+    for (const k of ["sex", "height_cm", "age_range", "activity"]) perfil[k] = p[k] ?? calculo?.[k] ?? null;
+    const d = { perfil, calculo, pesajes, ajustes }, a = p.plan === "standard" ? avisoPeso(d) : null;
+    return { aviso: a?.preguntar ? a : null, caduco: objetivoCaduco(d), perfil };
+  } catch { return nada; }
 }
 
 /** Guarda la respuesta. Con el «sí», la base cambia las kcal a la vez. true si ha entrado. */

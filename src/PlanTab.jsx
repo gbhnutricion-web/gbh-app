@@ -16,10 +16,12 @@ import { claveMemoriaCambio, elegirPlatoMenu, elegirRecetaCambio, guardarMemoria
 import { costePorRacion, racionesDeLaLista, textosCajaRacion } from "./raciones";
 import { fusionarPlanes, persistirCelda } from "./celdaPlan";
 import { abrirCompraApple } from "./CompraApple"; // compra de Apple del Estándar en iOS (PEND-2026-319, 11-nov-2026)
-import { BotonCompartirReceta, EnlaceAnual, ES_ANDROID_NATIVO, ES_IOS_NATIVO, ES_NATIVO, GBHApp, GBH_GEN_TOKEN, GBH_SERVER_URL, GBH_WHATSAPP, MiniListaCompra, OverlayGenerando, PLAN_CUMPL, PLAN_DIAS, PLAN_DIAS_F, PLAN_TIPO_BG, PLAN_TIPO_COLOR, PLAN_TOMAS, PLAN_TOMA_IC, PlanConfig, REDUCED_MOTION, SUPL_IC, SeguimientoView, Sheep, T, _fmtCompra, abrirCheckoutStripe, agregarListaCompra, alpha, boIA, boIAConsentir, boRegistrar, costeListaItems, costeRecetaJS, emojiPlato, enqueue, escalarIngredientesJS, escalon, eurES, fusionarIngredientesJS, getSesion, guardarKcalAjustadas, interpretarRechazados, leerRecetarioCompleto, lsGet, lsSet, menuEtiqueta, menuEtiquetaCorta, normSupl, racionEtiqueta, racionTextoJS, recetaRechazadaJS, sbDirect, sbReq, suplHechosKey, suplTrasToma, toKey, txtWebAndroid, setPerfilActualId } from "./App.jsx";
+import { BotonCompartirReceta, EnlaceAnual, ES_ANDROID_NATIVO, ES_IOS_NATIVO, ES_NATIVO, GBHApp, GBH_GEN_TOKEN, GBH_SERVER_URL, GBH_WHATSAPP, MiniListaCompra, OverlayGenerando, PLAN_CUMPL, PLAN_DIAS, PLAN_DIAS_F, PLAN_TIPO_BG, PLAN_TIPO_COLOR, PLAN_TOMAS, PLAN_TOMA_IC, PlanConfig, REDUCED_MOTION, SUPL_IC, SeguimientoView, Sheep, T, _fmtCompra, abrirCheckoutStripe, agregarListaCompra, alpha, boIA, boIAConsentir, boRegistrar, costeListaItems, costeRecetaJS, emojiPlato, enqueue, escalarIngredientesJS, escalon, eurES, fusionarIngredientesJS, getSesion, apuntarVisto, entrenosSabidos, guardarKcalAjustadas, guardarObjetivo, leerVistos, interpretarRechazados, leerRecetarioCompleto, lsGet, lsSet, menuEtiqueta, menuEtiquetaCorta, normSupl, racionEtiqueta, racionTextoJS, recetaRechazadaJS, sbDirect, sbReq, suplHechosKey, suplTrasToma, toKey, txtWebAndroid, setPerfilActualId } from "./App.jsx";
 import { precioEstandar } from "./precioEstandar.js";
 import { avisoGenerada, esConjunta, filtroPlanPareja, planDeLaPareja } from "./parejaSemana.js"; // la misma semana para los dos (24-dic-2026)
-import { AvisoPeso, leerAvisoPeso, responderAviso } from "./AvisoPeso.jsx"; // peso real frente al esperado (24-dic-2026)
+import { AvisoPeso, leerObjetivo, responderAviso } from "./AvisoPeso.jsx"; // peso real frente al esperado (24-dic-2026)
+import { RenovarObjetivo } from "./RenovarObjetivo.jsx";
+import { claveVisto, sePuedePreguntar } from "./objetivoCaduco.js"; // objetivo de hace más de 3 meses, meta lograda o cambiada
 
 export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,setSavedRecipes,descartadas,setDescartadas,showT,sfx,t,setTab,onMealRegistered,vistaInicial,onVistaConsumida,onTutoEvent,onSupl}){
   const isPremium=profile?.plan==='premium';
@@ -319,13 +321,31 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
   // Se pregunta antes de preparar la semana y se espera su respuesta: la programación
   // sale ya con las kcal que elija. Sin datos o sin red, no se pregunta nada.
   const [avisoPeso,setAvisoPeso]=useState(null);   // {datos, seguir}
+  const [renovar,setRenovar]=useState(null);       // {datos, perfil, seguir}
   const revisandoPeso=useRef(false);
   async function revisarPeso(){
-    const datos=await leerAvisoPeso(profile.id);
+    const {aviso:datos,caduco,perfil}=await leerObjetivo(profile.id);
+    // El objetivo entero va primero: ajustar unas calorías de hace 3 meses sería remendarlas.
+    if(caduco&&sePuedePreguntar(caduco,leerVistos(profile.id),toKey())){ lsSet(`gbh:consejodia:${profile.id}`, toKey());
+      return await new Promise(seguir=>setRenovar({datos:caduco,perfil,seguir})); }
     if(datos){ lsSet(`gbh:consejodia:${profile.id}`, toKey());      // hoy ya ha salido un pop-up: la oveja calla
       return await new Promise(seguir=>setAvisoPeso({datos,seguir})); }
     return null;
   }
+  async function renovado(r){
+    const {seguir}=renovar; setRenovar(null);
+    setProfile({...profile,...r.perfil});
+    await Promise.race([guardarObjetivo(profile,r),new Promise(f=>setTimeout(f,12000))]);
+    seguir('si');
+  }
+  function noRenovar(salir){
+    const {datos,seguir}=renovar; setRenovar(null);
+    apuntarVisto(profile.id,claveVisto(datos,leerVistos(profile.id)));
+    if(salir) setTab&&setTab('objetivo');
+    seguir(salir?'salir':'no');
+  }
+  const dialogoRenovar=renovar&&<RenovarObjetivo datos={renovar.datos} perfil={renovar.perfil} entSabido={entrenosSabidos(profile.id)} lang={lang}
+    onListo={renovado} onNo={()=>noRenovar(false)} onCalculadora={()=>noRenovar(true)}/>;
   async function responderPeso(r){
     const {datos,seguir}=avisoPeso, ok=await responderAviso(datos,r);
     if(!ok && r==='si') return false;   // las kcal no han cambiado: se le dice y puede repetir
@@ -360,7 +380,8 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
     }
     if(isStandard && tienePlan && !opts.reracion){   // en la primera programación aún no hay nada que comparar
       revisandoPeso.current=true;
-      try{ await revisarPeso(); } finally{ revisandoPeso.current=false; }
+      let r=null; try{ r=await revisarPeso(); } finally{ revisandoPeso.current=false; }
+      if(r==='salir') return;   // va a rehacer el objetivo en la calculadora
     }
     setGenerando(true);   // el OverlayGenerando bloqueante informa del progreso
     // Semana de la que partimos: si tras el intento hay una MÁS NUEVA en
@@ -1282,7 +1303,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
   // ── Pantalla de configuración del plan (paciente estándar) ──────────────────
   if(configView || (isStandard && !configCompleta)) {
     return (<>
-      {generando&&<OverlayGenerando lang={lang}/>}{avisoPeso&&<AvisoPeso aviso={avisoPeso.datos} lang={lang} onRespuesta={responderPeso}/>}
+      {generando&&<OverlayGenerando lang={lang}/>}{dialogoRenovar}{avisoPeso&&<AvisoPeso aviso={avisoPeso.datos} lang={lang} onRespuesta={responderPeso}/>}
       <PlanConfig profile={profile} lang={lang} config={config} setConfig={setConfig}
              sfx={sfx} showT={showT}
              onClose={()=>setConfigView(false)}
@@ -1293,7 +1314,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
 
   if(!planes.length) return(
     <div style={{paddingBottom:16}}>
-      {generando&&<OverlayGenerando lang={lang}/>}{avisoPeso&&<AvisoPeso aviso={avisoPeso.datos} lang={lang} onRespuesta={responderPeso}/>}
+      {generando&&<OverlayGenerando lang={lang}/>}{dialogoRenovar}{avisoPeso&&<AvisoPeso aviso={avisoPeso.datos} lang={lang} onRespuesta={responderPeso}/>}
       <div style={{padding:'24px 16px 8px',textAlign:'center'}}>
         <div style={{fontSize:40,marginBottom:10}}>📆</div>
         <div style={{fontSize:16,fontWeight:900,color:T.t1,marginBottom:8}}>
@@ -1412,7 +1433,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
         <BannerSemanaNueva lang={lang} T={T} tienePlan={tienePlan} sfx={sfx} onGenerar={()=>setConfigView(true)}
           deDos={pareja&&planes[0]?.plan_json?.conjunta?.con===pareja.id ? (pareja.nombre||t("parejaTu")) : null} />
       )}
-      {avisoPeso&&<AvisoPeso aviso={avisoPeso.datos} lang={lang} onRespuesta={responderPeso}/>}
+      {dialogoRenovar}{avisoPeso&&<AvisoPeso aviso={avisoPeso.datos} lang={lang} onRespuesta={responderPeso}/>}
       <WeekNav/>
       {semanaDeDos&&(
         <button data-semana-dos onClick={()=>{sfx&&sfx('tap');setListaDeDos(null);setView('lista');}}

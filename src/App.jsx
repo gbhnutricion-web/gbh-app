@@ -73,6 +73,9 @@ import { DistribucionKcal, AlimentosDescartados, leerDescartes, escribirDescarte
          CabeceraPlan, PillTotal, PatronCocina, Recordatorios, BotonesGuardar, FUENTE_PIXEL } from "./PlanArcade";
 import { hechos, elegirConsejo, unirVistos } from "./consejosBo";                 // consejos de la oveja: uno al día, una vez cada uno (24-dic-2026)
 import { ConsejoBo } from "./ConsejoBo.jsx";
+import { leerObjetivo } from "./AvisoPeso.jsx";
+import { RenovarObjetivo, textosCaduco } from "./RenovarObjetivo.jsx";                // objetivo desfasado: se renueva en un minuto (24-dic-2026)
+import { claveVisto, metaNoVale, objetivoCaduco, pesoMinimoSano, sePuedePreguntar } from "./objetivoCaduco.js";
 import { PreguntaBo, BoMomento } from "./PreguntaBo";                     // «Pregúntale a Bo», fase 1 sin IA (2-oct-2026, BRIEF_pregunta_a_bo.md): interruptor profiles.bo_activo
 import { boActivo, planBo, filaMomento, textoTema, firmaTema, momentoVisto, marcarMomentoVisto, enPrimeraSemana, contieneIngrediente } from "./boLogica";
 
@@ -4703,7 +4706,7 @@ function HydrationWidget({done,onToggle}){
 
 // ─── Objetivo de calorías: un solo cálculo para la calculadora y para el alta ──
 /** Devuelve { res, perfil } o null si falta un dato. No escribe nada. */
-function calcularObjetivo({sex,height,age,ent,goal,currentW},lang){
+export function calcularObjetivo({sex,height,age,ent,goal,currentW},lang){
   const actIdx=entrenosACategoria(ent);
   const edadIdx=(age===""||age==null)?null:parseInt(age,10);
   const k=calcularKcal({sexo:sex,altura:height,peso:currentW,edadIdx,actIdx,objetivo:goal});
@@ -4715,7 +4718,7 @@ function calcularObjetivo({sex,height,age,ent,goal,currentW},lang){
       // `at` es la fecha en ISO: `date` es texto para el ojo ('04 jul 2026') y
       // no sirve para comparar cuál de dos resultados es el más reciente.
       bmr:k.bmr,tdee:k.tdee,adj:k.adj,target:k.target,
-      loseGain:k.goalW?(currentW>k.goalW?"deficit":"surplus"):null,at:now,
+      loseGain:k.goalW&&k.goalW!==Number(currentW)?(currentW>k.goalW?"deficit":"surplus"):null,at:now,
       inputs:{sex,height:String(height),age:String(edadIdx),act:String(actIdx),ent:String(ent),goal:String(goal??"")},
       goalW:k.goalW,currentW,date:new Date().toLocaleDateString(lang==="en"?"en-GB":"es-ES",{day:"2-digit",month:"short",year:"numeric"})
     },
@@ -4724,8 +4727,9 @@ function calcularObjetivo({sex,height,age,ent,goal,currentW},lang){
   };
 }
 
-/** Guarda el objetivo en el móvil y en Supabase. La promesa acaba con el perfil ya escrito. */
-function guardarObjetivo(profile,{res,perfil}){
+/** Guarda el objetivo en el móvil y en Supabase. La promesa acaba con todo escrito: la programación
+    que se prepare después sale ya con estas kcal. */
+export function guardarObjetivo(profile,{res,perfil}){
   const id=profile.id;
   // 1 localStorage — acceso inmediato offline
   lsSet(`gbh:calc:saved:${id}`,res);
@@ -4734,7 +4738,7 @@ function guardarObjetivo(profile,{res,perfil}){
   //    sobreviva a borrados de caché (si no, había que recalcular el objetivo)
   patchWeeklyState(id, mergeWeeklyState(id, { calc: res }));
   // 2 Supabase: historial completo en calorie_targets
-  sbReq("POST","calorie_targets",{
+  const historial=sbReq("POST","calorie_targets",{
     profile_id:id,sex:perfil.sex,height_cm:perfil.height_cm,
     age_range:perfil.age_range,activity:perfil.activity,current_weight:res.currentW,
     goal_weight:res.goalW||null,bmr:res.bmr,tdee:res.tdee,
@@ -4746,7 +4750,7 @@ function guardarObjetivo(profile,{res,perfil}){
   //   aquí NO van tipo_dieta / patron_dias / dist_* — esos los elige el
   //   paciente en la pantalla "Configura tu plan" y recalcular el objetivo
   //   no debe machacárselos.
-  sbReq("POST","patient_config?on_conflict=profile_id",{
+  const config=sbReq("POST","patient_config?on_conflict=profile_id",{
     profile_id:   id,
     kcal_objetivo: res.target,
     auto_generado: true,
@@ -4755,8 +4759,18 @@ function guardarObjetivo(profile,{res,perfil}){
     actividad:    perfil.activity,
   });
   // 4 Supabase: el perfil con los datos antropométricos
-  return sbReq("PATCH",`profiles?id=eq.${id}`,perfil);
+  return Promise.all([historial,config,sbReq("PATCH",`profiles?id=eq.${id}`,perfil)]);
 }
+
+/** Entrenos a la semana de su último cálculo; "" si es de antes de preguntarlos. */
+export const entrenosSabidos=(id)=>lsGet(`gbh:calc:saved:${id}`,null)?.inputs?.ent??"";
+/** Los consejos y avisos que ya ha cerrado, en este móvil o en otro: {id:"AAAA-MM-DD"}. */
+export const leerVistos=(id)=>unirVistos((lsGet(WSTATE_KEY(id),{})||{}).consejos, lsGet(`gbh:consejos:${id}`,{}));
+export const apuntarVisto=(id,clave)=>{
+  const v={...leerVistos(id),[clave]:toKey()};
+  lsSet(`gbh:consejos:${id}`,v);
+  patchWeeklyState(id,mergeWeeklyState(id,{consejos:v}));
+};
 
 /** Tras aceptar un ajuste por su peso (AvisoPeso.jsx): la base ya tiene las kcal nuevas; aquí se ponen
     al día el perfil y el «calc» de este móvil, que solo vale si coincide con profiles.target_kcal.
@@ -4774,7 +4788,7 @@ export function guardarKcalAjustadas(profile,kcal,base){
 }
 
 /** «¿Cuántas veces entrenas a la semana?» — de 0 a 8+, un toque. */
-function BotonesEntrenos({valor,onElegir,lang}){
+export function BotonesEntrenos({valor,onElegir,lang}){
   const EN=lang==="en";
   return(
     <div>
@@ -4818,11 +4832,14 @@ function CalcTab({weights,profile,setProfile,lang}){
 
   // Pre-rellenar desde el perfil si no hay cálculo guardado
   const [cSex,    setCsex]   = useState(saved?.inputs?.sex    || profile?.sex    || "M");
-  const [cHeight, setCheight]= useState(saved?.inputs?.height || (profile?.height_cm ? String(profile.height_cm) : ""));
+  // Altura y meta: las del PERFIL. Si las cambió allí, las del último cálculo ya no valen.
+  const altSabida=()=>profile?.height_cm?String(profile.height_cm):(saved?.inputs?.height||"");
+  const metaSabida=()=>profile?.goal_weight?String(profile.goal_weight):(saved?.inputs?.goal||"");
+  const [cHeight, setCheight]= useState(altSabida);
   const [cAge,    setCage]   = useState(saved?.inputs?.age    ?? (_idxAge>=0 ? String(_idxAge) : ""));
   // Entrenos a la semana (0-8). La categoría de actividad se deduce por dentro.
   const [cEnt,    setCent]   = useState(saved?.inputs?.ent    ?? "");
-  const [cGoal,   setCgoal]  = useState(saved?.inputs?.goal   || (profile?.goal_weight ? String(profile.goal_weight) : ""));
+  const [cGoal,   setCgoal]  = useState(metaSabida);
 
   const ageOpts =t("calcAgeRanges");
   const compute=async()=>{
@@ -4836,14 +4853,18 @@ function CalcTab({weights,profile,setProfile,lang}){
     if(setProfile) setProfile({...profile,...r.perfil});
     guardarObjetivo(profile,r);
   };
+  // ¿Se ha quedado viejo? Aquí se ve siempre, aunque al aviso le dijera «ahora no».
+  const [renovando,setRenovando]=useState(false);
+  const caduco=saved?.target?objetivoCaduco({perfil:profile,pesajes:weights,calculo:{calculated_at:saved.at||profile?.calc_updated_at,
+    target_kcal:saved.target,tdee:saved.tdee,current_weight:saved.currentW,goal_weight:saved.goalW}}):null;
   const canCompute=!!currentW&&parseFloat(cHeight)>=100&&parseFloat(cHeight)<=250&&cAge!==""&&cEnt!=="";
   const startEdit=()=>{
     if(saved?.inputs){
       setCsex(saved.inputs.sex||"M");
-      setCheight(saved.inputs.height||"");
+      setCheight(altSabida());
       setCage(saved.inputs.age ?? "");
       setCent(saved.inputs.ent ?? "");
-      setCgoal(saved.inputs.goal ?? (profile?.goal_weight?String(profile.goal_weight):""));
+      setCgoal(metaSabida());
     }
     setEditing(true);
   };
@@ -4855,6 +4876,16 @@ function CalcTab({weights,profile,setProfile,lang}){
         <div style={{fontSize:22,fontWeight:900,color:T.wh}}>{t("calcTitle")}</div>
         <div style={{fontSize:11,color:T.t3,fontFamily:"'DM Sans',sans-serif",marginTop:2}}>{t("calcSaved")} · {saved.date}</div>
       </div>
+
+      {caduco&&(()=>{ const tx=textosCaduco(caduco,lang); return(
+        <div data-objetivo-caduco={caduco.motivo} style={{background:alpha(T.au1,0.12),border:`2px solid ${T.au1}`,borderRadius:20,padding:"16px 16px 14px",marginBottom:12,textAlign:"center"}}>
+          <div style={{fontSize:17,fontWeight:900,color:T.wh,fontFamily:"'Nunito',sans-serif",textWrap:"balance"}}><span aria-hidden="true">{tx.icono}</span> {tx.titulo}</div>
+          <div style={{fontSize:14,color:T.t2,lineHeight:1.5,fontFamily:"'DM Sans',sans-serif",margin:"6px 0 12px",textWrap:"pretty"}}>{tx.cuerpo}</div>
+          <button type="button" onClick={()=>setRenovando(true)} style={{width:"100%",minHeight:50,border:"none",borderRadius:14,background:T.au1,color:"#231A02",fontWeight:900,fontSize:16,cursor:"pointer",fontFamily:"'Nunito',sans-serif"}}>{tx.boton}</button>
+        </div>); })()}
+      {renovando&&caduco&&<RenovarObjetivo datos={caduco} perfil={profile} entSabido={saved.inputs?.ent} lang={lang} directo
+        onNo={()=>setRenovando(false)} onCalculadora={()=>{setRenovando(false);startEdit();}}
+        onListo={(r)=>{ setRenovando(false); setSaved(r.res); if(setProfile) setProfile({...profile,...r.perfil}); guardarObjetivo(profile,r); }}/>}
 
       {/* Número grande */}
       <div style={{background:"linear-gradient(135deg,#1A3A10,#0F2408)",border:`2.5px solid ${T.g3}`,borderRadius:24,padding:"24px 20px",marginBottom:12,textAlign:"center",boxShadow:`0 8px 0 ${T.g3}`}}>
@@ -6018,6 +6049,7 @@ function ProfileCardModal({onClose, onGoHome, profile, userPhoto, onSavePhoto, o
             )}
           </div>
           <DataRow label={t("profileInitialWeight")} value={initW} field="weight"/>
+          {profile?.plan!=="premium"&&<DataRow label={t("profileGoalWeight")} value={profile?.goal_weight??"—"} field="goal"/>}
           {/* Selector de idioma */}
           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 0",borderBottom:"1px solid rgba(255,255,255,0.07)"}}>
             <div style={{fontSize:10,color:T.t2,textTransform:"uppercase",letterSpacing:"0.08em",fontFamily:"'DM Sans',sans-serif"}}>{t("langLabel")}</div>
@@ -9848,36 +9880,60 @@ export function GBHApp(){
     const id=profile?.id; if(!id||screen!=="main"||lsGet(`gbh:migym:${id}`,null)) return;
     sbPinRpc("gbh_gimnasio_socio_mio",{p_profile:id}).then(r=>{ if(r&&r.ok) lsSet(`gbh:migym:${id}`,{gimnasio:r.gimnasio||null,puede:!!r.puede}); }).catch(()=>{});
   },[profile?.id,screen]);
-  const consejosVistos=(id)=>unirVistos((lsGet(WSTATE_KEY(id),{})||{}).consejos, lsGet(`gbh:consejos:${id}`,{}));
+  // ── ¿Objetivo desfasado? (24-dic-2026) Va delante del consejo y gasta el mismo turno del día.
+  const [caducoInicio,setCaducoInicio]=useState(null);   // {datos, perfil}
+  const caducoMirado=useRef({clave:"",r:null});
+  const mirarCaduco=async(metaNueva)=>{
+    const id=profile.id;
+    const clave=[id,toKey(),profile.target_kcal,profile.goal_weight,weights.length].join("|");
+    if(metaNueva==null&&caducoMirado.current.clave===clave) return caducoMirado.current.r;
+    const {caduco,perfil}=await leerObjetivo(id,metaNueva);
+    const r=caduco?{datos:caduco,perfil}:null;
+    if(metaNueva==null&&perfil) caducoMirado.current={clave,r};
+    return r;
+  };
+  const cerrarCaduco=()=>{ const d=caducoInicio?.datos; setCaducoInicio(null); sfx("tap"); if(d&&profile?.id) apuntarVisto(profile.id,claveVisto(d,leerVistos(profile.id))); };
+  const renovarCaduco=(r)=>{
+    setCaducoInicio(null);
+    const nuevo={...profile,...r.perfil};
+    setProfile(nuevo);
+    guardarObjetivo(profile,r);
+    showT({icon:"🎯",title:lang==="en"?"Goal up to date!":"¡Objetivo al día!",
+      sub:nuevo.plan==="standard"?(lang==="en"?"Your next plan will use these calories.":"Tu próxima programación saldrá con estas calorías."):(lang==="en"?"We'll go over it in 3 months.":"En 3 meses lo repasamos.")});
+  };
   useEffect(()=>{
-    if(!profile?.id||screen!=="main"||tab!=="home"||consejo) return;
+    if(!profile?.id||screen!=="main"||tab!=="home"||consejo||caducoInicio) return;
     const id=profile.id;
     if(lsGet(`gbh:consejodia:${id}`,"")===toKey()) return;
-    let tm=null, vueltas=0;
-    const mirar=()=>{
+    let tm=null, vueltas=0, vivo=true;
+    const mirar=async()=>{
       try{
         const tuto=lsGet(`gbh:tuto:${id}`,null);
         if(typeof tuto==="string"&&tuto!=="done"&&!tuto.startsWith("skip")) return;     // tutorial a medias
         if(lsGet(`gbh:consejodia:${id}`,"")===toKey()) return;
         // Algo abierto (o la pantalla en segundo plano): se vuelve a mirar, sin gastar el día.
         if(consejoBloqueoRef.current||document.hidden){ if(++vueltas<20) tm=setTimeout(mirar,4000); return; }
-        const c=elegirConsejo(consejoCtxRef.current(),{vistos:consejosVistos(id),ultimoDia:"",hoy:toKey(),lang});
+        const ctx=consejoCtxRef.current(), vistos=leerVistos(id);
+        if(ctx.plan!=="premium"&&ctx.targetKcal&&!ctx.enPausa&&!Object.values(vistos).includes(toKey())){
+          const o=await mirarCaduco();
+          if(!vivo||lsGet(`gbh:consejodia:${id}`,"")===toKey()) return;
+          if(consejoBloqueoRef.current){ if(++vueltas<20) tm=setTimeout(mirar,4000); return; }   // se abrió algo mientras leía
+          if(o&&sePuedePreguntar(o.datos,vistos,toKey())){ lsSet(`gbh:consejodia:${id}`,toKey()); setCaducoInicio(o); return; }
+        }
+        const c=elegirConsejo(ctx,{vistos,ultimoDia:"",hoy:toKey(),lang});
         if(!c) return;
         lsSet(`gbh:consejodia:${id}`,toKey());
         setConsejo(c);
       }catch(e){ console.warn("consejo:",e); }
     };
     tm=setTimeout(mirar,4000);
-    return ()=>clearTimeout(tm);
+    return ()=>{ vivo=false; clearTimeout(tm); };
   // logs y weights a propósito: cada llegada del servidor reinicia la espera y se decide con datos frescos
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[profile?.id,screen,tab,logs,weights,planFechaGen,lang,consejo]);
+  },[profile?.id,screen,tab,logs,weights,planFechaGen,lang,consejo,caducoInicio]);
   const cerrarConsejo=(c)=>{
     setConsejo(null); sfx("tap");
-    const id=profile?.id; if(!id) return;
-    const v={...consejosVistos(id),[c.id]:toKey()};
-    lsSet(`gbh:consejos:${id}`,v);
-    patchWeeklyState(id,mergeWeeklyState(id,{consejos:v}));
+    if(profile?.id) apuntarVisto(profile.id,c.id);
   };
   // Lleva hasta un trozo de pantalla que quizá aún se está cargando.
   const desplazarA=(sel)=>{ let n=0; const ir=()=>{ const e=document.querySelector(sel);
@@ -9978,8 +10034,13 @@ export function GBHApp(){
     if(field==="name")  updated.name  = val.trim();
     if(field==="email") updated.email = val.trim().toLowerCase();
     if(field==="goal"){
-      const g = parseFloat(val);
-      if(!isNaN(g)&&g>20&&g<300) updated.goal_weight=g;
+      const g = Math.round(parseFloat(String(val).replace(",","."))*10)/10;
+      if(isNaN(g)) return;
+      const no = metaNoVale(g,profile,weights.filter(x=>!x.isInitial).slice(-1)[0]?.weight ?? profile.initial_weight);
+      if(no){ showT({icon:"⚖️",title:lang==="en"?"Goal not changed":"Meta sin cambiar",sub:no==="bajo"
+        ?(lang==="en"?`For your height, a healthy weight starts at ${pesoMinimoSano(profile.height_cm)} kg.`:`Para tu altura, un peso sano empieza en ${String(pesoMinimoSano(profile.height_cm)).replace(".",",")} kg.`)
+        :(lang==="en"?"Write it in kilos, for example 70.":"Escríbela en kilos, por ejemplo 70.")}); return; }
+      updated.goal_weight=g;
     }
     if(field==="height"){
       const h = parseInt(val,10);
@@ -10001,6 +10062,11 @@ export function GBHApp(){
     setProfile(updated);
     lsSet(`gbh:p:${updated.id}`, updated);
     await sbReq("PATCH",`profiles?id=eq.${profile.id}`,{name:updated.name,email:updated.email,initial_weight:updated.initial_weight,goal_weight:updated.goal_weight||null,height_cm:updated.height_cm||null});
+    // Meta nueva con las calorías de la antigua: se ofrece ponerlas al día en el momento.
+    if(field==="goal"&&updated.goal_weight!==profile.goal_weight&&profile.plan!=="premium"&&profile.target_kcal){
+      const o=await mirarCaduco(updated.goal_weight);
+      if(o?.datos.motivo==="meta_cambiada"){ setShowPhotoPicker(false); lsSet(`gbh:consejodia:${profile.id}`,toKey()); setCaducoInicio(o); }
+    }
   };
 
   // Ranking de mi gimnasio. Nunca cae al global ni a lo guardado en el móvil: sin red se dice.
@@ -13171,6 +13237,8 @@ export function GBHApp(){
             onVerSeguimiento={espejoAbrirSeguimiento}
             onClose={()=>{sfx("tap");setEspejoDia(null);}}/>
         )}
+        {caducoInicio&&!consejo&&<RenovarObjetivo datos={caducoInicio.datos} perfil={caducoInicio.perfil} entSabido={entrenosSabidos(profile.id)} lang={lang} bo={{equipados:boEquipados,color:boColor}}
+          onListo={renovarCaduco} onNo={cerrarCaduco} onCalculadora={()=>{ cerrarCaduco(); setMedidasVista("peso"); irA("objetivo"); }}/>}
         {consejo&&<ConsejoBo consejo={consejo} lang={lang} bo={{equipados:boEquipados,color:boColor}} onIr={irDesdeConsejo} onCerrar={cerrarConsejo}/>}
         {tab==="plan"&&<div data-tuto="plan-zona" style={{scrollMarginTop:56,paddingBottom:tutoPaso&&/^B[34]_/.test(tutoPaso)?200:0}}><React.Suspense fallback={<div style={{minHeight:240}}/>}><PlanTab onSupl={()=>setSuplAbierta(true)} profile={profile} lang={lang} hoyKey={hoyKey} setProfile={setProfile} savedRecipes={savedRecipes} setSavedRecipes={setSavedRecipes} descartadas={descartadas} setDescartadas={setDescartadas} showT={showT} sfx={sfx} t={t} setTab={irA} onMealRegistered={onMealRegistered} vistaInicial={planVista} onVistaConsumida={()=>setPlanVista(null)} onTutoEvent={tutoEvento}/></React.Suspense></div>}
         {/* «Pregúntale a Bo» desde el bocadillo de Inicio (src/PreguntaBo.jsx). Las acciones
