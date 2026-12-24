@@ -5,6 +5,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { BannerSemanaNueva } from "./PlanArcade";
 import { BoMomento, PreguntaBo } from "./PreguntaBo";
+import { artEn, compraEn, ingEn, insEn, nomEn, racionEn, tipoEn, tomaEn, diaEn } from "./recetasEn"; // en inglés se traduce solo al pintar; los datos, en español
 import { FRACCIONES_MENOS, FRAC_MENOS_DEFECTO, fraccionValida, previstoToma, realToma, sumaItems } from "./kcalDia";
 import { QueComiste } from "./QueComiste";
 import { TuDia } from "./TuDia";
@@ -845,7 +846,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
     // El recetario de Supabase solo se usa como apoyo (instrucciones) o como
     // fallback para planes antiguos sin datos embebidos.
     const fRac = parseFloat(meal.racion_factor)||1;
-    const racTxt = meal.racion_texto || (Math.abs(fRac-1)>=0.05 ? racionTextoJS(fRac, lang) : '');
+    const racTxt = meal.racion_texto || (Math.abs(fRac-1)>=0.05 ? racionTextoJS(fRac, 'es') : '');
 
     let r = null;
     const necesitaRecetario = !meal.Ingredientes || !meal.Instrucciones;
@@ -991,7 +992,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
       grasas_g:     Math.round((parseFloat(elegida.grasas_g)||0)*f),
       ingredientes: escalarIngredientesJS(elegida.ingredientes||'', f),
       instrucciones:elegida.instrucciones||(lang==='en'?'No preparation steps available.':'Sin pasos de preparación disponibles.'),
-      racion_texto: f!==1 ? racionTextoJS(f, lang) : '',
+      racion_texto: f!==1 ? racionTextoJS(f, 'es') : '',
       raciones:     parseInt(elegida.raciones||1)||1,
       kcal_objetivo:kcalObj,
     });
@@ -1014,7 +1015,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
           Ingredientes:  escalarIngredientesJS(elegida.ingredientes||'', f),
           Instrucciones: elegida.instrucciones||'',
           raciones:      parseInt(elegida.raciones||1)||1,
-          ...(f!==1?{racion_factor:f, racion_texto:racionTextoJS(f,lang)}:{}),
+          ...(f!==1?{racion_factor:f, racion_texto:racionTextoJS(f,'es')}:{}),
         };
         setPlanes(ps=>ps.map((p,i)=>i===idx?{...p,plan_json:nuevoJson}:p));
         escribirCelda(plan.semana, openToma, selDay, nuevoJson[openToma][String(selDay)], nuevoJson);
@@ -1095,7 +1096,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
       Hidratos_g:       decima((parseFloat(elegida.hidratos_g)||0)*f),
       Grasas_g:         decima((parseFloat(elegida.grasas_g)||0)*f),
       raciones:         parseInt(elegida.raciones||1)||1,
-      ...(f!==1?{racion_factor:f, racion_texto:racionTextoJS(f,lang), calorias_base:Math.round(kcalBase)}:{}),
+      ...(f!==1?{racion_factor:f, racion_texto:racionTextoJS(f,'es'), calorias_base:Math.round(kcalBase)}:{}),
       kcal_objetivo:    actual.kcal_objetivo,
     };
     const celdaNueva = recomponerMenu(celda, i, nuevo);
@@ -1187,7 +1188,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
     lsSet(`gbh:saved_recipes:${profile.id}`, newSaved);
     sbReq("POST","saved_recipes",entry);
     sfx&&sfx("recipe");
-    showT&&showT({icon:"📖",title:lang==='en'?'Saved to your book!':'¡Guardada en tu recetario!',sub:tomaReceta.nombre});
+    showT&&showT({icon:"📖",title:lang==='en'?'Saved to your book!':'¡Guardada en tu recetario!',sub:nomEn(tomaReceta.nombre)});
   }
 
   if(!tieneAcceso){
@@ -1629,8 +1630,8 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
                     color:'#0d2b12',fontSize:14,fontWeight:900,transition:'all 0.15s'}}>{on?'✓':''}</span>
                   <span style={{flex:1,fontSize:13.5,fontFamily:"'DM Sans',sans-serif",lineHeight:1.4,
                     color:on?T.t3:T.t1,textDecoration:on?'line-through':'none',textDecorationThickness:'2px',
-                    opacity:on?0.65:1,transition:'all 0.15s'}}>{it.nombre}</span>
-                  {fmtCant(it)&&<span style={{fontSize:12,fontWeight:900,color:on?T.t3:T.au1,fontFamily:"'Nunito',sans-serif",flexShrink:0,opacity:on?0.6:1}}>{fmtCant(it)}</span>}
+                    opacity:on?0.65:1,transition:'all 0.15s'}}>{artEn(it.nombre)}</span>
+                  {fmtCant(it)&&<span style={{fontSize:12,fontWeight:900,color:on?T.t3:T.au1,fontFamily:"'Nunito',sans-serif",flexShrink:0,opacity:on?0.6:1}}>{compraEn(fmtCant(it))}</span>}
                 </button>
               );
             })}
@@ -1733,14 +1734,14 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
             {PLAN_DIAS.map((d,i)=>{
               const dayNum=i+1;const isToday=dayNum===todayPlan;const isSel=dayNum===selDay;
               return(<button key={d} onClick={()=>setSelDay(dayNum)} style={{flexShrink:0,padding:'10px 14px',borderRadius:14,border:'none',cursor:'pointer',background:isSel?'linear-gradient(135deg,'+T.g1+','+T.g2+')':isToday?alpha(T.g1,0.15):'rgba(255,255,255,0.06)',color:isSel?T.t1:isToday?T.g1:T.t2,fontWeight:isSel||isToday?900:600,fontSize:12,fontFamily:"'Nunito',sans-serif",boxShadow:isSel?'0 3px 0 '+T.g3:isToday?'0 0 0 1.5px '+T.bG:'none',transition:'all 0.2s',display:'flex',flexDirection:'column',alignItems:'center',gap:2}}>
-                <span>{d}</span>
+                <span>{diaEn(i,d,true)}</span>
                 {isToday&&!isSel&&<div style={{width:5,height:5,borderRadius:'50%',background:T.g1}}/>}
               </button>);
             })}
           </div>
         </div>
         <div style={{padding:'0 16px 12px'}}>
-          <div style={{fontSize:13,fontWeight:900,color:T.t2,fontFamily:"'Nunito',sans-serif"}}>{PLAN_DIAS_F[selDay-1]}{selDay===todayPlan?` · ${lang==='en'?'Today':'Hoy'}`:''} · {lang==='en'?'Week':'Semana'} {plan.semana}</div>
+          <div style={{fontSize:13,fontWeight:900,color:T.t2,fontFamily:"'Nunito',sans-serif"}}>{diaEn(selDay-1,PLAN_DIAS_F[selDay-1])}{selDay===todayPlan?` · ${lang==='en'?'Today':'Hoy'}`:''} · {lang==='en'?'Week':'Semana'} {plan.semana}</div>
         </div>
         <div style={{padding:'0 16px',display:'flex',flexDirection:'column',gap:10}}>
           {(()=>{
@@ -1780,19 +1781,19 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
               <button onClick={()=>hasMeal&&abrirToma(toma)} disabled={!hasMeal} style={{width:'100%',boxSizing:'border-box',background:hasMeal?(PLAN_TIPO_BG[meal?.Tipo]||'rgba(255,255,255,0.06)'):'rgba(255,255,255,0.04)',border:hasMeal?'1.5px solid rgba(255,255,255,0.12)':'1.5px solid rgba(255,255,255,0.05)',borderRadius:mostrarChips?'16px 16px 0 0':16,padding:'14px 16px',textAlign:'left',cursor:hasMeal?'pointer':'default',display:'flex',alignItems:'center',gap:12,transition:'all 0.2s'}}>
                 <div style={{fontSize:26,width:44,height:44,display:'flex',alignItems:'center',justifyContent:'center',borderRadius:14,background:'rgba(255,255,255,0.06)',flexShrink:0}}>{PLAN_TOMA_IC[toma]||'🍴'}</div>
                 <div style={{flex:1,minWidth:0}}>
-                  <div style={{fontSize:10,color:T.t3,fontWeight:700,textTransform:'uppercase',letterSpacing:'0.08em',marginBottom:3,fontFamily:"'DM Sans',sans-serif"}}>{toma}</div>
+                  <div style={{fontSize:10,color:T.t3,fontWeight:700,textTransform:'uppercase',letterSpacing:'0.08em',marginBottom:3,fontFamily:"'DM Sans',sans-serif"}}>{tomaEn(toma)}</div>
                   {(hasMeal&&meal?.compuesta&&Array.isArray(meal?.platos)&&meal.platos.length>=2)?(
                     <div style={{display:'flex',flexDirection:'column',gap:2}}>
                       {meal.platos.map((pl,i)=>(
                         <div key={i} style={{fontSize:12.5,fontWeight:800,color:T.t1,fontFamily:"'Nunito',sans-serif",whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>
                           <span style={{color:T.au1,fontWeight:900,marginRight:4}}>{menuEtiqueta((Array.isArray(meal.etiquetas)&&meal.etiquetas[i])||(i===0?'1º':'2º'),lang)}</span>
-                          <span style={{marginRight:4}}>{emojiPlato(pl.Nombre_Receta,pl.Tipo)}</span>{pl.Nombre_Receta}
+                          <span style={{marginRight:4}}>{emojiPlato(pl.Nombre_Receta,pl.Tipo)}</span>{nomEn(pl.Nombre_Receta)}
                         </div>
                       ))}
                     </div>
                   ):(
                   <div style={{fontSize:14,fontWeight:hasMeal?800:400,color:hasMeal?T.t1:T.t3,fontFamily:"'Nunito',sans-serif",whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>
-                    {hasMeal&&<span style={{marginRight:4}}>{emojiPlato(meal.Nombre_Receta, meal.Tipo)}</span>}{hasMeal?meal.Nombre_Receta:'—'}
+                    {hasMeal&&<span style={{marginRight:4}}>{emojiPlato(meal.Nombre_Receta, meal.Tipo)}</span>}{hasMeal?nomEn(meal.Nombre_Receta):'—'}
                   </div>
                   )}
                 </div>
@@ -1839,7 +1840,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
           {/* ── «Tu día»: kcal reales frente a previstas y macros real/previsto (src/TuDia.jsx) ── */}
           <TuDia T={T} lang={lang} planJ={planJ} dia={selDay} meals={regDia[selDateKey]?.meals} real={realDia}
                  tomas={PLAN_TOMAS} activo={puedeRegistrar} kcalVisible={profile?.kcal_visible!==false}
-                 diaNombre={PLAN_DIAS_F[selDay-1]} semana={plan?.semana} onCuantificar={(toma)=>abrirHoja(toma,'sustituir')}/>
+                 diaNombre={diaEn(selDay-1,PLAN_DIAS_F[selDay-1])} semana={plan?.semana} onCuantificar={(toma)=>abrirHoja(toma,'sustituir')}/>
           {hoja&&<span data-tuto-pausa="" hidden/>}
           {hoja&&<QueComiste T={T} lang={lang} toma={hoja.toma} modo={hoja.modo} estado={regDia[selDateKey]?.meals?.[hoja.toma]}
                  cargarRecetas={cargarRecetasCache} nutri={_NUTRI_ING}
@@ -1877,7 +1878,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
         {!loadingToma&&tomaReceta&&(<>
           <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:14}}>
             <span style={{fontSize:22}}>{PLAN_TOMA_IC[openToma]||'🍴'}</span>
-            <div style={{fontSize:11,color:T.t3,fontWeight:700,textTransform:'uppercase',letterSpacing:'0.08em',fontFamily:"'DM Sans',sans-serif"}}>{openToma}</div>
+            <div style={{fontSize:11,color:T.t3,fontWeight:700,textTransform:'uppercase',letterSpacing:'0.08em',fontFamily:"'DM Sans',sans-serif"}}>{tomaEn(openToma)}</div>
           </div>
           {/* ── MENÚ DESGLOSADO: pestañas de platos ─────────────────────────
               Cada pestaña carga su plato en tomaReceta y TODO lo de abajo
@@ -1897,7 +1898,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
                     {menuEtiqueta(tomaMenu.etiquetas[i],lang)} · {Math.round(parseFloat(pl.Calorias_Totales)||0)} kcal
                   </div>
                   <div style={{fontSize:12.5,fontWeight:900,color:on?T.wh:T.t1,fontFamily:"'Nunito',sans-serif",whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>
-                    {emojiPlato(pl.Nombre_Receta,pl.Tipo)} {pl.Nombre_Receta}
+                    {emojiPlato(pl.Nombre_Receta,pl.Tipo)} {nomEn(pl.Nombre_Receta)}
                   </div>
                 </button>);})}
             </div>
@@ -1915,15 +1916,15 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
             <div style={{display:'flex',alignItems:'flex-start',gap:14,marginBottom:16}}>
               <div style={{fontSize:48,lineHeight:1,flexShrink:0}}>{emojiPlato(tomaReceta.nombre, tomaReceta.tipo)}</div>
               <div style={{flex:1}}>
-                <div style={{display:'inline-block',background:(PLAN_TIPO_COLOR[tomaReceta.tipo]||T.g1)+'22',border:'1.5px solid '+(PLAN_TIPO_COLOR[tomaReceta.tipo]||T.g1)+'55',borderRadius:20,padding:'3px 12px',fontSize:10,fontWeight:900,color:PLAN_TIPO_COLOR[tomaReceta.tipo]||T.g1,textTransform:'uppercase',letterSpacing:'0.1em',marginBottom:8}}>{tomaReceta.tipo||'—'}</div>
-                <div style={{fontSize:19,fontWeight:900,color:T.wh,lineHeight:1.25}}>{tomaReceta.nombre}</div>
+                <div style={{display:'inline-block',background:(PLAN_TIPO_COLOR[tomaReceta.tipo]||T.g1)+'22',border:'1.5px solid '+(PLAN_TIPO_COLOR[tomaReceta.tipo]||T.g1)+'55',borderRadius:20,padding:'3px 12px',fontSize:10,fontWeight:900,color:PLAN_TIPO_COLOR[tomaReceta.tipo]||T.g1,textTransform:'uppercase',letterSpacing:'0.1em',marginBottom:8}}>{tipoEn(tomaReceta.tipo)||'—'}</div>
+                <div style={{fontSize:19,fontWeight:900,color:T.wh,lineHeight:1.25}}>{nomEn(tomaReceta.nombre)}</div>
               </div>
             </div>
             {/* Caja dorada: qué cocinar y cuánto comer. Sale si la receta rinde
                 varias raciones (tú comes 1) o si el plan ajustó la ración. */}
             {(()=>{
               const caja=textosCajaRacion({raciones:tomaReceta.raciones,factor:tomaReceta.racion_factor,
-                racionTexto:tomaReceta.racion_texto,lang});
+                racionTexto:racionEn(tomaReceta.racion_texto),lang});
               return caja&&(
               <div style={{display:'flex',alignItems:'center',gap:8,background:alpha(T.au1,0.10),
                 border:`1.5px solid ${alpha(T.au1,0.45)}`,borderRadius:14,padding:'9px 12px',marginBottom:12}}>
@@ -2037,7 +2038,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
               </div>
             )}
             <div style={{display:'flex',flexDirection:'column',gap:7}}>
-              {ingList.map((ing,i)=>(<div key={i} className="stagger-in" style={{animationDelay:escalon(i),display:'flex',alignItems:'flex-start',gap:10}}><div style={{width:6,height:6,borderRadius:'50%',background:PLAN_TIPO_COLOR[tomaReceta.tipo]||T.g1,flexShrink:0,marginTop:6}}/><div style={{fontSize:13,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.4}}>{ing}</div></div>))}
+              {ingList.map((ing,i)=>(<div key={i} className="stagger-in" style={{animationDelay:escalon(i),display:'flex',alignItems:'flex-start',gap:10}}><div style={{width:6,height:6,borderRadius:'50%',background:PLAN_TIPO_COLOR[tomaReceta.tipo]||T.g1,flexShrink:0,marginTop:6}}/><div style={{fontSize:13,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.4}}>{ingEn(ing)}</div></div>))}
             </div>
           </div>)}
           {/* 💶 Coste estimado de TU ración (informativo; el gasto real se
@@ -2068,7 +2069,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
           })()}
           <div style={{background:T.bgCard,borderRadius:20,padding:'18px 18px',border:'1px solid rgba(255,255,255,0.07)'}}>
             <div style={{fontSize:11,color:T.au1,fontWeight:900,textTransform:'uppercase',letterSpacing:'0.1em',marginBottom:12}}>{lang==='en'?'Preparation':'Preparación'}</div>
-            <div style={{fontSize:13,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.7,whiteSpace:'pre-wrap'}}>{tomaReceta.instrucciones}</div>
+            <div style={{fontSize:13,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.7,whiteSpace:'pre-wrap'}}>{insEn(tomaReceta.nombre, tomaReceta.instrucciones)}</div>
           </div>
           <BotonCompartirReceta rec={tomaReceta} lang={lang} sfx={sfx}/>
 
@@ -2125,9 +2126,9 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
           {boHoja&&boActivo(profile)&&<PreguntaBo T={T} Sheep={Sheep} lang={lang} pid={profile?.id}
             bo={{nombre:profile?.bo_nombre||'Bo',color:profile?.bo_color||'blanca',equipados:Array.isArray(profile?.bo_equipados)?profile.bo_equipados:[]}}
             ctx={{contexto:'receta',plan:planBo(profile),enTrial:!!enTrial,raciones:tomaReceta.raciones,puedeCambiar:true,descartada:!!recetaDescartada,
-                  dia:selDay,toma:openToma,receta:tomaReceta.nombre,
-                  cajaRacion:(()=>{ const c=textosCajaRacion({raciones:tomaReceta.raciones,factor:tomaReceta.racion_factor,racionTexto:tomaReceta.racion_texto,lang}); return c?`${c.titulo}. ${c.detalle}`:''; })()}}
-            receta={{nombre:tomaReceta.nombre,ingList}}
+                  dia:selDay,toma:openToma,receta:nomEn(tomaReceta.nombre),
+                  cajaRacion:(()=>{ const c=textosCajaRacion({raciones:tomaReceta.raciones,factor:tomaReceta.racion_factor,racionTexto:racionEn(tomaReceta.racion_texto),lang}); return c?`${c.titulo}. ${c.detalle}`:''; })()}}
+            receta={{nombre:nomEn(tomaReceta.nombre),ingList}}
             onAccion={async(a,extra)=>{
               if(a==='cambiar'||a==='cambiar_sin') return await cambiarRecetaToma(extra||{});
               if(a==='descartar'){ if(recetaDescartada) return {ok:true}; await descartarRecetaToma(); return {ok:true}; }

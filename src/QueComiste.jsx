@@ -6,6 +6,8 @@ import { fotoDisponible, estadoFoto, avisarGuardado, leerMisPlatos } from "./fot
 import { leerFrase } from "./textoLibre";          // ✍️ «2 huevos y una tostada» (anexo 10 de MAESTRO-2026-1685)
 import { loDeSiempre } from "./loDeSiempre";       // 🕘 lo de ayer y lo que más se repite en esta toma (ídem)
 import { Atras } from "./atras.js";
+import { artEn, medidaEn, nomEn, terminosEs } from "./recetasEn";   // en inglés: se busca y se pinta traducido, se guarda en español
+const nomItem = (x) => (x.t === 'rec' ? nomEn(x.n) : artEn(x.n));
 // El escáner (cámara + lector) se descarga solo al pulsar 📷 (MAESTRO-2026-1627).
 const Escaner = React.lazy(() => import("./Escaner").then((m) => ({ default: m.Escaner })));
 const FotoPlato = React.lazy(() => import("./FotoPlato").then((m) => ({ default: m.FotoPlato })));
@@ -25,21 +27,21 @@ const TOMA_LBL = { es: { Desayuno: 'el desayuno', Almuerzo: 'el almuerzo', Comid
                    en: { Desayuno: 'breakfast', Almuerzo: 'morning snack', Comida: 'lunch', Merienda: 'afternoon snack', Cena: 'dinner' } };
 
 function buscar(q, recetas, nutri, estado) {
-  const nq = norm(q);
+  const nq = norm(q), otros = terminosEs(q);
   const rec = [];
   if (recetas) {
     for (const r of Object.values(recetas)) {
       const nom = r.nombre || r.nombre_receta || r.Nombre_Receta || '';
       if (!nom) continue;
       const nn = norm(nom);
-      if (!nq || nn.includes(nq)) rec.push({ nom, nn, r, pref: nq && nn.startsWith(nq) ? 0 : 1 });
+      if (!nq || nn.includes(nq) || otros.some((o) => nn.includes(o))) rec.push({ nom, nn, r, pref: nq && nn.startsWith(nq) ? 0 : 1 });
       if (rec.length > 400) break;
     }
     rec.sort((a, b) => a.pref - b.pref || a.nom.localeCompare(b.nom));
   }
   const ali = [], fuera = [];
   for (const [nom, e] of Object.entries(nutri || {})) {
-    const hay = !nq || norm(nom).includes(nq) || (e.s || []).some((s) => norm(s).includes(nq)) || (e.d && norm(e.d).includes(nq));
+    const hay = !nq || norm(nom).includes(nq) || (e.s || []).some((s) => norm(s).includes(nq)) || (e.d && norm(e.d).includes(nq)) || otros.includes(norm(nom));
     if (!hay) continue;
     const pref = nq && (norm(nom).startsWith(nq) || (e.s || []).some((s) => norm(s).startsWith(nq))) ? 0 : 1;
     (e.f ? fuera : ali).push({ nom, e, pref });
@@ -137,7 +139,7 @@ export function QueComiste({ T, lang, toma, modo = 'sustituir', estado, cargarRe
   }));
   const quitar = (i) => setItems((xs) => xs.filter((_, j) => j !== i));
   const cantTxt = (x) => x.t === 'rec' ? `${x.q === 0.5 ? '½' : x.q} ${EN ? (x.q > 1 ? 'servings' : 'serving') : (x.q > 1 ? 'raciones' : 'ración')}`
-    : x.t === 'ing' ? (x.u === 'g' ? `${x.q} g` : `${x.q} × ${x.u} (${Math.round(num(x.ug) * num(x.q))} g${/^cocido /.test(x.u) ? (EN ? ' raw' : ' en crudo') : ''})`) : (EN ? 'kcal by hand' : 'kcal a mano');
+    : x.t === 'ing' ? (x.u === 'g' ? `${x.q} g` : `${x.q} × ${medidaEn(x.u)} (${Math.round(num(x.ug) * num(x.q))} g${/^cocido /.test(x.u) ? (EN ? ' raw' : ' en crudo') : ''})`) : (EN ? 'kcal by hand' : 'kcal a mano');
 
   const btn = { fontFamily: FT, fontWeight: 900, fontSize: 13, padding: '11px 12px', borderRadius: 13, cursor: 'pointer', border: '2px solid rgba(255,255,255,0.12)', background: 'transparent', color: T.t2, flex: 1 };
   const inputSty = { font: `700 14px ${FT}`, color: T.t1, background: 'rgba(255,255,255,0.06)', border: '2px solid rgba(255,255,255,0.12)', borderRadius: 12, padding: '10px 12px', width: '100%', boxSizing: 'border-box', outline: 'none' };
@@ -149,7 +151,7 @@ export function QueComiste({ T, lang, toma, modo = 'sustituir', estado, cargarRe
         <div style={{ fontSize: 11.5, color: T.t2, fontFamily: FD, marginTop: 2 }}>{sub}</div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', margin: '10px 0 0', padding: '8px 12px', borderRadius: 12, background: 'rgba(45,155,90,0.14)', border: `1.5px solid rgba(45,155,90,0.45)` }}>
           <b style={{ fontSize: 18, fontWeight: 900, fontFamily: FT }}>≈ {fmtKcal(total.kcal, lang)} kcal</b>
-          <span style={{ fontSize: 11, color: T.t2, fontFamily: FD }}>{total.conMacros ? `P ${Math.round(total.p)} · H ${Math.round(total.h)} · G ${Math.round(total.g)}` : (EN ? 'no macros (kcal by hand)' : 'sin macros (kcal a mano)')}</span>
+          <span style={{ fontSize: 11, color: T.t2, fontFamily: FD }}>{total.conMacros ? `P ${Math.round(total.p)} · ${EN?'C':'H'} ${Math.round(total.h)} · ${EN?'F':'G'} ${Math.round(total.g)}` : (EN ? 'no macros (kcal by hand)' : 'sin macros (kcal a mano)')}</span>
         </div>
         <div style={{ marginTop: 8, display: 'flex', gap: 6 }}>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={EN ? 'Search or type «2 eggs, toast»' : 'Busca o escribe «2 huevos y pan»'} autoComplete="off" style={{ ...inputSty, flex: 1, width: 'auto', minWidth: 0 }} />
@@ -162,12 +164,12 @@ export function QueComiste({ T, lang, toma, modo = 'sustituir', estado, cargarRe
             {items.map((x, i) => { const v = kcalItem(x); const e = x.t === 'ing' && nutri ? nutri[x.n] : null; return (
               <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 10px', borderRadius: 11, background: 'rgba(201,162,39,0.10)', border: '1.5px solid rgba(201,162,39,0.4)' }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 12.5, fontWeight: 800, fontFamily: FT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{x.n}{x.e ? <span style={{ color: T.t3, fontWeight: 500 }}> · {EN ? 'estimated' : 'estimado'}</span> : null}</div>
+                  <div style={{ fontSize: 12.5, fontWeight: 800, fontFamily: FT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nomItem(x)}{x.e ? <span style={{ color: T.t3, fontWeight: 500 }}> · {EN ? 'estimated' : 'estimado'}</span> : null}</div>
                   <div style={{ fontSize: 10.5, color: T.t2, fontFamily: FD }}>{cantTxt(x)}</div>
                   {x.t === 'ing' && e && Array.isArray(e.u) && (e.u.length > 1 || x.u !== 'g') && (
                     <select value={x.u === 'g' ? '__g' : x.u} onChange={(ev) => unidad(i, ev.target.value)} style={{ marginTop: 3, font: `700 11px ${FD}`, color: T.t1, background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 8, padding: '3px 6px' }}>
-                      {x.u !== 'g' && !e.u.some((uu) => uu[0] === x.u) && <option value={x.u}>{x.u} ({Math.round(num(x.ug))} g)</option>}
-                      {e.u.map((uu) => <option key={uu[0]} value={uu[0]}>{uu[0]} ({uu[1]} g)</option>)}
+                      {x.u !== 'g' && !e.u.some((uu) => uu[0] === x.u) && <option value={x.u}>{medidaEn(x.u)} ({Math.round(num(x.ug))} g)</option>}
+                      {e.u.map((uu) => <option key={uu[0]} value={uu[0]}>{medidaEn(uu[0])} ({uu[1]} g)</option>)}
                       <option value="__g">{EN ? 'grams' : 'gramos'}</option>
                     </select>)}
                 </div>
@@ -184,7 +186,7 @@ export function QueComiste({ T, lang, toma, modo = 'sustituir', estado, cargarRe
             <div data-frase style={{ padding: '8px 10px', borderRadius: 11, background: 'rgba(255,255,255,0.04)', border: '1.5px solid rgba(255,255,255,0.10)' }}>
               {frase.items.map((x, i) => (
                 <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12, fontFamily: FD, padding: '2px 0' }}>
-                  <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><b style={{ fontFamily: FT }}>{x.n}</b> <span style={{ color: T.t3 }}>· {cantTxt(x)}</span></span>
+                  <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><b style={{ fontFamily: FT }}>{nomItem(x)}</b> <span style={{ color: T.t3 }}>· {cantTxt(x)}</span></span>
                   <span style={{ fontWeight: 900, fontFamily: FT, whiteSpace: 'nowrap', color: T.g2 }}>{fmtKcal(kcalItem(x).kcal, lang)} kcal</span>
                 </div>))}
               {frase.noEntendido.map((t, i) => (
@@ -200,7 +202,7 @@ export function QueComiste({ T, lang, toma, modo = 'sustituir', estado, cargarRe
               <button key={'rc' + i} data-reciente={rc.ayer ? 'ayer' : rc.veces} onClick={() => setItems((xs) => [...xs, ...rc.items.map((x) => ({ ...x }))])} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 11, background: 'rgba(255,255,255,0.04)', border: '1.5px solid transparent', cursor: 'pointer', textAlign: 'left', color: T.t1 }}>
                 <span style={{ flex: '0 0 auto', font: `900 10px ${FT}`, color: rc.ayer ? T.au1 : T.t3, border: `1px solid ${rc.ayer ? T.au1 : 'rgba(255,255,255,0.2)'}`, borderRadius: 8, padding: '2px 6px' }}>
                   {rc.ayer ? (EN ? 'Yesterday' : 'Ayer') : `${rc.veces}×`}</span>
-                <span style={{ flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: 800, fontFamily: FT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{rc.items.map((x) => x.n).join(' · ')}</span>
+                <span style={{ flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: 800, fontFamily: FT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{rc.items.map(nomItem).join(' · ')}</span>
                 <span style={{ fontSize: 12, fontWeight: 900, color: T.g2, fontFamily: FT, whiteSpace: 'nowrap' }}>{fmtKcal(s2.kcal, lang)} kcal</span>
               </button>); })}
           </>)}
@@ -210,7 +212,7 @@ export function QueComiste({ T, lang, toma, modo = 'sustituir', estado, cargarRe
               <button key={'mp' + i} onClick={() => setItems((xs) => [...xs, ...mp.items.map((x) => ({ ...x }))])} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 11, background: 'rgba(255,255,255,0.04)', border: '1.5px solid transparent', cursor: 'pointer', textAlign: 'left', color: T.t1 }}>
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span style={{ display: 'block', fontSize: 12.5, fontWeight: 800, fontFamily: FT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{mp.plato}</span>
-                  <span style={{ display: 'block', fontSize: 10.5, color: T.t3, fontFamily: FD, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{mp.items.map((x) => x.n).join(' · ')}</span>
+                  <span style={{ display: 'block', fontSize: 10.5, color: T.t3, fontFamily: FD, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{mp.items.map(nomItem).join(' · ')}</span>
                 </span>
                 <span style={{ fontSize: 12, fontWeight: 900, color: T.g2, fontFamily: FT, whiteSpace: 'nowrap' }}>{fmtKcal(s2.kcal, lang)} kcal</span>
               </button>); })}
@@ -223,16 +225,16 @@ export function QueComiste({ T, lang, toma, modo = 'sustituir', estado, cargarRe
               {gr.filas.map((f, i) => gr.k === 'rec' ? (
                 <button key={i} onClick={() => addRec(f.r)} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 11, background: 'rgba(255,255,255,0.04)', border: '1.5px solid transparent', cursor: 'pointer', textAlign: 'left', color: T.t1, width: '100%' }}>
                   <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: 'block', fontSize: 12.5, fontWeight: 800, fontFamily: FT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.nom}</span>
-                    <span style={{ display: 'block', fontSize: 10.5, color: T.t3, fontFamily: FD }}>{EN ? '1 serving' : '1 ración'} · P {Math.round(num(f.r.proteinas_g))} · H {Math.round(num(f.r.hidratos_g))} · G {Math.round(num(f.r.grasas_g))}</span>
+                    <span style={{ display: 'block', fontSize: 12.5, fontWeight: 800, fontFamily: FT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nomEn(f.nom)}</span>
+                    <span style={{ display: 'block', fontSize: 10.5, color: T.t3, fontFamily: FD }}>{EN ? '1 serving' : '1 ración'} · P {Math.round(num(f.r.proteinas_g))} · {EN?'C':'H'} {Math.round(num(f.r.hidratos_g))} · {EN?'F':'G'} {Math.round(num(f.r.grasas_g))}</span>
                   </span>
                   <span style={{ fontSize: 12, fontWeight: 900, color: T.g2, fontFamily: FT, whiteSpace: 'nowrap' }}>{fmtKcal(num(f.r.calorias), lang)} kcal</span>
                 </button>
               ) : (
                 <button key={i} onClick={() => addAli(f.nom, f.e)} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 11, background: 'rgba(255,255,255,0.04)', border: '1.5px solid transparent', cursor: 'pointer', textAlign: 'left', color: T.t1, width: '100%' }}>
                   <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: 'block', fontSize: 12.5, fontWeight: 800, fontFamily: FT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.nom}{f.e.e ? <span style={{ color: T.t3, fontWeight: 500 }}> · {EN ? 'estimated' : 'estimado'}</span> : null}</span>
-                    <span style={{ display: 'block', fontSize: 10.5, color: T.t3, fontFamily: FD }}>1 {(f.e.u && f.e.u[0] && f.e.u[0][0]) || 'ración'} ({(f.e.u && f.e.u[0] && f.e.u[0][1]) || 100} g) · {Math.round(num(f.e.k))} kcal/100 g{f.e.d && f.e.d !== f.nom ? ` · ${f.e.d}` : ''}</span>
+                    <span style={{ display: 'block', fontSize: 12.5, fontWeight: 800, fontFamily: FT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{artEn(f.nom)}{f.e.e ? <span style={{ color: T.t3, fontWeight: 500 }}> · {EN ? 'estimated' : 'estimado'}</span> : null}</span>
+                    <span style={{ display: 'block', fontSize: 10.5, color: T.t3, fontFamily: FD }}>1 {medidaEn((f.e.u && f.e.u[0] && f.e.u[0][0]) || 'ración')} ({(f.e.u && f.e.u[0] && f.e.u[0][1]) || 100} g) · {Math.round(num(f.e.k))} kcal/100 g{!EN && f.e.d && f.e.d !== f.nom ? ` · ${f.e.d}` : ''}</span>
                   </span>
                   <span style={{ fontSize: 12, fontWeight: 900, color: T.g2, fontFamily: FT, whiteSpace: 'nowrap' }}>{fmtKcal(num(f.e.k) * ((f.e.u && f.e.u[0] && num(f.e.u[0][1])) || 100) / 100, lang)} kcal</span>
                 </button>

@@ -123,7 +123,7 @@ export function FotoPlato({ T, lang, servidor, sesion, estado, nutri, onAnadir, 
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', padding: '10px 12px', borderRadius: 14, background: 'rgba(45,155,90,0.14)', border: '1.5px solid rgba(45,155,90,0.45)' }}>
             <b style={{ fontSize: 24, fontWeight: 900, fontFamily: FT }}>≈ {fmtKcal(tot.kcal, lang)} kcal</b>
-            <span style={{ fontSize: 12.5, color: T.t2, fontFamily: FD, fontWeight: 700 }}>P {Math.round(tot.p)} g · H {Math.round(tot.h)} g · G {Math.round(tot.g)} g</span>
+            <span style={{ fontSize: 12.5, color: T.t2, fontFamily: FD, fontWeight: 700 }}>P {Math.round(tot.p)} g · {EN?'C':'H'} {Math.round(tot.h)} g · {EN?'F':'G'} {Math.round(tot.g)} g</span>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 3, maxHeight: 170, overflowY: 'auto' }}>
             {res.items.map((x, i) => { const v = kcalItem(x); return (

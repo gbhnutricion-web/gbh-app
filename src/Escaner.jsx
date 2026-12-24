@@ -143,7 +143,7 @@ export function Escaner({ T, lang, onAnadir, onCerrar, recetas = null }) {
           <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 13, background: 'rgba(201,162,39,0.10)', border: '1.5px solid rgba(201,162,39,0.4)' }}>
             <div style={{ fontSize: 14, fontWeight: 900, fontFamily: FT }}>{prod.nombre}</div>
             {prod.marca && <div style={{ fontSize: 11.5, color: T.t2, fontFamily: FD }}>{prod.marca}</div>}
-            <div style={{ fontSize: 11.5, color: T.t2, fontFamily: FD, marginTop: 4 }}>{EN ? 'Per 100 g' : 'Por 100 g'}: <b style={{ color: T.t1 }}>{Math.round(prod.k)} kcal</b> · P {prod.p} · H {prod.h} · G {prod.g}</div>
+            <div style={{ fontSize: 11.5, color: T.t2, fontFamily: FD, marginTop: 4 }}>{EN ? 'Per 100 g' : 'Por 100 g'}: <b style={{ color: T.t1 }}>{Math.round(prod.k)} kcal</b> · P {prod.p} · {EN?'C':'H'} {prod.h} · {EN?'F':'G'} {prod.g}</div>
             {(prod.nutriscore || prod.nova) && (
               <div data-nota style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 7, flexWrap: 'wrap' }}>
                 {prod.nutriscore && <span title="Nutri-Score" style={{ font: `900 11px ${FT}`, color: '#fff', background: NS_COLOR[prod.nutriscore], borderRadius: 7, padding: '2px 7px', letterSpacing: '0.04em' }}>Nutri-Score {prod.nutriscore.toUpperCase()}</span>}

@@ -5,6 +5,7 @@
 // solo llega lo que la app ya publica o lo que Alejandro ha firmado.
 // Diseño: BRIEF_pregunta_a_bo.md §3 y §12 (2-oct-2026).
 import { _BO_RESP, _BO_SENSIBLE } from "./boRespuestas";
+import { artEn, nomEn } from "./recetasEn";
 
 export const BO_PLANES = ["free", "standard", "premium"];
 export const planBo = (profile) => (BO_PLANES.includes(profile?.plan) ? profile.plan : "free");
@@ -162,7 +163,7 @@ export function huecoTxt(dia, toma, lang) {
 }
 // La pregunta de confirmación de una acción: aritmética y nombres, nunca consejo.
 export function confirmarTxt(p, receta, ctx, lang) {
-  const EN = lang === "en", r = receta ? `«${receta}»` : (EN ? "this recipe" : "esta receta");
+  const EN = lang === "en", r = receta ? `«${nomEn(receta)}»` : (EN ? "this recipe" : "esta receta");
   if (p.accion === "peso") return ctx?.pesoVentana != null
     ? (EN ? `You already logged ${kgTxt(ctx.pesoVentana, lang)} in this weigh-in. Shall I change it to ${kgTxt(p.valor, lang)}?`
           : `Ya apuntaste ${kgTxt(ctx.pesoVentana, lang)} en este pesaje. ¿Lo cambio por ${kgTxt(p.valor, lang)}?`)
@@ -177,7 +178,7 @@ export function confirmarTxt(p, receta, ctx, lang) {
     if (c.excluir) return (EN ? `Shall I keep «${c.excluir}» out of your next programmes?` : `¿Quito «${c.excluir}» de tus próximas programaciones?`);
   }
   if (p.accion === "descartar") return EN ? `Shall I set ${r} aside? I won't offer it again when you swap recipes.` : `¿Aparto ${r}? No te la volveré a ofrecer al cambiar recetas.`;
-  const extra = p.accion === "cambiar_sin" && p.ingrediente ? (EN ? ` without ${p.ingrediente}` : ` sin ${p.ingrediente}`)
+  const extra = p.accion === "cambiar_sin" && p.ingrediente ? (EN ? ` without ${artEn(p.ingrediente)}` : ` sin ${p.ingrediente}`)
     : p.tipo_receta ? " " + ((EN ? TIPO_EN : TIPO_ES)[p.tipo_receta] || p.tipo_receta) : "";
   return (EN ? `Shall I swap ${r} for another one from your plan${extra}? ` : `¿Te cambio ${r} por otra de tu plan${extra}? `) + costeTxt(ctx, lang);
 }
@@ -201,7 +202,7 @@ export function pasoIA(r, ctx, lang, texto, filas = _BO_RESP) {
       return { mensajes: [msg(confirmarTxt(p, ctx.receta, ctx, lang))], fase: "confirmar", pend: p };
     }
     const h = huecoTxt(r.dia, r.toma, lang);
-    const tx = r.receta ? (EN ? `That's ${h}: «${r.receta}».` : `Eso es ${h}: «${r.receta}».`) : (EN ? `Let's go to ${h}.` : `Vamos a ${h}.`);
+    const tx = r.receta ? (EN ? `That's ${h}: «${nomEn(r.receta)}».` : `Eso es ${h}: «${r.receta}».`) : (EN ? `Let's go to ${h}.` : `Vamos a ${h}.`);
     return { mensajes: [msg(tx)], fase: "ir", ir: { dia: r.dia, toma: r.toma, bo: { accion: p.accion, ingrediente: p.ingrediente, tipo_receta: p.tipo_receta } } };
   }
   if (t === "aclarar") return { mensajes: [msg(EN ? "Which meal?" : "¿De qué comida?")], fase: "aclarar", tomas: r.tomas || [], base: r };

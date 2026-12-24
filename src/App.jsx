@@ -77,6 +77,7 @@ import { leerObjetivo } from "./AvisoPeso.jsx";
 import { RenovarObjetivo, textosCaduco } from "./RenovarObjetivo.jsx";                // objetivo desfasado: se renueva en un minuto (24-dic-2026)
 import { claveVisto, metaNoVale, objetivoCaduco, pesoMinimoSano, sePuedePreguntar } from "./objetivoCaduco.js";
 import { PreguntaBo, BoMomento } from "./PreguntaBo";                     // «Pregúntale a Bo», fase 1 sin IA (2-oct-2026, BRIEF_pregunta_a_bo.md): interruptor profiles.bo_activo
+import { alLlegarIngles, claveNombre, idiomaRecetas, ingEn, insEn, nomEn, terminosEs, tipoEn, decimal } from "./recetasEn"; // recetario en inglés: se traduce solo al pintar
 import { boActivo, planBo, filaMomento, textoTema, firmaTema, momentoVisto, marcarMomentoVisto, enPrimeraSemana, contieneIngrediente } from "./boLogica";
 import { Atras, usarSitio, NIVEL_PESTANA, NIVEL_VISTA, NIVEL_DETALLE } from "./atras.js";
 
@@ -6346,7 +6347,7 @@ export function MiniListaCompra({nombre, ingredientes, idReceta, t, onClose, eti
         <div style={{display:"flex",alignItems:"flex-start",gap:10,marginBottom:4}}>
           <span style={{fontSize:24,flexShrink:0}}>🛒</span>
           <div style={{flex:1,minWidth:0}}>
-            <div style={{fontWeight:900,fontSize:15,color:T.wh,lineHeight:1.25,fontFamily:"'Nunito',sans-serif"}}>{nombre}</div>
+            <div style={{fontWeight:900,fontSize:15,color:T.wh,lineHeight:1.25,fontFamily:"'Nunito',sans-serif"}}>{nomEn(nombre)}</div>
             <div style={{fontSize:11,color:T.t3,fontFamily:"'DM Sans',sans-serif",marginTop:3}}>{t("buyListSub")}</div>
             {!!etiquetaRacion&&(
               <div style={{fontSize:11,color:T.t2,fontFamily:"'DM Sans',sans-serif",marginTop:4,display:"flex",alignItems:"center",gap:5,lineHeight:1.35}}>
@@ -6373,7 +6374,7 @@ export function MiniListaCompra({nombre, ingredientes, idReceta, t, onClose, eti
                   color:"#0d2b12",fontSize:13,fontWeight:900,transition:"all 0.15s"}}>{on?"✓":""}</span>
                 <span style={{flex:1,fontSize:13,fontFamily:"'DM Sans',sans-serif",lineHeight:1.4,
                   color:on?T.t3:T.t1,textDecoration:on?"line-through":"none",textDecorationThickness:"2px",
-                  opacity:on?0.65:1,transition:"all 0.15s"}}>{it}</span>
+                  opacity:on?0.65:1,transition:"all 0.15s"}}>{ingEn(it)}</span>
               </button>
             );
           })}
@@ -6475,12 +6476,12 @@ function SavedRecipeCard({rec, t, T, removeFromBook, lang, gems, isSaved, isDisc
         onClick={()=>setExpanded(e=>!e)}>
         <div style={{fontSize:32,flexShrink:0}}>{ti}</div>
         <div style={{flex:1,minWidth:0}}>
-          <div style={{fontSize:14,fontWeight:900,color:T.wh,lineHeight:1.2,marginBottom:4}}>{rec.nombre}</div>
+          <div style={{fontSize:14,fontWeight:900,color:T.wh,lineHeight:1.2,marginBottom:4}}>{nomEn(rec.nombre)}</div>
           <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}>
-            <div style={{background:`${tc}22`,border:`1px solid ${tc}55`,borderRadius:20,padding:"2px 10px",fontSize:10,fontWeight:900,color:tc,textTransform:"uppercase",letterSpacing:"0.08em"}}>{rec.tipo}</div>
+            <div style={{background:`${tc}22`,border:`1px solid ${tc}55`,borderRadius:20,padding:"2px 10px",fontSize:10,fontWeight:900,color:tc,textTransform:"uppercase",letterSpacing:"0.08em"}}>{tipoEn(rec.tipo)}</div>
             <div style={{fontSize:11,color:T.au1,fontWeight:700}}>{rec.calorias} kcal</div>
             {eurRacion>0&&<div style={{fontSize:11,color:T.g1,fontWeight:900}}>💶 ~{eurES(eurRacion)} €{racRec>1?(lang==='en'?'/serv':'/ración'):''}</div>}
-            <div style={{fontSize:11,color:T.t3,fontFamily:"'DM Sans',sans-serif"}}>P:{rec.proteinas_g}g · H:{rec.hidratos_g}g · G:{rec.grasas_g}g</div>
+            <div style={{fontSize:11,color:T.t3,fontFamily:"'DM Sans',sans-serif"}}>P:{rec.proteinas_g}g · {lang==='en'?'C':'H'}:{rec.hidratos_g}g · {lang==='en'?'F':'G'}:{rec.grasas_g}g</div>
             {destacado&&<div data-cr="destacado" style={{fontSize:10.5,fontWeight:900,color:destacado.color,background:alpha(destacado.color,0.14),
               border:`1px solid ${alpha(destacado.color,0.45)}`,borderRadius:20,padding:"1px 8px"}}>{destacado.texto}</div>}
           </div>
@@ -6500,12 +6501,12 @@ function SavedRecipeCard({rec, t, T, removeFromBook, lang, gems, isSaved, isDisc
             {ing.map((item,i)=>(
               <div key={i} style={{display:"flex",alignItems:"flex-start",gap:8}}>
                 <div style={{width:5,height:5,borderRadius:"50%",background:tc,flexShrink:0,marginTop:6}}/>
-                <div style={{fontSize:12,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.4}}>{item}</div>
+                <div style={{fontSize:12,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.4}}>{ingEn(item)}</div>
               </div>
             ))}
           </div>
           <div style={{fontSize:11,color:T.au1,fontWeight:900,textTransform:"uppercase",letterSpacing:"0.1em",marginBottom:8}}>{t("preparation")}</div>
-          <div style={{fontSize:12,color:instrucciones===null?T.t3:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.6,marginBottom:14,whiteSpace:"pre-wrap"}}>{instrucciones===null?(lang==='en'?'Loading…':'Cargando…'):instrucciones}</div>
+          <div style={{fontSize:12,color:instrucciones===null?T.t3:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.6,marginBottom:14,whiteSpace:"pre-wrap"}}>{instrucciones===null?(lang==='en'?'Loading…':'Cargando…'):insEn(rec.nombre, instrucciones)}</div>
           {ing.length>0&&(<button onClick={()=>setShowCompra(true)} style={{
             width:"100%",padding:"10px",borderRadius:12,marginBottom:8,
             background:"rgba(255,140,60,0.10)",border:"1.5px solid rgba(255,140,60,0.35)",
@@ -6583,6 +6584,8 @@ export function GBHApp(){
   };
   const [lang,    setLang]    = useState(()=>lsGet("gbh:lang","es"));
   const [, setInglesListo] = useState(0);
+  idiomaRecetas(lang, sbPinRpc);   // antes de pintar nada: menú, recetas y compra en el idioma elegido (src/recetasEn.js)
+  useEffect(()=>alLlegarIngles(()=>setInglesListo(x=>x+1)),[]);
   useEffect(()=>{ if(lang==="en"&&!TRANS.en) cargarIngles().then(ok=>{ if(ok) setInglesListo(x=>x+1); }); },[lang]);
   const [muted,   setMuted]   = useState(()=>lsGet("gbh:mute",false));
   const sfx = (name,...args) => { if(!muted){ SFX[name]?.(...args); if(HAPTIC_DE_SFX[name]) haptic(HAPTIC_DE_SFX[name]); } };
@@ -8138,17 +8141,11 @@ export function GBHApp(){
     const todayKey = toKey();
     // Prioridad 1: receta cambiada hoy (refresh)
     const current = lsGet(`gbh:recipe:current:${todayKey}`, null);
-    if(current){ setDailyRecipe(normalizeRecipe(current)); return; }
+    if(current && !current._translated){ setDailyRecipe(normalizeRecipe(current)); return; }
     // Prioridad 2: receta del día en caché
     const cached = lsGet(`gbh:recipe:${todayKey}`, null);
-    if(cached){
-      // Si lang=EN y la receta en caché no está traducida → borrar caché y re-fetch
-      if(lang==="en" && !cached._translated){
-        lsSet(`gbh:recipe:${todayKey}`, null); // invalidar
-      } else {
-        setDailyRecipe(normalizeRecipe(cached)); return;
-      }
-    }
+    // Se guarda siempre en español y se traduce al pintar; las que quedaron en inglés de antes (_translated) se vuelven a pedir.
+    if(cached && !cached._translated){ setDailyRecipe(normalizeRecipe(cached)); return; }
     setRecipeLoading(true);
     try {
       const d = new Date();
@@ -8177,7 +8174,7 @@ export function GBHApp(){
         }
       }catch(e){ console.warn("fetchDailyRecipe (restricciones):", e); }
       if(base){
-        const recipe = await getRecipeForDisplay(base);
+        const recipe = base;
         lsSet(`gbh:recipe:${todayKey}`, recipe);
         setDailyRecipe(recipe);
       }
@@ -8257,13 +8254,16 @@ export function GBHApp(){
   };
   // Filtra por ingrediente (y nombre del plato). Maneja plurales españoles:
   // "lentejas" también encuentra "lenteja", "pollos"→"pollo".
-  const filtrarPorIngrediente = (recetas, texto)=>{
+  // En inglés, además: el ingrediente por su nombre inglés y los platos cuyo nombre inglés lo contiene (`nombresEn`).
+  const filtrarPorIngrediente = (recetas, texto, nombresEn)=>{
     const q = normTxt(texto.trim());
     if(q.length<2) return null;
     const terminos=[q];
     if(q.endsWith("es")&&q.length>4) terminos.push(q.slice(0,-2));
     if(q.endsWith("s") &&q.length>3) terminos.push(q.slice(0,-1));
+    terminos.push(...terminosEs(texto));
     return recetas.filter(r=>{
+      if(nombresEn?.size && nombresEn.has(claveNombre(r.nombre))) return true;
       const campo = normTxt((r.ingredientes||"")+" "+(r.nombre||""));
       return terminos.some(t=>campo.includes(t));
     });
@@ -8279,63 +8279,16 @@ export function GBHApp(){
     busqTimerRef.current = setTimeout(async ()=>{
       try{
         if(!todasRecetasRef.current) setBusqLoading(true);
-        const todas = await cargarTodasRecetas();
+        const qEn = lang==="en" ? texto.trim().replace(/[^\p{L}\d -]/gu,"") : "";
+        // Cada palabra por separado: «lentil soup» encuentra «Soup of Lentils».
+        const palabras = qEn.split(/\s+/).map(w=>w.length>3?w.replace(/(ies|s)$/,""):w).filter(w=>w.length>1).slice(0,5).map(w=>`nombre.ilike.*${w}*`).join(",");
+        const [todas, enIngles] = await Promise.all([cargarTodasRecetas(),
+          !palabras ? null : sbReq("GET",`recipes_i18n?lang=eq.en&and=${encodeURIComponent(`(${palabras})`)}&select=clave&limit=1000`).catch(()=>null)]);
         if(seq !== busqSeqRef.current) return; // llegó tarde: descartar
-        setBusqResults(filtrarPorIngrediente(todas, texto));
+        setBusqResults(filtrarPorIngrediente(todas, texto, new Set((enIngles||[]).map(x=>x.clave))));
       }catch(e){ if(seq === busqSeqRef.current) setBusqResults([]); }
       finally{ if(seq === busqSeqRef.current) setBusqLoading(false); }
     }, todasRecetasRef.current?150:0);
-  };
-
-  // Traduce un texto ES→EN usando MyMemory (gratuito, sin API key, funciona desde el browser)
-  const translateText = async (text) => {
-    if(!text) return text;
-    try {
-      const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=es|en&de=gbhnutricion@app.com`;
-      const res = await fetch(url);
-      const data = await res.json();
-      const t = data?.responseData?.translatedText;
-      // MyMemory devuelve el original si falla — detectarlo
-      if(!t || t === text || data?.responseStatus !== 200) return text;
-      return t;
-    } catch(e) { return text; }
-  };
-
-  // Traduce una receta completa campo a campo
-  const translateRecipe = async (recipe) => {
-    const norm = normalizeRecipe(recipe);
-    try {
-      // Tipo: mapeo fijo para no gastar cuota de API
-      const tipoMap = {
-        "Carne":"Meat","Pescado":"Fish","Vegetariana":"Vegetarian",
-        "Vegana":"Vegan","Postre":"Dessert","Ensalada":"Salad","Sopa/Crema":"Soup"
-      };
-      const [nombre, ingredientes, instrucciones] = await Promise.all([
-        translateText(norm.nombre),
-        translateText(norm.ingredientes),
-        translateText(norm.instrucciones),
-      ]);
-      return {
-        ...norm,
-        nombre,
-        tipo: tipoMap[norm.tipo] || norm.tipo,
-        ingredientes,
-        instrucciones,
-        _translated: true,
-      };
-    } catch(e) { console.warn("translateRecipe:",e); return norm; }
-  };
-
-  // Aplica traducción si lang===en, con caché persistida en localStorage
-  const getRecipeForDisplay = async (recipe) => {
-    const norm = normalizeRecipe(recipe);
-    if(lang!=="en") return norm;
-    const key=`gbh:recipe:en:${norm.id_receta||norm.nombre}`;
-    const cached=lsGet(key,null);
-    if(cached && cached._translated) return cached;
-    const translated = await translateRecipe(norm);
-    lsSet(key, translated);
-    return translated;
   };
 
   // Refresca la receta — cuesta 10💎, máximo 3 veces al día
@@ -8394,7 +8347,7 @@ export function GBHApp(){
 
     try {
       sfx("recipe");
-      const recipe = await getRecipeForDisplay(elegida);
+      const recipe = normalizeRecipe(elegida);
       lsSet(`gbh:recipe:current:${todayKey}`, recipe);
       lsSet(vistasKey, [...vistas, String(elegida.id_receta)]);
       setDailyRecipe(recipe);
@@ -9479,6 +9432,9 @@ export function GBHApp(){
     document.addEventListener("visibilitychange",onVis);
     return ()=>{ vivo=false; document.removeEventListener("visibilitychange",onVis); };
   },[avisosOn]);
+  // El aviso de la comida dice el plato en el idioma de la app (los nombres guardados están en español).
+  const planNombresVis=lang==='en'&&planNombres
+    ?Object.fromEntries(Object.entries(planNombres).map(([tm,dd])=>[tm,Object.fromEntries(Object.entries(dd||{}).map(([d,n])=>[d,nomEn(n)]))])):planNombres;
   useEffect(()=>{
     if(!ES_NATIVO || !profile?.id) return;
     const kProg=`gbh:avisosProg:${profile.id}`;
@@ -9493,7 +9449,7 @@ export function GBHApp(){
       try{
         const lista=planificarAvisos({
           ahora:new Date(), lang, prefs:avisosPrefs, horario:avisosCfg?.horario,
-          planTomas, planNombres, marcadasHoy:mealsHoy, dietaHoy:!!tLog.diet, racha:streak,
+          planTomas, planNombres:planNombresVis, marcadasHoy:mealsHoy, dietaHoy:!!tLog.diet, racha:streak,
           supl:suplPlan||[], suplHechosHoy:lsGet(suplHechosKey(profile.id,toKey()),{}),
           pesadoVentanaActual:!!pesajeEnVentana(weights),
           semana:{activa:profile?.plan==="standard" && !trialDiasRest, fechaGen:planFechaGen},
@@ -9503,7 +9459,7 @@ export function GBHApp(){
     },1500);
     return ()=>clearTimeout(tmr);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[avisosOn, avisosPermiso, JSON.stringify(avisosCfg||null), planTomas, planNombres, mealsHoy, tLog.diet, streak, suplPlan, weights, hoyKey, lang, avisosTick, profile?.id,
+  },[avisosOn, avisosPermiso, JSON.stringify(avisosCfg||null), planTomas, JSON.stringify(planNombresVis||null), mealsHoy, tLog.diet, streak, suplPlan, weights, hoyKey, lang, avisosTick, profile?.id,
      profile?.plan, trialDiasRest, planFechaGen]);
   // Tocar un aviso: abre su pestaña y deja constancia del toque (profiles.avisos.ultimoToque).
   // Es la prueba de que a ese paciente le llegan los avisos: el criterio para abrirlos a todos
@@ -10339,7 +10295,7 @@ export function GBHApp(){
     lsSet(`gbh:saved_recipes:${profile.id}`, newSaved);
     await sbReq("POST", "saved_recipes", entry);
     sfx("recipe");
-    showT({icon:"📖", title:t("recipeSavedToast"), sub:dailyRecipe.nombre});
+    showT({icon:"📖", title:t("recipeSavedToast"), sub:nomEn(dailyRecipe.nombre)});
   };
 
   const removeFromBook = async (recipeId) => {
@@ -10391,7 +10347,7 @@ export function GBHApp(){
     lsSet(`gbh:saved_recipes:${profile.id}`, newSaved);
     await sbReq("POST", "saved_recipes", entry);
     sfx("recipe");
-    showT({icon:"📖", title:t("recipeSavedToast"), sub:rec.nombre});
+    showT({icon:"📖", title:t("recipeSavedToast"), sub:nomEn(rec.nombre)});
   };
   const discardRecipeFromCatalog = async (rec, opts) => {
     if(!rec||!profile) return;
@@ -12742,9 +12698,9 @@ export function GBHApp(){
                         <div style={{display:"inline-block",background:`${tc}22`,border:`1.5px solid ${tc}55`,
                           borderRadius:20,padding:"3px 12px",fontSize:10,fontWeight:900,
                           color:tc,textTransform:"uppercase",letterSpacing:"0.1em",marginBottom:8}}>
-                          {r.tipo}
+                          {tipoEn(r.tipo)}
                         </div>
-                        <div style={{fontSize:20,fontWeight:900,color:T.wh,lineHeight:1.25}}>{r.nombre}</div>
+                        <div style={{fontSize:20,fontWeight:900,color:T.wh,lineHeight:1.25}}>{nomEn(r.nombre)}</div>
                       </div>
                     </div>
                     {/* Macros */}
@@ -12809,7 +12765,7 @@ export function GBHApp(){
                       {ingList.map((ing,i)=>(
                         <div key={i} className="stagger-in" style={{animationDelay:escalon(i),display:"flex",alignItems:"flex-start",gap:10}}>
                           <div style={{width:6,height:6,borderRadius:"50%",background:tc,flexShrink:0,marginTop:6}}/>
-                          <div style={{fontSize:13,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.4}}>{ing}</div>
+                          <div style={{fontSize:13,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.4}}>{ingEn(ing)}</div>
                         </div>
                       ))}
                     </div>
@@ -12818,7 +12774,7 @@ export function GBHApp(){
                   {/* Preparación */}
                   <Card style={{padding:"18px 18px"}}>
                     <div style={{fontSize:11,color:T.au1,fontWeight:900,textTransform:"uppercase",letterSpacing:"0.1em",marginBottom:12}}>{t("preparation")}</div>
-                    <div style={{fontSize:13,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.7,whiteSpace:"pre-wrap"}}>{r.instrucciones}</div>
+                    <div style={{fontSize:13,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.7,whiteSpace:"pre-wrap"}}>{insEn(r.nombre, r.instrucciones)}</div>
                   </Card>
                   <BotonCompartirReceta rec={r} lang={lang} sfx={sfx}/>
                 </>)}
@@ -12851,7 +12807,7 @@ export function GBHApp(){
                         <div style={{fontWeight:900,fontSize:14.5,color:T.t1,fontFamily:"'Nunito',sans-serif",minWidth:0,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{mp.plato}</div>
                         <div style={{fontWeight:900,fontSize:14,color:T.g2,fontFamily:"'Nunito',sans-serif",whiteSpace:'nowrap'}}>≈ {Math.round(s2.kcal)} kcal</div>
                       </div>
-                      <div style={{fontSize:11.5,color:T.t2,fontFamily:"'DM Sans',sans-serif"}}>P {Math.round(s2.p)} g · H {Math.round(s2.h)} g · G {Math.round(s2.g)} g{mp.veces>1?(lang==='en'?` · ${mp.veces} times`:` · ${mp.veces} veces`):''}</div>
+                      <div style={{fontSize:11.5,color:T.t2,fontFamily:"'DM Sans',sans-serif"}}>P {Math.round(s2.p)} g · {lang==='en'?'C':'H'} {Math.round(s2.h)} g · {lang==='en'?'F':'G'} {Math.round(s2.g)} g{mp.veces>1?(lang==='en'?` · ${mp.veces} times`:` · ${mp.veces} veces`):''}</div>
                       <div style={{fontSize:11,color:T.t3,fontFamily:"'DM Sans',sans-serif",lineHeight:1.45}}>{mp.items.map(x=>x.n).join(' · ')}</div>
                       <div style={{display:'flex',gap:6,marginTop:2}}>
                         {mp.en_recetario
@@ -14233,7 +14189,7 @@ export function costeListaItems(items){
   const FACTOR_COMPRA = 1.07;
   return {total:Math.round(total*FACTOR_COMPRA*100)/100, sinPrecio};
 }
-export const eurES=(v)=>(Math.round(v*100)/100).toFixed(2).replace(".",",");
+export const eurES=(v)=>decimal((Math.round(v*100)/100).toFixed(2));
 
 // Coste estimado de UNA receta (el texto de ingredientes tal y como lo ve el
 // paciente: su ración ya escalada). Mismo diccionario que la lista y el PDF.
@@ -15283,7 +15239,7 @@ export function BotonCompartirReceta({rec,lang,sfx,style}){
     sfx&&sfx("tap");
     const url=`https://app.gbhnutricion.es/recetas/${rec.slug}`;
     const msg=lang==='en'
-      ?`${emojiPlato(rec.nombre,rec.tipo)} ${rec.nombre} — ${Math.round(rec.calorias)} kcal, ${Math.round(rec.proteinas_g)} g protein. Full recipe from my GBH Nutrición plan: ${url}`
+      ?`${emojiPlato(rec.nombre,rec.tipo)} ${nomEn(rec.nombre)} — ${Math.round(rec.calorias)} kcal, ${Math.round(rec.proteinas_g)} g protein. Full recipe from my GBH Nutrición plan: ${url}`
       :`${emojiPlato(rec.nombre,rec.tipo)} ${rec.nombre} — ${Math.round(rec.calorias)} kcal y ${Math.round(rec.proteinas_g)} g de proteína. Receta completa de mi plan de GBH Nutrición: ${url}`;
     try{ if(navigator.share){ await navigator.share({text:msg}); return; } }
     catch(e){ if(e?.name==="AbortError") return; }

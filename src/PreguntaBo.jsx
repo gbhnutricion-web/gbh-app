@@ -1,6 +1,7 @@
 import React from "react";
 import { createPortal } from "react-dom";
 import { Atras } from "./atras.js";
+import { artEn, nomEn } from "./recetasEn";
 import { temasPara, botonTema, textoTema, firmaTema, puedeEscribir, filaEscrito, filaSistema, esSensible,
          opcionesIngredientes, filaRegistro, pasoIA, cuerpoIA, errorIA, confirmarTxt, huecoTxt, prefTxt, kgTxt } from "./boLogica";
 
@@ -147,7 +148,7 @@ export function PreguntaBo({ T, Sheep, lang, bo, ctx, receta, intro, filas, ia: 
       return setFase("abrir");
     }
     if (r && r.ok) {
-      di({ de: "bo", tx: p.accion === "descartar" ? tx.apartada : tx.hecho(r.nombre) });
+      di({ de: "bo", tx: p.accion === "descartar" ? tx.apartada : tx.hecho(nomEn(r.nombre)) });
       registrar(p.tema, "accion");
     } else if (r && r.motivo === "gemas") {
       di({ de: "bo", tx: tx.sinGemas }); registrar(p.tema, "abandonado");
@@ -308,7 +309,7 @@ export function PreguntaBo({ T, Sheep, lang, bo, ctx, receta, intro, filas, ia: 
           </>)}
           {fase === "ingrediente" && (<>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-              {ingredientes.map((n) => <button key={n} data-bo-ing={n} onClick={() => { di({ de: "yo", tx: n }); setPend((p) => ({ ...p, ingrediente: n })); setFase("confirmar"); }} style={{ ...chip(false), padding: "7px 10px", fontSize: 12 }}>{n}</button>)}
+              {ingredientes.map((n) => <button key={n} data-bo-ing={n} onClick={() => { di({ de: "yo", tx: artEn(n) }); setPend((p) => ({ ...p, ingrediente: n })); setFase("confirmar"); }} style={{ ...chip(false), padding: "7px 10px", fontSize: 12 }}>{artEn(n)}</button>)}
             </div>
             <button onClick={() => { registrar(pend?.tema, "abandonado"); volver(); }} style={{ ...chip(false), textAlign: "center" }}>{tx.ahoraNo}</button>
           </>)}
