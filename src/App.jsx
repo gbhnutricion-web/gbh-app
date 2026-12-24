@@ -12837,7 +12837,7 @@ export function GBHApp(){
                 <div style={{display:"flex",flexDirection:"column",gap:10,paddingTop:4}}>
                   <div style={{fontSize:12,color:T.t2,fontFamily:"'DM Sans',sans-serif",lineHeight:1.5,padding:'0 2px'}}>
                     {lang==='en'
-                      ? 'Dishes you saved from a photo. They stay here, apart from your saved recipes, so they do not get into your plan. Tap ⭐ if you want it as a recipe: when your dietitian approves it, it will appear in My recipe book.'
+                      ? 'Dishes you saved from a photo. They stay here, apart from your saved recipes, so they do not get into your plan. Tap ⭐ if you want it as a recipe: when your nutritionist approves it, it will appear in My recipe book.'
                       : 'Los platos que has guardado desde una foto. Se quedan aquí, aparte de tus recetas guardadas, y no entran en tu plan. Toca ⭐ si la quieres como receta: cuando tu nutricionista la apruebe, aparecerá en Mi recetario.'}
                   </div>
                   {platosFoto.length===0&&(

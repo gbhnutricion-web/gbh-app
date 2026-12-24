@@ -119,7 +119,7 @@ const TXT = {
   en: {
     titulo: "📚 Scientific sources",
     intro: "Where each recommendation in the app comes from. Tap a reference to open the original source.",
-    aviso: "The information in the app is for guidance and does not replace advice from your doctor or your dietitian. Check with your doctor before changing your diet or starting a supplement, and always if you have a medical condition, are pregnant or breastfeeding.",
+    aviso: "The information in the app is for guidance and does not replace advice from your doctor or your nutritionist. Check with your doctor before changing your diet or starting a supplement, and always if you have a medical condition, are pregnant or breastfeeding.",
     cerrar: "Close",
     abrir: "Open the source",
   },
