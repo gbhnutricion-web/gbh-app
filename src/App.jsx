@@ -41,7 +41,8 @@ import { elegirRecetaCambio, permitidasDePlanes, normNombreCambio, claveMemoriaC
 import { rolPlatoMenu, listasPlatoMenu, elegirPlatoMenu, recomponerMenu } from "./cambioReceta"; // menús de 1º y 2º: cada plato se cambia por separado (12-oct-2026)
 import { CribadoRecetas, BarraMacros } from "./CribadoRecetas";          // 🎯 cribado por kcal y orden por macros en cada categoría (3-dic-2026)
 import { precioEstandar, yaPaga } from "./precioEstandar.js";                     // 7 € / 9,99 €: precio y enlace, juntos (MAESTRO-2026-1944)
-import { canjeCerrado, leerPendiente, normalizarCodigo, textoBienvenida, textoMotivo, textoMotivoSocio, guardarPendiente } from "./gimnasios.js";
+import { canjeCerrado, leerPendiente, normalizarCodigo, textoBienvenida, textoMotivo, textoMotivoSocio, guardarPendiente, filasRankingGimnasio } from "./gimnasios.js";
+import { AmbitoRanking, SinGimnasio, SinRedGimnasio, PocosEnGimnasio } from "./RankingGimnasio.jsx";
 import CodigoGimnasio from "./CodigoGimnasio.jsx"; // invitación del dueño de un gimnasio y sus socios
 import { prevision, fechaLarga } from "./prevision";                       // 📅 previsión de llegada al peso objetivo (3-dic-2026)
 import { leerTodo } from "./leerTodo";                                // recetas en bloques: PostgREST corta en 1.000 filas sin avisar (12-oct-2026)
@@ -6489,6 +6490,8 @@ export function GBHApp(){
   const [ranking, setRanking] = useState([]);
   const [rankLoading, setRankLoading] = useState(false);
   const [rankTab,      setRankTab]      = useState(0);
+  const [rankAmbito,   setRankAmbito]   = useState("global");   // "global" | "gym"
+  const [rankGymRaw,   setRankGym]      = useState(null);       // {id, r}: r=null → no se pudo cargar
   const [showQuiz,     setShowQuiz]     = useState(false);
   const [quizDone,     setQuizDone]     = useState(()=>{
     try{
@@ -9775,6 +9778,13 @@ export function GBHApp(){
     await sbReq("PATCH",`profiles?id=eq.${profile.id}`,{name:updated.name,email:updated.email,initial_weight:updated.initial_weight,goal_weight:updated.goal_weight||null,height_cm:updated.height_cm||null});
   };
 
+  // Ranking de mi gimnasio. Nunca cae al global ni a lo guardado en el móvil: sin red se dice.
+  const loadRankingGym = async () => {
+    const id=profile?.id; if(!id) return;
+    setRankGym(null);
+    const r = await sbPinRpc("gbh_ranking_gimnasio", { p_profile: id });
+    setRankGym({ id, r: r?.ok ? { ...r, filas: filasRankingGimnasio(r) } : null });
+  };
   const loadRanking = async () => {
     setRankLoading(true);
     // Ranking usa anon key directamente — política profiles_select_for_ranking USING(true)
@@ -10225,7 +10235,7 @@ export function GBHApp(){
   `;
 
   // Cargar ranking cuando se activa la pestaña
-  useEffect(()=>{ if(tab==="progreso"&&progVista==="ranking") loadRanking(); },[tab,progVista]);
+  useEffect(()=>{ if(tab==="progreso"&&progVista==="ranking") (rankAmbito==="gym"?loadRankingGym:loadRanking)(); },[tab,progVista,rankAmbito,profile?.id]);
   useEffect(()=>{ if(tab==="receta"&&!dailyRecipe&&!recipeLoading) fetchDailyRecipe(); },[tab]);
   useEffect(()=>{ if(tab==="receta") cargarPlatosFoto(); },[tab]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{ if(tab==="receta"){ setRecipeView("menu"); setCompletoCat(null); setBusqTexto(""); setBusqResults(null); setBusqLoading(false); } },[tab]);
@@ -12081,11 +12091,20 @@ export function GBHApp(){
         {/* ── ACHIEVEMENTS ──────────────────────────────────────────────────── */}
         {/* ── RANKING ──────────────────────────────────────────────────────── */}
         {tab==="progreso"&&progVista==="ranking"&&(()=>{
+          // Las tablas son las mismas en las dos pestañas; solo cambia de quién son las filas.
+          const enGym      = rankAmbito==="gym";
+          const gymListo   = rankGymRaw && rankGymRaw.id===profile?.id;
+          const rGym       = gymListo ? rankGymRaw.r : null;
+          const sinPeso    = enGym && !!rGym?.dueno;      // el dueño no ve el peso de sus socios
+          const cargando   = enGym ? !gymListo : rankLoading;
+          const filas      = enGym ? (rGym?.filas||[]) : ranking;
+          const tabla      = sinPeso&&rankTab===1 ? 0 : rankTab;
+          const recargar   = enGym ? loadRankingGym : loadRanking;
           const medal=["👑","🥈","🥉"];
           const medalColor=[T.moneda,"#C0C0C0","#CD7F32"];
 
           // ── Construir los 3 rankings ordenados ───────────────────────────
-          const byStreak = [...ranking].sort((a,b)=>(b.streak||0)-(a.streak||0));
+          const byStreak = [...filas].sort((a,b)=>(b.streak||0)-(a.streak||0));
           // ── Filtro de regularidad, SOLO en la tabla de peso ────────────────
           // Racha y Juego ya caducan solos (la racha se rompe, el juego se
           // reinicia cada lunes); el peso no caducaba de ninguna manera.
@@ -12094,14 +12113,14 @@ export function GBHApp(){
           // Distinto de tener la fecha vacía: eso es no haberse pesado nunca, y
           // ese sí sale de la tabla.
           const limiteReg  = limiteRegularidad();
-          const hayFechas  = ranking.some(p=>p.fechaConocida);
+          const hayFechas  = filas.some(p=>p.fechaConocida);
           const esRegular  = (p)=>!!p.lastWeightDate && p.lastWeightDate>=limiteReg;
           const soyIrregular = hayFechas && !!profile?.id
-            && ranking.some(p=>p.id===profile.id) && !ranking.some(p=>p.id===profile.id&&esRegular(p));
-          const byWeight = (hayFechas?ranking.filter(esRegular):ranking)
+            && filas.some(p=>p.id===profile.id) && !filas.some(p=>p.id===profile.id&&esRegular(p));
+          const byWeight = (hayFechas?filas.filter(esRegular):filas)
             .slice().sort((a,b)=>(b.weightAbs||0)-(a.weightAbs||0));
           // 🎮 Juego sustituye a ⚡ XP en el ranking (la XP sigue viva para los niveles)
-          const byJuego  = [...ranking].sort((a,b)=>(b.juegoPts||0)-(a.juegoPts||0));
+          const byJuego  = [...filas].sort((a,b)=>(b.juegoPts||0)-(a.juegoPts||0));
 
           const tables=[
             {key:"streak", icon:"🔥", title:t("rankStreak"), subtitle:t("rankStreakSub"),  list:byStreak,  statFn:p=>`${p.streak||0}🔥`,  statLabel:t("rankDays")},
@@ -12109,7 +12128,7 @@ export function GBHApp(){
             {key:"juego",  icon:"🎮", title:"Juego", subtitle:"Puntos de juego · se reinicia cada lunes", list:byJuego, statFn:p=>`${p.juegoPts||0} pts`, statLabel:"pts"},
           ];
 
-          const curTable = tables[rankTab];
+          const curTable = tables[tabla];
           const list10   = curTable.list.slice(0,10);
           const myGlobalPos = curTable.list.findIndex(p=>p.id===profile?.id);
           const myInTop10   = myGlobalPos>=0 && myGlobalPos<10;
@@ -12123,16 +12142,24 @@ export function GBHApp(){
                 <div style={{fontSize:20,fontWeight:900,color:T.wh}}>{t("rankingTitle")}</div>
               </div>
 
+              {/* ── Global | Mi gimnasio ── */}
+              <AmbitoRanking ambito={rankAmbito} elegir={setRankAmbito} lang={lang} T={T}/>
+              {enGym&&gymListo&&!rGym&&<SinRedGimnasio lang={lang} T={T} reintentar={recargar}/>}
+              {enGym&&rGym&&!rGym.gimnasio&&<SinGimnasio id={profile.id} lang={lang} T={T} rpc={sbPinRpc} alUnirse={recargar}
+                leer={(i)=>lsGet(`gbh:migym:${i}`,null)} guardar={(i,v)=>lsSet(`gbh:migym:${i}`,v)}/>}
+              {(!enGym||!gymListo||rGym?.gimnasio)&&(<>
+              {enGym&&rGym&&<div style={{textAlign:"center",fontSize:16,fontWeight:900,color:T.t1,marginBottom:12,overflowWrap:"anywhere"}}>{rGym.gimnasio}</div>}
+
               {/* ── Selector de tabla (3 tabs deslizables) ── */}
               <div style={{display:"flex",gap:0,marginBottom:16,background:"rgba(255,255,255,0.06)",borderRadius:18,padding:4,border:`1.5px solid ${T.bW}`}}>
-                {tables.map((t,i)=>(
+                {tables.map((t,i)=>sinPeso&&t.key==="weight"?null:(
                   <button key={t.key} onClick={()=>setRankTab(i)} style={{
                     flex:1,padding:"10px 6px",borderRadius:14,border:"none",cursor:"pointer",
-                    background:rankTab===i?`linear-gradient(135deg,${T.g1},${T.g2})`:"transparent",
-                    color:rankTab===i?T.t1:T.t2,
-                    fontWeight:rankTab===i?900:700,
+                    background:tabla===i?`linear-gradient(135deg,${T.g1},${T.g2})`:"transparent",
+                    color:tabla===i?T.t1:T.t2,
+                    fontWeight:tabla===i?900:700,
                     fontSize:13,fontFamily:"'Nunito',sans-serif",
-                    boxShadow:rankTab===i?`0 3px 0 ${T.g3}`:"none",
+                    boxShadow:tabla===i?`0 3px 0 ${T.g3}`:"none",
                     transition:"all 0.2s",
                   }}>
                     {t.icon} {t.title}
@@ -12148,7 +12175,7 @@ export function GBHApp(){
               {/* ── Fuera de la tabla de peso por no haberse pesado ──────────
                   Sin este aviso, desaparecer del ranking se lee como un fallo
                   de la app. Dice la regla, el plazo y el botón para volver. */}
-              {curTable.key==="weight"&&!rankLoading&&ranking.length>0&&(soyIrregular||byWeight.length===0)&&(
+              {curTable.key==="weight"&&!cargando&&filas.length>0&&(soyIrregular||byWeight.length===0)&&(
                 <div style={{background:T.bgWood,border:`2px solid ${T.bW}`,borderRadius:18,padding:"14px 16px",marginBottom:12,textAlign:"center"}}>
                   <div style={{fontSize:13,fontWeight:900,color:T.t1,marginBottom:4}}>
                     {byWeight.length===0?t("rankNadieTit"):t("rankFueraTit")}
@@ -12167,12 +12194,12 @@ export function GBHApp(){
               )}
 
               {/* ── Lista ── */}
-              {rankLoading?(
+              {cargando?(
                 <div style={{textAlign:"center",padding:"40px 0",color:T.t2,fontSize:14}}>
                   <div style={{fontSize:32,marginBottom:12,animation:"spin 1s linear infinite",display:"inline-block"}}>🔄</div>
                   <div style={{fontFamily:"'DM Sans',sans-serif"}}>{t("rankLoading")}</div>
                 </div>
-              ):ranking.length===0?(
+              ):filas.length===0?(
                 <div style={{textAlign:"center",padding:"32px 24px",background:T.bgWood,borderRadius:22,border:`2px solid ${T.bW}`}}>
                   <div style={{display:"flex",justifyContent:"center",marginBottom:12}}><AvatarDisplay expr="idle" size={90}/></div>
                   <div style={{fontSize:15,fontWeight:900,color:T.t1,marginBottom:6}}>{t("rankEmpty")}</div>
@@ -12219,7 +12246,7 @@ export function GBHApp(){
                         </div>
                         {/* Stat principal */}
                         <div style={{textAlign:"right",flexShrink:0}}>
-                          <div style={{fontSize:16,fontWeight:900,color:rankTab===0?"#FF8040":rankTab===2?T.au1:T.t1}}>{curTable.statFn(p)}</div>
+                          <div style={{fontSize:16,fontWeight:900,color:tabla===0?"#FF8040":tabla===2?T.au1:T.t1}}>{curTable.statFn(p)}</div>
                           <div style={{fontSize:9,color:T.t2,textTransform:"uppercase",letterSpacing:"0.06em"}}>{curTable.statLabel}</div>
                         </div>
                       </div>
@@ -12250,7 +12277,7 @@ export function GBHApp(){
                           <div style={{fontSize:10,color:T.t2,fontFamily:"'DM Sans',sans-serif"}}>{getLevel(myEntry.xp||0).n} · Lv {getLevel(myEntry.xp||0).l}</div>
                         </div>
                         <div style={{textAlign:"right",flexShrink:0}}>
-                          <div style={{fontSize:16,fontWeight:900,color:rankTab===0?"#FF8040":rankTab===1?T.xp:T.t1}}>{curTable.statFn(myEntry)}</div>
+                          <div style={{fontSize:16,fontWeight:900,color:tabla===0?"#FF8040":tabla===1?T.xp:T.t1}}>{curTable.statFn(myEntry)}</div>
                           <div style={{fontSize:9,color:T.t2,textTransform:"uppercase",letterSpacing:"0.06em"}}>{curTable.statLabel}</div>
                         </div>
                       </div>
@@ -12259,14 +12286,17 @@ export function GBHApp(){
                 </div>
               )}
 
+              {enGym&&rGym&&filas.length<2&&<PocosEnGimnasio lang={lang} T={T} dueno={!!rGym.dueno}/>}
+
               {/* Refresh */}
               {curTable.key!=="deporte"&&(
               <div style={{textAlign:"center",marginTop:16,marginBottom:4}}>
-                <button onClick={loadRanking} style={{background:"rgba(255,255,255,0.07)",border:`1.5px solid ${T.bW}`,borderRadius:14,padding:"10px 24px",color:T.t2,fontWeight:800,fontSize:12,cursor:"pointer",fontFamily:"'Nunito',sans-serif"}}>
+                <button onClick={recargar} style={{background:"rgba(255,255,255,0.07)",border:`1.5px solid ${T.bW}`,borderRadius:14,padding:"10px 24px",color:T.t2,fontWeight:800,fontSize:12,cursor:"pointer",fontFamily:"'Nunito',sans-serif"}}>
                   {t("rankUpdateBtn")}
                 </button>
               </div>
               )}
+              </>)}
             </div>
           );
         })()}

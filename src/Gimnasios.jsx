@@ -132,7 +132,7 @@ export default function Gimnasios({ verificar, guardar }) {
         </ul>
 
         <h2>Qué ves tú</h2>
-        <p>Cuántos socios se han dado de alta, cuántos están suscritos y tus ingresos. Solo números: ni nombres ni datos de salud.</p>
+        <p>Cuántos socios se han dado de alta, cuántos están suscritos y tus ingresos. También el ranking de tu gimnasio: nombre de pila, racha y puntos de juego. Nunca su peso ni lo que registran.</p>
 
         <h2>Lo que no incluye</h2>
         <ul>
@@ -189,7 +189,9 @@ export function SocioGimnasio({ codigo, verificar, guardar }) {
           <li>Recetario con ingredientes y pasos</li>
         </ul>
         <h2>Qué ve tu gimnasio</h2>
-        <p>Solo cuántas personas se han apuntado y cuántas están suscritas. No ve tu nombre, tu peso ni nada de lo que registres.</p>
+        <p>Cuántas personas se han apuntado, cuántas están suscritas y el ranking: tu nombre de pila, tu racha y tus puntos de juego. No ve tu peso ni lo que registras.</p>
+        <h2>Qué ven tus compañeros</h2>
+        <p>El mismo ranking y, además, cuánto ha cambiado tu peso desde que empezaste. Nunca cuánto pesas.</p>
         <footer><b>Alejandro Serrano</b> · Dietista-nutricionista<br />
           <a href="mailto:gbh.nutricion@gmail.com">gbh.nutricion@gmail.com</a> · <a href="/legal/">Privacidad</a></footer>
       </main>

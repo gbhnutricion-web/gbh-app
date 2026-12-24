@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizarCodigo, cuentasGimnasio, guardarPendiente, leerPendiente, textoMotivo, canjeCerrado, cuentasPanel, correoAmpliar, enlaceSocios, textoBienvenida, textoMotivoSocio } from '../src/gimnasios.js';
+import { normalizarCodigo, cuentasGimnasio, guardarPendiente, leerPendiente, textoMotivo, canjeCerrado, cuentasPanel, correoAmpliar, enlaceSocios, textoBienvenida, textoMotivoSocio, filasRankingGimnasio, textoInvitarGimnasio } from '../src/gimnasios.js';
 import { precioEstandar, CAMBIO_PRECIO, yaPaga } from '../src/precioEstandar.js';
 
 export const CASOS = [
@@ -52,7 +52,12 @@ const MES = '2027-02-01T00:00:00Z', HOY = Date.parse('2027-01-15T00:00:00Z');
 CASOS.push(
   ['socio: el código del dueño se explica', () => /empieza por SOC/.test(textoMotivoSocio({ motivo: 'es_del_dueno' })), true],
   ['socio: ya tiene gimnasio', () => textoMotivoSocio({ ok: false, motivo: 'ya_usado', gimnasio: 'X' }), 'Tu cuenta ya tiene gimnasio y no se puede cambiar.'],
-  ['socio: fuera de plazo', () => /30 días/.test(textoMotivoSocio({ motivo: 'no_es_alta' })), true],
+  ['socio: el dueño no necesita código', () => /sin código/.test(textoMotivoSocio({ motivo: 'es_dueno' })), true],
+  ['ranking: peso desconocido es null, no 0', () => filasRankingGimnasio({ filas: [{ id: 'a', weight_diff: null, last_weight_date: '2026-12-20' }] })
+    .map((p) => [p.weightDiff, p.weightAbs, p.lastWeightDate, p.streak]), [[null, 0, null, 0]]],
+  ['ranking: bajar y subir cuentan igual', () => filasRankingGimnasio({ filas: [{ weight_diff: '-3.2' }, { weight_diff: 3.2 }] }).map((p) => p.weightAbs), [3.2, 3.2]],
+  ['ranking: sin respuesta, sin filas', () => filasRankingGimnasio(null), []],
+  ['ranking: la invitación al gimnasio lleva el enlace', () => /\/gimnasios$/.test(textoInvitarGimnasio()), true],
   ['socio: sin red no es un código malo', () => /No hemos podido/.test(textoMotivoSocio(null)), true],
   ['doble pago: con plan en vigor no se abre otra compra', () => yaPaga({ plan: 'standard', plan_until: MES }, HOY), true],
   ['doble pago: en prueba sí se puede pagar', () => yaPaga({ plan: 'standard', plan_until: MES, trial_ends_at: MES }, HOY), false],

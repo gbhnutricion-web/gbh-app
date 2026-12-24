@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { CORREO_GBH, correoAmpliar, cuentasPanel, enlaceSocios } from "./gimnasios.js";
 
 // 🏋️ Afiliados · panel del dueño de un gimnasio (MAESTRO-2026-1944). Solo para quien está en
-// gbh_gimnasio_duenos. Enseña recuentos, nunca quién es cada socio.
+// gbh_gimnasio_duenos. Aquí solo recuentos; en el ranking del gimnasio sí sale el nombre de pila, nunca el peso.
 export default function Afiliados({ panel, lang, T, sfx }) {
   const en = lang === "en";
   const [copiado, setCopiado] = useState(false);
@@ -46,7 +46,7 @@ export default function Afiliados({ panel, lang, T, sfx }) {
         <div style={{ fontSize: 34, fontWeight: 900, color: T.au1 }}>{c.ingresos} <span style={{ fontSize: 16, color: T.t2 }}>{en ? "a month" : "al mes"}</span></div>
         <p style={nota}>{en ? `${c.dePago} subscribed × ${c.comision}.${c.dePago < c.objetivo ? ` With ${c.objetivo} subscribed it would be ${c.ingresosObjetivo} a month.` : ""}`
           : `${c.dePago} ${c.dePago === 1 ? "suscrito" : "suscritos"} × ${c.comision}.${c.dePago < c.objetivo ? ` Con ${c.objetivo} suscritos serían ${c.ingresosObjetivo} al mes.` : ""}`}</p>
-        <p style={nota}>{en ? "Members count once they pay for the Standard plan, not during the trial." : "Un socio suma cuando paga la suscripción Estándar, no durante la prueba."}</p>
+        <p style={nota}>{en ? "Members count once they pay for the Standard plan, not during the trial. Anyone who was already with GBH counts as a member but adds no income." : "Un socio suma cuando paga la suscripción Estándar, no durante la prueba. Quien ya era cliente de GBH cuenta como socio, pero no genera ingresos."}</p>
       </div>
 
       <div style={caja}>
@@ -56,7 +56,7 @@ export default function Afiliados({ panel, lang, T, sfx }) {
         <p style={{ fontSize: 22, fontWeight: 900, letterSpacing: "0.04em", margin: "2px 0 0", userSelect: "all" }}>{panel.enlace}</p>
         <button onClick={compartir} style={{ ...boton, marginTop: 14, ...(c.faltan ? {} : { background: "none", border: `2px solid ${T.au1}`, color: T.au1 }) }}>
           {copiado ? (en ? "Copied" : "Copiado") : (en ? "Share link and code" : "Compartir enlace y código")}</button>
-        <p style={nota}>{en ? "You only see how many people join. Who they are and their data stay private." : "Aquí solo ves cuántas personas se apuntan. Quiénes son y sus datos no se enseñan."}</p>
+        <p style={nota}>{en ? "In Progress › Ranking › My gym you see your members’ first name, streak and game points. Never their weight or what they log." : "En Progreso › Ranking › Mi gimnasio ves el nombre de pila, la racha y los puntos de juego de tus socios. Nunca su peso ni lo que registran."}</p>
       </div>
     </div>
   );
