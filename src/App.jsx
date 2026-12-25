@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { tramosBo32 } from "./bo32_render";
+import { LEMA_EN, marca } from "./marca.js";
 import { SPR, U, sprite, spriteCaja, bloque, suelo as dibujarSuelo, matas } from "./juego32";
 // Medidas corporales (silueta por zonas, perímetros y pliegues): módulo aparte,
 // recibe sbReq/T/Card por props para que este fichero solo cambie en 3 sitios.
@@ -7504,7 +7505,7 @@ export function GBHApp(){
           const k=`gbh:hitovisto:${profile.id}:peso:${bloque}`;
           if(!lsGet(k,false)) hito={k,icono:perdiendo?"🪶":"💪🏼",cifra:`−${num(bloque)} kg`.replace("−",perdiendo?"−":"+"),dorada:false,
             etiqueta:es?(perdiendo?"perdidos":"ganados"):(perdiendo?"lost":"gained"),
-            sub:es?"Paso a paso, semana a semana, con mi plan de GBH Nutrición":"Step by step, week by week, with my GBH Nutrición plan",
+            sub:es?"Paso a paso, semana a semana, con mi plan de GBH Nutrición":"Step by step, week by week, with my GBH Nutrition plan",
             titulo:es?`¡${num(bloque)} kg ${perdiendo?"menos":"más"}!`:`${num(bloque)} kg ${perdiendo?"down":"up"}!`};
         }
       }
@@ -7517,7 +7518,7 @@ export function GBHApp(){
           const k=`gbh:hitovisto:${profile.id}:racha:${h}`;
           if(!lsGet(k,false)) hito={k,icono:"🔥",cifra:String(h),dorada:h>=100,gemas:COFRE[h],
             etiqueta:es?"días de racha":"day streak",
-            sub:es?"Ni un solo día sin registrar mi plan. Constancia con GBH Nutrición":"Not a single day unlogged. Consistency with GBH Nutrición",
+            sub:es?"Ni un solo día sin registrar mi plan. Constancia con GBH Nutrición":"Not a single day unlogged. Consistency with GBH Nutrition",
             titulo:es?`¡Racha de ${h} días!`:`${h}-day streak!`};
         }
       }
@@ -10874,7 +10875,8 @@ export function GBHApp(){
       <div onClick={tapSheep} style={{cursor:"pointer",marginBottom:4}}>
         <Mascot expr="happy" size={185}/>
       </div>
-      <h1 style={{fontSize:32,fontWeight:900,color:T.wh,marginBottom:4,textAlign:"center",marginTop:8,textShadow:"0 2px 12px rgba(0,0,0,0.5)"}}>GBH Nutrición</h1>
+      <h1 style={{fontSize:32,fontWeight:900,color:T.wh,marginBottom:4,textAlign:"center",marginTop:8,textShadow:"0 2px 12px rgba(0,0,0,0.5)"}}>{marca(lang==="en")}</h1>
+      {lang==="en"&&<div style={{fontSize:15,fontWeight:800,color:T.au1,marginBottom:6,textAlign:"center",letterSpacing:"0.04em"}}>{LEMA_EN}</div>}
       <p style={{fontSize:14,color:T.t2,marginBottom:32,textAlign:"center",fontFamily:"'DM Sans',sans-serif"}}>{t("tagline")}</p>
       <Card style={{width:"100%",maxWidth:360,marginBottom:0}}>
 
@@ -13476,7 +13478,7 @@ function TarjetaInvitarAmigo({profile,lang,sfx}){
   const [msgEd,setMsgEd]=React.useState(null);
   if(!profile?.referral_code) return null;
   const msgBase = lang==='en'
-    ? `I'm following my nutrition plan with GBH Nutrición 🌱 Sign up with my code ${profile.referral_code} and your first month of Premium is half price (€17.50): https://app.gbhnutricion.es/?from=ref`
+    ? `I'm following my nutrition plan with GBH Nutrition (Grow Build Habits) 🌱 Sign up with my code ${profile.referral_code} and your first month of Premium is half price (€17.50): https://app.gbhnutricion.es/?from=ref`
     : `Estoy siguiendo mi plan de nutrición con GBH Nutrición 🌱 Regístrate con mi código ${profile.referral_code} y tu primer mes de Premium te sale a mitad de precio (17,50 €): https://app.gbhnutricion.es/?from=ref`;
   const compartir=async()=>{
     sfx&&sfx("tap");
@@ -13621,7 +13623,7 @@ function ConsultaTab({profile,lang,sfx,enTu=false}){
       </div>
       <div style={{fontSize:13.5,color:T.t2,lineHeight:1.7,maxWidth:300,fontFamily:"'DM Sans',sans-serif"}}>
         {lang==='en'
-          ? 'Direct consultation is part of GBH Nutrición’s one-to-one nutrition service, arranged directly with your nutritionist outside the app.'
+          ? 'Direct consultation is part of GBH Nutrition’s one-to-one nutrition service, arranged directly with your nutritionist outside the app.'
           : 'La consulta directa forma parte del servicio de nutrición 1:1 de GBH Nutrición, que se acuerda directamente con tu nutricionista, fuera de la app.'}
       </div>
       </>):(<>
@@ -15257,7 +15259,7 @@ export function BotonCompartirReceta({rec,lang,sfx,style}){
     sfx&&sfx("tap");
     const url=`https://app.gbhnutricion.es/recetas/${rec.slug}`;
     const msg=lang==='en'
-      ?`${emojiPlato(rec.nombre,rec.tipo)} ${nomEn(rec.nombre)} — ${Math.round(rec.calorias)} kcal, ${Math.round(rec.proteinas_g)} g protein. Full recipe from my GBH Nutrición plan: ${url}`
+      ?`${emojiPlato(rec.nombre,rec.tipo)} ${nomEn(rec.nombre)} — ${Math.round(rec.calorias)} kcal, ${Math.round(rec.proteinas_g)} g protein. Full recipe from my GBH Nutrition plan: ${url}`
       :`${emojiPlato(rec.nombre,rec.tipo)} ${rec.nombre} — ${Math.round(rec.calorias)} kcal y ${Math.round(rec.proteinas_g)} g de proteína. Receta completa de mi plan de GBH Nutrición: ${url}`;
     try{ if(navigator.share){ await navigator.share({text:msg}); return; } }
     catch(e){ if(e?.name==="AbortError") return; }

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { COMISION, MIN_PLAZAS, PRECIO_PLAZA, cuentasGimnasio, guardarPendiente, normalizarCodigo, textoMotivo } from "./gimnasios.js";
 import { precioEstandar } from "./precioEstandar.js";
 import { tramosBo32 } from "./bo32_render";
+import { LEMA_EN, marca } from "./marca.js";
 
 // /gimnasios · landing para dueños de gimnasio (MAESTRO-2026-1944). Solo web.
 // Se llega con la invitación del correo (?c=GYM-…), que se comprueba sola y sin gastarse; se canjea al entrar
@@ -15,6 +16,7 @@ html,body{margin:0;background:#0b1a12}
 .gy .marca{display:flex;align-items:center;gap:12px;font-weight:600}
 .gy .idioma{margin-left:auto;font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border:1.5px solid #7fe89c;border-radius:10px;background:none;color:#e8faf0;cursor:pointer}
 .gy .idioma:focus-visible{outline:3px solid #e0bd55;outline-offset:2px}
+.gy .marca .lema{display:block;font-size:13px;font-weight:500;line-height:1.3;opacity:.8}
 .gy .marca img{width:48px;height:48px;border-radius:12px}
 .gy h1{font-size:34px;line-height:1.12;margin:20px 0 8px;text-wrap:balance}
 .gy header p{margin:0;color:#e8faf0}
@@ -130,7 +132,7 @@ export default function Gimnasios({ verificar, guardar }) {
   const [socios, setSocios] = useState(20);
   const c = cuentasGimnasio(plazas);
   const pvp = precioEstandar({ created_at: new Date().toISOString() })[en ? "en" : "es"];
-  useEffect(() => { try { document.title = t("GBH Nutrición para gimnasios", "GBH Nutrición for gyms"); } catch { /* sin título */ } }, [en]);
+  useEffect(() => { try { document.title = t("GBH Nutrición para gimnasios", "GBH Nutrition for gyms"); } catch { /* sin título */ } }, [en]);
 
   const mirar = async (valor) => {
     const codigo = normalizarCodigo(valor);
@@ -152,7 +154,7 @@ export default function Gimnasios({ verificar, guardar }) {
     <div className="gy">
       <style>{CSS}</style>
       <header><div className="w">
-        <div className="marca"><img src="/icons/icon-96x96.png" alt="" width="48" height="48" /><span>GBH Nutrición</span><BotonIdioma en={en} setLang={setLang} /></div>
+        <div className="marca"><img src="/icons/icon-96x96.png" alt="" width="48" height="48" /><span>{marca(en)}{en && <small className="lema">{LEMA_EN}</small>}</span><BotonIdioma en={en} setLang={setLang} /></div>
         <h1>{t("Nutrición para tus socios, sin trabajo para ti", "Nutrition for your members, no work for you")}</h1>
         <p>{t(`Cada uno recibe su plan de comidas en el móvil. Tú ganas ${COMISION} € al mes por cada socio suscrito.`, `Each one gets a meal plan on their phone. You earn €${COMISION} a month for every subscribed member.`)}</p>
       </div></header>
@@ -243,13 +245,14 @@ export function SocioGimnasio({ codigo, verificar, guardar }) {
     if (x && x.ok) guardar(guardarPendiente(codigo));
     setR(x);
   };
-  useEffect(() => { try { document.title = "GBH Nutrición"; } catch { /* sin título */ } mirar(); }, []);
+  useEffect(() => { try { document.title = marca(en); } catch { /* sin título */ } }, [en]);
+  useEffect(() => { mirar(); }, []);
   const ok = !!(r && r.ok);
   return (
     <div className="gy">
       <style>{CSS}</style>
       <header><div className="w">
-        <div className="marca"><img src="/icons/icon-96x96.png" alt="" width="48" height="48" /><span>GBH Nutrición</span><BotonIdioma en={en} setLang={setLang} /></div>
+        <div className="marca"><img src="/icons/icon-96x96.png" alt="" width="48" height="48" /><span>{marca(en)}{en && <small className="lema">{LEMA_EN}</small>}</span><BotonIdioma en={en} setLang={setLang} /></div>
         <h1>{ok ? t(`${r.gimnasio} te invita a comer mejor`, `${r.gimnasio} invites you to eat better`) : t("Tu programación semanal de comidas", "Your weekly meal plan")}</h1>
         <p>{t("Tu plan de comidas de la semana, con tus calorías, en el móvil.", "Your meal plan for the week, with your calories, on your phone.")}</p>
       </div></header>

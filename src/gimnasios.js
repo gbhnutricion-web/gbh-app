@@ -83,7 +83,7 @@ export function correoAmpliar(p) {
 // Lo que un cliente manda a su gimnasio para que se inscriba.
 export function textoInvitarGimnasio(en = false) {
   const url = 'https://app.gbhnutricion.es/gimnasios';
-  return en ? `Hi! I use the GBH Nutrición app to plan my meals. If the gym joins, we members get our own ranking. The gym’s account is free: ${url}`
+  return en ? `Hi! I use the GBH Nutrition (Grow Build Habits) app to plan my meals. If the gym joins, we members get our own ranking. The gym’s account is free: ${url}`
     : `¡Hola! Uso la app de GBH Nutrición para organizar mis comidas. Si el gimnasio se inscribe, los socios tenemos nuestro propio ranking. La cuenta del gimnasio es gratis: ${url}`;
 }
 
