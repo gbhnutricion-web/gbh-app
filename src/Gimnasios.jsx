@@ -113,7 +113,7 @@ function DiaDeEjemplo({ en }) {
 const queRecibe = (t) => (
   <ul>
     <li>{t("Programación semanal ajustada a sus calorías", "Weekly meal plan matched to their calories")}</li>
-    <li>{t("Seis estilos: normal, vegetariano, vegano, sin gluten, cetogénica y descarga", "Six styles: regular, vegetarian, vegan, gluten-free, keto and carb depletion")}</li>
+    <li>{t("Seis estilos: normal, vegetariano, vegano, sin gluten, cetogénica y descarga", "Six styles: regular, vegetarian, vegan, gluten-free, keto and weigh-in (pre-competition)")}</li>
     <li>{t("Recetario con ingredientes y pasos", "Recipe book with ingredients and steps")}</li>
     <li>{t("App para ver su plan y registrar su día", "App to see their plan and log their day")}</li>
   </ul>
@@ -272,7 +272,7 @@ export function SocioGimnasio({ codigo, verificar, guardar }) {
         <h2>{t("Más detalles", "More details")}</h2>
         <details><summary>{t("Qué recibes", "What you get")}</summary><div><ul>
           <li>{t("Programación semanal ajustada a tus calorías", "Weekly meal plan matched to your calories")}</li>
-          <li>{t("Seis estilos: normal, vegetariano, vegano, sin gluten, cetogénica y descarga", "Six styles: regular, vegetarian, vegan, gluten-free, keto and carb depletion")}</li>
+          <li>{t("Seis estilos: normal, vegetariano, vegano, sin gluten, cetogénica y descarga", "Six styles: regular, vegetarian, vegan, gluten-free, keto and weigh-in (pre-competition)")}</li>
           <li>{t("Recetario con ingredientes y pasos", "Recipe book with ingredients and steps")}</li>
         </ul></div></details>
         <details open><summary>{t("Quién ve tus datos", "Who sees your data")}</summary><div>
