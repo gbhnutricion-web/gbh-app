@@ -1466,12 +1466,12 @@ export function getQuizQ(q, lang){
 }
 export function getQuizOpts(q, lang){
   if(lang!=="en") return q.opts;
-  return q.opts_en || q.opts; // dish names stay as-is if no opts_en
+  return q.opts_en || q.opts.map(nomEn); // los platos, por el recetario en ingles
 }
 export function getQuizFact(q, lang){
   if(lang!=="en"||!q.fact) return q.fact||"";
   if(q.fact_en) return q.fact_en;
-  let out = q.fact;
+  let out = q.fact.split(" · ").map((p,i)=>i===0?nomEn(p):p).join(" · ");
   Object.entries(FACT_MAP).forEach(([es,en])=>{ out = out.replace(es,en); });
   return out;
 }
@@ -12076,7 +12076,7 @@ export function GBHApp(){
                   const pj = PERSONALIDADES.find(q=>q.id===boPersonalidad);
                   const cs = (pj && pj.coletillas) || [];
                   // Coletilla del carácter de Bo, estable durante el día (sin parpadeos)
-                  return cs.length ? base + "  " + tx(cs[new Date().getDate() % cs.length]) : base;
+                  return cs.length ? base + (/[\p{L}\d]$/u.test(base) ? "." : "") + "  " + tx(cs[new Date().getDate() % cs.length]) : base;
                 })()}
                   onClick={boActivo(profile)?()=>{SFX.tap&&SFX.tap();setBoInicio(true);}:undefined}
                   pista={boActivo(profile)?(enPrimeraSemana(profile)
