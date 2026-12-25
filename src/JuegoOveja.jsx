@@ -3,6 +3,7 @@
 // importa con React.lazy y lo precarga tras pintar. Lo que usaba del módulo de App llega por import.
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { SPR, U, sprite, bloque, suelo as dibujarSuelo, matas } from "./juego32";
+import { tx } from "./textosJuegoEn";
 import { CORONA, CORONA_PAL, T, alpha, buildPixels, buildPixelsEstado, jfx, sbReq } from "./App.jsx";
 
 export default function JuegoOveja({ color, equipados, nombre, onSalir, partidasProp, onPagarYJugar, arrancarRef,
@@ -60,6 +61,8 @@ export default function JuegoOveja({ color, equipados, nombre, onSalir, partidas
     if (!jugando) return;
     const cv = canvasRef.current;
     const ctx = cv.getContext("2d");
+    // Todo rótulo del lienzo pasa por tx(): en inglés sale traducido, en español tal cual
+    ctx.fillText = (s, ...r) => CanvasRenderingContext2D.prototype.fillText.call(ctx, tx(s), ...r);
     // Lienzo LÓGICO fijo 340×680; el buffer real se ajusta a pantalla × devicePixelRatio
     // → se acabaron los gráficos reescalados: cada frame se dibuja a resolución nativa
     const W = 340, H = 680, suelo = H - 52;
@@ -1467,27 +1470,27 @@ export default function JuegoOveja({ color, equipados, nombre, onSalir, partidas
             <div style={{ position: "absolute", top: 10, right: 10, fontSize: 16 }}>🎮</div>
 
             <div style={{ fontSize: 13, color: T.au1, fontWeight: 900, letterSpacing: 1.5,
-              textTransform: "uppercase", marginBottom: 14 }}>Zona de juego</div>
+              textTransform: "uppercase", marginBottom: 14 }}>{tx("Zona de juego")}</div>
 
             <div style={{ fontSize: 14, color: T.cr, fontWeight: 700, lineHeight: 1.55, marginBottom: 14 }}>
-              Puedes jugar un total de<br/><b style={{ color: T.g2, fontSize: 17 }}>3 partidas al día</b>
+              {tx("Puedes jugar un total de")}<br/><b style={{ color: T.g2, fontSize: 17 }}>{tx("3 partidas al día")}</b>
             </div>
 
             <div style={{ fontSize: 15, color: T.t2, fontWeight: 700, marginBottom: 8 }}>
-              Cada partida cuesta un diamante 💎
+              {tx("Cada partida cuesta un diamante 💎")}
             </div>
             <div style={{ fontSize: 26, letterSpacing: 6, marginBottom: 6 }}>
               {"💎".repeat(partidasProp)}{"▫️".repeat(3 - partidasProp)}
             </div>
             <div style={{ fontSize: 12, color: T.t3, fontWeight: 700, marginBottom: 20 }}>
-              {partidasProp > 0 ? `Te quedan ${partidasProp} hoy` : "Sin partidas por hoy — ¡vuelve mañana!"}
+              {tx(partidasProp > 0 ? `Te quedan ${partidasProp} hoy` : "Sin partidas por hoy — ¡vuelve mañana!")}
             </div>
 
             <div style={{ margin: "10px auto 14px", display: "inline-flex", gap: 16,
               background: "rgba(255,255,255,0.06)", border: "1.5px solid rgba(255,255,255,0.12)",
               borderRadius: 12, padding: "8px 16px", fontSize: 12, fontWeight: 800 }}>
-              <span style={{ color: T.t2 }}>Hoy: <b style={{ color: T.cr }}>{puntosHoy} pts</b></span>
-              <span style={{ color: T.t2 }}>Semana: <b style={{ color: T.au1 }}>{puntosSemana} pts</b></span>
+              <span style={{ color: T.t2 }}>{tx("Hoy:")} <b style={{ color: T.cr }}>{puntosHoy} pts</b></span>
+              <span style={{ color: T.t2 }}>{tx("Semana:")} <b style={{ color: T.au1 }}>{puntosSemana} pts</b></span>
             </div>
             {/* El botón cuenta la verdad del servidor: se apaga mientras se leen los
                 contadores del día y durante los 30 s que la RPC exige entre partidas.
@@ -1499,9 +1502,9 @@ export default function JuegoOveja({ color, equipados, nombre, onSalir, partidas
                 cursor: puedeJugar ? "pointer" : "not-allowed", fontFamily: "inherit",
                 boxShadow: puedeJugar ? `0 5px 0 ${T.g3}` : "none",
                 display: "inline-flex", alignItems: "center", gap: 10 }}>
-              {cargandoPartidas ? "⏳ Leyendo tus partidas…"
-                : esperaSeg > 0 ? `⏳ Siguiente partida en ${esperaSeg} s`
-                : <>▶ Jugar <span style={{ fontSize: 19 }}>💎</span></>}
+              {cargandoPartidas ? tx("⏳ Leyendo tus partidas…")
+                : esperaSeg > 0 ? tx(`⏳ Siguiente partida en ${esperaSeg} s`)
+                : <>▶ {tx("Jugar")} <span style={{ fontSize: 19 }}>💎</span></>}
             </button>
 
             {/* Factual y sin reproche; la salida es la revancha, no la pérdida */}
@@ -1510,20 +1513,20 @@ export default function JuegoOveja({ color, equipados, nombre, onSalir, partidas
                 border: "1.5px solid rgba(176,138,240,0.45)", borderRadius: 14,
                 padding: "11px 14px", textAlign: "left" }}>
                 <div style={{ fontSize: 13, fontWeight: 900 }}>
-                  ⚔️ Te han retado {avisoDuelos.total === 1 ? "1 vez" : `${avisoDuelos.total} veces`}
+                  {tx(avisoDuelos.total === 1 ? "⚔️ Te han retado 1 vez" : `⚔️ Te han retado ${avisoDuelos.total} veces`)}
                 </div>
                 <div style={{ fontSize: 11.5, color: T.t2, fontWeight: 800, marginTop: 2 }}>
-                  {avisoDuelos.victorias} {avisoDuelos.victorias === 1 ? "victoria" : "victorias"} · {avisoDuelos.derrotas} {avisoDuelos.derrotas === 1 ? "derrota" : "derrotas"}
+                  {tx(`${avisoDuelos.victorias} ${avisoDuelos.victorias === 1 ? "victoria" : "victorias"}`)} · {tx(`${avisoDuelos.derrotas} ${avisoDuelos.derrotas === 1 ? "derrota" : "derrotas"}`)}
                 </div>
                 <div style={{ fontSize: 15, fontWeight: 900, marginTop: 3,
                   color: avisoDuelos.saldo >= 0 ? T.g2 : "#FF8A8A" }}>
-                  {avisoDuelos.saldo >= 0 ? "+" : ""}{avisoDuelos.saldo} puntos
+                  {avisoDuelos.saldo >= 0 ? "+" : ""}{avisoDuelos.saldo} {tx("puntos")}
                 </div>
                 <button onClick={() => { setModoElegido("duelo"); setAvisoDuelos(null); }}
                   style={{ marginTop: 8, background: "linear-gradient(160deg,#B08AF0,#5A2EA8)", border: "none",
                     borderRadius: 12, color: "#fff", fontWeight: 900, fontSize: 12.5, padding: "8px 14px",
                     cursor: "pointer", fontFamily: "inherit", boxShadow: "0 3px 0 #3E1E80" }}>
-                  ⚔️ Devolver el golpe
+                  {tx("⚔️ Devolver el golpe")}
                 </button>
               </div>
             )}
@@ -1550,7 +1553,7 @@ export default function JuegoOveja({ color, equipados, nombre, onSalir, partidas
               return (
                 <div style={{ marginTop: 16 }}>
                   <div style={{ fontSize: 10.5, fontWeight: 900, letterSpacing: 1.2, textTransform: "uppercase",
-                    color: T.t2, marginBottom: 9 }}>Elige tu juego</div>
+                    color: T.t2, marginBottom: 9 }}>{tx("Elige tu juego")}</div>
                   <div style={{ display: "flex", justifyContent: "center", gap: 9 }}>
                     {JUEGOS.map(jj => (
                       <button key={jj.id} onClick={() => setModoElegido(jj.id)}
@@ -1571,10 +1574,10 @@ export default function JuegoOveja({ color, equipados, nombre, onSalir, partidas
                   <div style={{ marginTop: 11, minHeight: 58, background: "rgba(255,255,255,0.05)",
                     border: "1.5px solid rgba(255,255,255,0.1)", borderRadius: 12, padding: "9px 12px" }}>
                     <div style={{ fontSize: 12.5, fontWeight: 900, color: T.g2, marginBottom: 3 }}>
-                      {sel.icono} {sel.nombre}
+                      {sel.icono} {tx(sel.nombre)}
                     </div>
                     <div style={{ fontSize: 11.5, color: T.t2, lineHeight: 1.45, fontWeight: 600 }}>
-                      {sel.desc}
+                      {tx(sel.desc)}
                     </div>
                   </div>
                 </div>
@@ -1599,19 +1602,19 @@ export default function JuegoOveja({ color, equipados, nombre, onSalir, partidas
         <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column",
           alignItems: "center", justifyContent: "center", gap: 8, background: alpha(T.bg,0.85),
           borderRadius: 14, animation: "popIn .2s ease-out", padding: "0 16px" }}>
-          <div style={{ fontWeight: 900, fontSize: 16 }}>💥 ¡{nombre} ha tropezado!</div>
-          <div style={{ fontSize: 13, color: T.au1, fontWeight: 800 }}>Puntos: {score} · Récord: {best}</div>
+          <div style={{ fontWeight: 900, fontSize: 16 }}>{tx("💥 ¡{n} ha tropezado!", { n: nombre })}</div>
+          <div style={{ fontSize: 13, color: T.au1, fontWeight: 800 }}>{tx(`Puntos: ${score} · Récord: ${best}`)}</div>
           <div style={{ fontSize: 12, color: T.g2, fontWeight: 800 }}>
-            +{score} pts a tu marcador → esta semana llevas {puntosSemana}
+            {tx(`+${score} pts a tu marcador → esta semana llevas ${puntosSemana}`)}
           </div>
           <button onClick={() => { setJugando(false); setFin(false); onSalir && onSalir(); }}
             style={{ background: `linear-gradient(180deg,${T.g2},${T.g1})`, border: "none",
               borderRadius: 14, color: T.bg, fontWeight: 900, fontSize: 13.5, padding: "10px 20px",
               cursor: "pointer", fontFamily: "inherit", boxShadow: `0 3px 0 ${T.g3}` }}>
-            Volver
+            {tx("Volver")}
           </button>
           <div style={{ fontSize: 10.5, color: "rgba(255,255,255,0.4)", textAlign: "center" }}>
-            Para jugar otra vez, paga una gema 💎 desde el botón de la oveja
+            {tx("Para jugar otra vez, paga una gema 💎 desde el botón de la oveja")}
           </div>
         </div>
       )}

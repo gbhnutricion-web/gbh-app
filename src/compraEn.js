@@ -75,6 +75,7 @@ export const COMPRA_EN = {
  "manzana": "Apples",
  "plátano": "Bananas",
  "mango": "Mango",
+ "membrillo": "Quince paste",
  "fresas": "Strawberries",
  "frutos rojos": "Berries",
  "kiwi": "Kiwis",

@@ -79,6 +79,7 @@ import { claveVisto, metaNoVale, objetivoCaduco, pesoMinimoSano, sePuedePregunta
 import { PreguntaBo, BoMomento } from "./PreguntaBo";                     // «Pregúntale a Bo», fase 1 sin IA (2-oct-2026, BRIEF_pregunta_a_bo.md): interruptor profiles.bo_activo
 import { alLlegarIngles, claveNombre, idiomaRecetas, ingEn, insEn, nomEn, terminosEs, tipoEn, decimal } from "./recetasEn"; // recetario en inglés: se traduce solo al pintar
 import { boActivo, planBo, filaMomento, textoTema, firmaTema, momentoVisto, marcarMomentoVisto, enPrimeraSemana, contieneIngrediente } from "./boLogica";
+import { tx, fechaDM, dec1 } from "./textosJuegoEn";                         // inglés del juego, la oveja, la ruleta y los avisos (25-dic-2026)
 import { Atras, usarSitio, NIVEL_PESTANA, NIVEL_VISTA, NIVEL_DETALLE } from "./atras.js";
 
 // ─── Servidor de generación de programaciones (Railway) ─────────────────────
@@ -2623,7 +2624,7 @@ function PersonalizacionBo({ nombre, setNombre, color, setColor, equipados, setE
                 <div style={{ position:"sticky", top:0, zIndex:2, background:T.bg,
                   display:"flex", justifyContent:"space-between", alignItems:"center",
                   padding:"calc(16px + env(safe-area-inset-top, 0px)) 18px 16px", borderBottom:`1px solid rgba(255,255,255,0.08)` }}>
-                  <div style={{ fontWeight:900, fontSize:17, color:T.g2 }}>🎨 Personalizar a {nombre}</div>
+                  <div style={{ fontWeight:900, fontSize:17, color:T.g2 }}>{tx("🎨 Personalizar a {n}",{n:nombre})}</div>
                   <button onClick={() => onCerrar()}
                     style={{ background:"rgba(255,255,255,0.08)", border:"none", color:T.wh,
                       fontSize:18, cursor:"pointer", fontFamily:"inherit", fontWeight:900,
@@ -2637,7 +2638,7 @@ function PersonalizacionBo({ nombre, setNombre, color, setColor, equipados, setE
 
                 <div style={{ padding:"0 18px", flex:1 }}>
               {/* Nombre (siempre visible) */}
-              <div style={seccion}>Nombre</div>
+              <div style={seccion}>{tx("Nombre")}</div>
               <div style={{ display:"flex", gap:8, marginBottom:12 }}>
                 <input value={nombre} maxLength={12}
                   onChange={e => setNombre(e.target.value)}
@@ -2645,13 +2646,13 @@ function PersonalizacionBo({ nombre, setNombre, color, setColor, equipados, setE
                     borderRadius:12, color:T.wh, fontWeight:900, fontSize:15, padding:"9px 12px",
                     fontFamily:"inherit", outline:"none", minWidth:0 }} />
                 <div style={{ display:"flex", alignItems:"center", fontSize:11.5, color:T.t3, fontWeight:700 }}>
-                  máx. 12
+                  {tx("máx. 12")}
                 </div>
               </div>
 
               {/* Carácter (desplegable) */}
-              <Desple titulo="🎭 Carácter" open={!!abiertos.caracter} onToggle={() => toggle("caracter")}
-                resumen={(PERSONALIDADES.find(p => p.id === personalidad) || {}).nombre}>
+              <Desple titulo={tx("🎭 Carácter")} open={!!abiertos.caracter} onToggle={() => toggle("caracter")}
+                resumen={tx((PERSONALIDADES.find(p => p.id === personalidad) || {}).nombre)}>
                 <div style={{ display:"flex", flexWrap:"wrap", gap:7 }}>
                   {PERSONALIDADES.map(p => {
                     const locked = nivel < p.nivel;
@@ -2660,10 +2661,10 @@ function PersonalizacionBo({ nombre, setNombre, color, setColor, equipados, setE
                       <button key={p.id} onClick={() => cambiarPersonalidad(p)}
                         style={{ ...btn(on), opacity: locked ? 0.45 : 1,
                           cursor: locked ? "not-allowed" : "pointer", padding:"8px 10px" }}>
-                        {p.emoji} {p.nombre}
+                        {p.emoji} {tx(p.nombre)}
                         <span style={{ fontSize:10, marginLeft:5, fontWeight:900,
                           color: locked ? T.red : on ? T.g2 : T.au1 }}>
-                          {locked ? `🔒 ${p.nivel}` : p.nivel > 1 ? `Nv ${p.nivel}` : ""}
+                          {locked ? `🔒 ${p.nivel}` : p.nivel > 1 ? tx(`Nv ${p.nivel}`) : ""}
                         </span>
                       </button>
                     );
@@ -2671,21 +2672,21 @@ function PersonalizacionBo({ nombre, setNombre, color, setColor, equipados, setE
                 </div>
                 {personalidad !== "normal" && (
                   <div style={{ fontSize:11, color:T.t3, marginTop:6, fontStyle:"italic" }}>
-                    El carácter añade coletillas a los mensajes de {nombre} — toca el bocadillo para probarlo.
+                    {tx("El carácter añade coletillas a los mensajes de {n} — toca el bocadillo para probarlo.",{n:nombre})}
                   </div>
                 )}
               </Desple>
 
               {/* Color y skins (desplegable) */}
-              <Desple titulo="🎨 Color y skins" open={!!abiertos.color} onToggle={() => toggle("color")}
-                resumen={(COLORES.find(c => c.id === color) || {}).nombre}>
+              <Desple titulo={tx("🎨 Color y skins")} open={!!abiertos.color} onToggle={() => toggle("color")}
+                resumen={tx((COLORES.find(c => c.id === color) || {}).nombre)}>
                 {(() => {
                   const swatch = (c) => {
                     const locked = nivel < c.nivel;
                     const on = color === c.id;
                     return (
                       <button key={c.id} onClick={() => !locked && setColor(c.id)}
-                        title={c.nombre}
+                        title={tx(c.nombre)}
                         style={{ width:52, borderRadius:14, border:`2.5px solid ${on ? T.au1 : "rgba(255,255,255,0.15)"}`,
                           background:"rgba(255,255,255,0.04)", padding:"6px 0 4px", cursor: locked ? "not-allowed" : "pointer",
                           opacity: locked ? 0.4 : 1, fontFamily:"inherit" }}>
@@ -2695,7 +2696,7 @@ function PersonalizacionBo({ nombre, setNombre, color, setColor, equipados, setE
                           justifyContent:"center", fontSize:13 }}>{!c.bandas ? (c.emoji || "") : ""}</div>
                         <div style={{ fontSize:9.5, fontWeight:800, color: locked ? T.red : on ? T.au1 : T.t2, marginTop:3,
                           maxWidth:50, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
-                          {locked ? `🔒 ${c.nivel}` : (c.mundial ? `${c.emoji} ${c.nombre}` : c.nombre.split(" ")[0])}
+                          {locked ? `🔒 ${c.nivel}` : (c.mundial ? `${c.emoji} ${tx(c.nombre)}` : tx(c.nombre.split(" ")[0]))}
                         </div>
                       </button>
                     );
@@ -2706,13 +2707,13 @@ function PersonalizacionBo({ nombre, setNombre, color, setColor, equipados, setE
                     </div>
                     <div style={{ fontSize:11, fontWeight:900, color:T.au1, letterSpacing:0.5,
                       margin:"14px 0 8px", display:"flex", alignItems:"center", gap:6 }}>
-                      🏆 Selecciones · Mundial 2026
+                      {tx("🏆 Selecciones · Mundial 2026")}
                     </div>
                     <div style={{ display:"flex", flexWrap:"wrap", gap:8 }}>
                       {COLORES.filter(c => c.mundial).map(swatch)}
                     </div>
                     <div style={{ fontSize:11, color:T.t3, marginTop:8, fontStyle:"italic" }}>
-                      Viste a {nombre} con los colores de tu selección durante el Mundial. ⚽
+                      {tx("Viste a {n} con los colores de tu selección durante el Mundial. ⚽",{n:nombre})}
                     </div>
                   </>);
                 })()}
@@ -2728,19 +2729,19 @@ function PersonalizacionBo({ nombre, setNombre, color, setColor, equipados, setE
                 // Resumen de cabecera: si hay algo puesto, se muestra; si no, progreso
                 // de desbloqueo (para que NO parezca desactivado/roto cuando aún no toca).
                 const resumen = equipado
-                  ? `${equipado.emoji} ${equipado.nombre}`
+                  ? `${equipado.emoji} ${tx(equipado.nombre)}`
                   : desbloq > 0
-                    ? `${desbloq}/${items.length} · libre`
-                    : `🔒 desde Nv ${minNivel}`;
+                    ? tx(`${desbloq}/${items.length} · libre`)
+                    : tx(`🔒 desde Nv ${minNivel}`);
                 return (
-                  <Desple key={z.id} titulo={`${z.emoji} ${z.nombre}`}
+                  <Desple key={z.id} titulo={`${z.emoji} ${tx(z.nombre)}`}
                     open={!!abiertos["z-" + z.id]} onToggle={() => toggle("z-" + z.id)}
                     resumen={resumen}>
                     {desbloq === 0 && (
                       <div style={{ fontSize:11.5, color:T.t3, background:"rgba(255,255,255,0.04)",
                         border:"1px dashed rgba(255,255,255,0.14)", borderRadius:10, padding:"8px 10px",
                         marginBottom:8 }}>
-                        Aún no hay nada desbloqueado aquí. La primera pieza llega al <b style={{color:T.au1}}>Nv {minNivel}</b> — sigue registrando para subir de nivel. 💪
+                        {tx("Aún no hay nada desbloqueado aquí. La primera pieza llega al")} <b style={{color:T.au1}}>{tx(`Nv ${minNivel}`)}</b> {tx("— sigue registrando para subir de nivel. 💪")}
                       </div>
                     )}
                     <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 }}>
@@ -2753,9 +2754,9 @@ function PersonalizacionBo({ nombre, setNombre, color, setColor, equipados, setE
                             display:"flex", justifyContent:"space-between", alignItems:"center",
                             cursor: locked ? "not-allowed" : "pointer", padding:"9px 10px",
                           }}>
-                            <span style={{ fontSize:12.5 }}>{a.emoji} {a.nombre}</span>
+                            <span style={{ fontSize:12.5 }}>{a.emoji} {tx(a.nombre)}</span>
                             <span style={{ fontSize:10.5, color: locked ? T.red : T.au1, fontWeight:900 }}>
-                              {locked ? `🔒 ${a.nivel}` : on ? "✓" : `Nv ${a.nivel}`}
+                              {locked ? `🔒 ${a.nivel}` : on ? "✓" : tx(`Nv ${a.nivel}`)}
                             </span>
                           </button>
                         );
@@ -2771,7 +2772,7 @@ function PersonalizacionBo({ nombre, setNombre, color, setColor, equipados, setE
                   border:`2px solid ${verConjuntos ? "${alpha(T.pur,0.4)}" : "rgba(255,255,255,0.12)"}`,
                   borderRadius:14, color: verConjuntos ? T.pur : T.cr, fontWeight:900, fontSize:13.5,
                   padding:"10px 0", cursor:"pointer", fontFamily:"inherit" }}>
-                🎭 Conjuntos completos {verConjuntos ? "▲" : "▼"}
+                {tx("🎭 Conjuntos completos")} {verConjuntos ? "▲" : "▼"}
               </button>
               {verConjuntos && (<div style={{ animation:"popIn .2s ease-out", marginTop:2 }}>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 }}>
@@ -2785,7 +2786,7 @@ function PersonalizacionBo({ nombre, setNombre, color, setColor, equipados, setE
                       style={{ ...btn(puesto), opacity: desbloq === 0 ? 0.4 : 1, textAlign:"left",
                         display:"flex", justifyContent:"space-between", alignItems:"center",
                         cursor: desbloq === 0 ? "not-allowed" : "pointer", padding:"9px 10px" }}>
-                      <span style={{ fontSize:12.5 }}>{c.emoji} {c.nombre}</span>
+                      <span style={{ fontSize:12.5 }}>{c.emoji} {tx(c.nombre)}</span>
                       <span style={{ fontSize:10.5, fontWeight:900,
                         color: completo ? T.au1 : T.t3 }}>
                         {desbloq}/{piezas.length}
@@ -2795,7 +2796,7 @@ function PersonalizacionBo({ nombre, setNombre, color, setColor, equipados, setE
                 })}
               </div>
               <div style={{ fontSize:11, color:T.t3, marginTop:6, marginBottom:4, fontStyle:"italic" }}>
-                Tocar un conjunto equipa sus piezas desbloqueadas. Todas son combinables entre sets.
+                {tx("Tocar un conjunto equipa sus piezas desbloqueadas. Todas son combinables entre sets.")}
               </div>
               </div>)}
 
@@ -2805,7 +2806,7 @@ function PersonalizacionBo({ nombre, setNombre, color, setColor, equipados, setE
                   border:`2px solid ${alpha(T.red,0.3)}`, borderRadius:13, color:"#FF8A8A",
                   fontWeight:900, fontSize:12.5, padding:"10px 0", cursor:"pointer",
                   fontFamily:"inherit" }}>
-                ↺ Restablecer oveja original
+                {tx("↺ Restablecer oveja original")}
               </button>
                 </div>
 
@@ -2820,7 +2821,7 @@ function PersonalizacionBo({ nombre, setNombre, color, setColor, equipados, setE
                     style={{ width:"100%", background:`linear-gradient(180deg,${T.g2},${T.g1})`,
                       border:"none", borderRadius:16, color:T.bg, fontWeight:900, fontSize:16,
                       padding:"14px 0", cursor:"pointer", fontFamily:"inherit", boxShadow:`0 4px 0 ${T.g3}` }}>
-                    ✓ Aplicar cambios
+                    {tx("✓ Aplicar cambios")}
                   </button>
                 </div>
               </div>
@@ -3848,7 +3849,7 @@ const CTip=({active,payload})=>{
   const t=useLang();
   if(!active||!payload?.length)return null;
   const d=payload[0]?.payload;
-  return(<div style={{background:T.bgWood,border:`1px solid ${T.bA}`,borderRadius:12,padding:"8px 14px"}}><div style={{color:T.t2,fontSize:11}}>{d?.date}</div>{d?.weight&&<div style={{color:T.au1,fontWeight:800,fontSize:15}}>{d.weight} kg</div>}{d?.ma&&<div style={{color:T.xp,fontSize:12,marginTop:2}}>{t("chartTooltipTrend")} {d.ma.toFixed(1)} kg</div>}</div>);
+  return(<div style={{background:T.bgWood,border:`1px solid ${T.bA}`,borderRadius:12,padding:"8px 14px"}}><div style={{color:T.t2,fontSize:11}}>{fechaDM(d?.date)}</div>{d?.weight&&<div style={{color:T.au1,fontWeight:800,fontSize:15}}>{d.weight} kg</div>}{d?.ma&&<div style={{color:T.xp,fontSize:12,marginTop:2}}>{t("chartTooltipTrend")} {d.ma.toFixed(1)} kg</div>}</div>);
 };
 
 // ─── Streak overlay (Duolingo-style, negro) ───────────────────────────────────
@@ -4018,11 +4019,11 @@ function MissionsOverlay({active}){
   return(
     <div style={{position:"fixed",inset:0,zIndex:10000,background:"#000",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",animation:"fadeInOut 2.8s ease forwards",pointerEvents:"none"}}>
       <div style={{fontSize:88,animation:"scaleIn 0.5s cubic-bezier(0.34,1.56,0.64,1)"}}>⭐</div>
-      <div style={{fontSize:32,fontWeight:900,color:T.au1,fontFamily:"'Nunito',sans-serif",marginTop:14,animation:"scaleIn 0.5s 0.15s cubic-bezier(0.34,1.56,0.64,1) both",textAlign:"center"}}>¡Día Perfecto!</div>
+      <div style={{fontSize:32,fontWeight:900,color:T.au1,fontFamily:"'Nunito',sans-serif",marginTop:14,animation:"scaleIn 0.5s 0.15s cubic-bezier(0.34,1.56,0.64,1) both",textAlign:"center"}}>{tx("¡Día Perfecto!")}</div>
       <div style={{fontSize:42,fontWeight:900,color:T.moneda,fontFamily:"'Nunito',sans-serif",marginTop:8,animation:"scaleIn 0.6s 0.35s cubic-bezier(0.34,1.56,0.64,1) both",display:"flex",alignItems:"center",gap:10}}>
         <span>+10 💎</span>
       </div>
-      <div style={{marginTop:16,fontSize:15,color:"rgba(255,255,255,0.55)",fontFamily:"'DM Sans',sans-serif",animation:"scaleIn 0.5s 0.55s ease both"}}>Todas las misiones completadas</div>
+      <div style={{marginTop:16,fontSize:15,color:"rgba(255,255,255,0.55)",fontFamily:"'DM Sans',sans-serif",animation:"scaleIn 0.5s 0.55s ease both"}}>{tx("Todas las misiones completadas")}</div>
     </div>
   );
 }
@@ -5132,7 +5133,7 @@ function RuletaModal({onClose, onCollect, onGoHome}){
           <div style={{fontSize:11,fontWeight:900,color:"#C8A050",textTransform:"uppercase",
             letterSpacing:"0.18em",fontFamily:"'Nunito',sans-serif",
             textShadow:"0 1px 2px rgba(0,0,0,0.6)"}}>
-            🎰 Ruleta diaria
+            {tx("🎰 Ruleta diaria")}
           </div>
           <button onClick={onClose} style={{background:"rgba(0,0,0,0.3)",border:`1px solid ${WOODLT}`,
             borderRadius:"50%",width:26,height:26,color:"#C8A050",fontSize:13,
@@ -5221,7 +5222,7 @@ function RuletaModal({onClose, onCollect, onGoHome}){
               animation:phase==="ready"?"pulse 1.5s ease-in-out infinite":"none",
               transition:"all 0.3s",
             }}>
-              {phase==="ready"?"🎰 ¡Girar ya!":"⏳ Girando…"}
+              {tx(phase==="ready"?"🎰 ¡Girar ya!":"⏳ Girando…")}
             </button>
           </>)}
 
@@ -5232,7 +5233,7 @@ function RuletaModal({onClose, onCollect, onGoHome}){
               <div style={{fontSize:72,marginBottom:6}}>{prize.icon}</div>
               <div style={{fontSize:12,color:"#C8A050",textTransform:"uppercase",
                 letterSpacing:"0.15em",fontFamily:"'DM Sans',sans-serif",marginBottom:8}}>
-                ¡Has ganado!
+                {tx("¡Has ganado!")}
               </div>
               <div style={{fontSize:36,fontWeight:900,color:prize.color,
                 fontFamily:"'Nunito',sans-serif",lineHeight:1,marginBottom:4,
@@ -5258,14 +5259,14 @@ function RuletaModal({onClose, onCollect, onGoHome}){
                 background:`linear-gradient(135deg,${T.g1},${T.g2})`,
                 color:T.t1,boxShadow:`0 6px 0 ${T.g3}`,
                 fontFamily:"'Nunito',sans-serif",marginTop:8}}>
-                ¡Recoger!
+                {tx("¡Recoger!")}
               </button>
               <button onClick={()=>{onCollect(prize.xp,prize.gems);onGoHome();}} style={{
                 width:"100%",padding:"12px",borderRadius:14,
                 border:"1.5px solid rgba(255,255,255,0.12)",cursor:"pointer",fontSize:13,fontWeight:700,
                 background:"rgba(255,255,255,0.04)",color:"rgba(255,255,255,0.4)",
                 fontFamily:"'Nunito',sans-serif",marginTop:8}}>
-                ← Inicio
+                {tx("← Inicio")}
               </button>
             </div>
           )}
@@ -5279,7 +5280,7 @@ function RuletaModal({onClose, onCollect, onGoHome}){
           textAlign:"center",
         }}>
           <div style={{fontSize:10,color:"rgba(180,130,40,0.5)",fontFamily:"'DM Sans',sans-serif",
-            letterSpacing:"0.1em"}}>GBH NUTRICIÓN · RULETA DIARIA</div>
+            letterSpacing:"0.1em"}}>{tx("GBH NUTRICIÓN · RULETA DIARIA")}</div>
         </div>
       </div>
     </div>
@@ -5296,7 +5297,7 @@ function StreakChest({streak, onOpen, alreadyOpened}){
 
   const chestType = streak >= 30 ? "gold" : streak >= 14 ? "silver" : "bronze";
   const chestEmoji = {gold:"🏆",silver:"🥈",bronze:"🪙"}[chestType];
-  const chestLabel = {gold:"Cofre de Oro",silver:"Cofre de Plata",bronze:"Cofre de Bronce"}[chestType];
+  const chestLabel = tx({gold:"Cofre de Oro",silver:"Cofre de Plata",bronze:"Cofre de Bronce"}[chestType]);
   const chestColor = {gold:T.au1, silver:"#C0C0C0", bronze:"#CD7F32"}[chestType];
 
   return(
@@ -5319,10 +5320,10 @@ function StreakChest({streak, onOpen, alreadyOpened}){
         <div style={{flex:1}}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:6}}>
             <div style={{fontSize:13,fontWeight:900,color:isReady?chestColor:T.t1}}>
-              {isReady?`¡${chestLabel} listo!`:chestLabel}
+              {isReady?tx("¡{c} listo!",{c:chestLabel}):chestLabel}
             </div>
             <div style={{fontSize:11,color:T.t2,fontFamily:"'DM Sans',sans-serif"}}>
-              {isReady?"¡Ábrelo! 🎉":`${daysToNext} día${daysToNext!==1?"s":""} para abrirlo`}
+              {tx(isReady?"¡Ábrelo! 🎉":`${daysToNext} día${daysToNext!==1?"s":""} para abrirlo`)}
             </div>
           </div>
           {/* Barra progreso */}
@@ -5330,13 +5331,13 @@ function StreakChest({streak, onOpen, alreadyOpened}){
             <div style={{height:"100%",width:`${pct}%`,background:isReady?`linear-gradient(90deg,${chestColor},${T.au1})`:`linear-gradient(90deg,${T.g1},${T.g2})`,borderRadius:10,transition:"width 0.8s ease",boxShadow:isReady?`0 0 10px ${chestColor}80`:`0 0 6px ${T.g1}60`}}/>
           </div>
           <div style={{fontSize:10,color:T.t2,marginTop:5,fontFamily:"'DM Sans',sans-serif"}}>
-            Racha {isReady?streak:progress}/{isReady?streak:streak - progress + 7} días
+            {tx(`Racha ${isReady?streak:progress}/${isReady?streak:streak - progress + 7} días`)}
           </div>
         </div>
       </div>
       {isReady&&(
         <button onClick={onOpen} style={{marginTop:12,width:"100%",padding:"13px",borderRadius:16,border:`2px solid ${chestColor}`,cursor:"pointer",fontSize:15,fontWeight:900,background:`linear-gradient(135deg,${chestColor},${T.au2})`,color:"#1A1000",boxShadow:'0 5px 0 '+T.au3,fontFamily:"'Nunito',sans-serif",animation:"pulse 1.5s ease-in-out infinite"}}>
-          🎁 ¡Abrir {chestLabel}!
+          {tx("🎁 ¡Abrir {c}!",{c:chestLabel})}
         </button>
       )}
     </div>
@@ -5350,8 +5351,8 @@ function ChestOpenModal({streak, onClose, onCollect, onGoHome}){
   const rewards = (()=>{
     const base = streak>=30?{xp:60,gems:25}:streak>=14?{xp:40,gems:15}:{xp:25,gems:10};
     const bonus = Math.random();
-    if(bonus>0.85) return {...base,xp:base.xp*2,special:"⚡ ¡Doble XP!",gems:base.gems+5};
-    if(bonus>0.7)  return {...base,gems:base.gems*2,special:"💎 ¡Doble gemas!"};
+    if(bonus>0.85) return {...base,xp:base.xp*2,special:tx("⚡ ¡Doble XP!"),gems:base.gems+5};
+    if(bonus>0.7)  return {...base,gems:base.gems*2,special:tx("💎 ¡Doble gemas!")};
     return base;
   })();
 
@@ -5367,9 +5368,9 @@ function ChestOpenModal({streak, onClose, onCollect, onGoHome}){
     <div className="centro-col" style={{position:"fixed",inset:0,zIndex:11000,background:"#000",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:24}}><Atras cerrar={()=>{ if(phase==="reward"){ onCollect(rewards.xp,rewards.gems); onClose(); } }}/>
       {phase==="shake"&&(
         <>
-          <div style={{fontSize:13,color:"rgba(255,255,255,0.5)",textTransform:"uppercase",letterSpacing:"0.15em",marginBottom:24,fontFamily:"'DM Sans',sans-serif"}}>Cofre de {streak>=30?"Oro":streak>=14?"Plata":"Bronce"}</div>
+          <div style={{fontSize:13,color:"rgba(255,255,255,0.5)",textTransform:"uppercase",letterSpacing:"0.15em",marginBottom:24,fontFamily:"'DM Sans',sans-serif"}}>{tx(streak>=30?"Cofre de Oro":streak>=14?"Cofre de Plata":"Cofre de Bronce")}</div>
           <div style={{fontSize:100,animation:"chestShake 0.4s ease-in-out infinite"}}>📦</div>
-          <div style={{fontSize:14,color:"rgba(255,255,255,0.4)",marginTop:24,fontFamily:"'DM Sans',sans-serif"}}>Abriendo...</div>
+          <div style={{fontSize:14,color:"rgba(255,255,255,0.4)",marginTop:24,fontFamily:"'DM Sans',sans-serif"}}>{tx("Abriendo...")}</div>
         </>
       )}
       {phase==="open"&&(
@@ -5377,7 +5378,7 @@ function ChestOpenModal({streak, onClose, onCollect, onGoHome}){
       )}
       {phase==="reward"&&(
         <div style={{textAlign:"center",animation:"scaleIn 0.6s cubic-bezier(0.34,1.56,0.64,1)"}}>
-          <div style={{fontSize:22,fontWeight:900,color:"rgba(255,255,255,0.5)",textTransform:"uppercase",letterSpacing:"0.12em",marginBottom:16,fontFamily:"'DM Sans',sans-serif"}}>Recompensa de racha</div>
+          <div style={{fontSize:22,fontWeight:900,color:"rgba(255,255,255,0.5)",textTransform:"uppercase",letterSpacing:"0.12em",marginBottom:16,fontFamily:"'DM Sans',sans-serif"}}>{tx("Recompensa de racha")}</div>
           {rewards.special&&(
             <div style={{fontSize:18,fontWeight:900,color:T.au1,marginBottom:16,animation:"pulse 1s ease-in-out infinite"}}>{rewards.special}</div>
           )}
@@ -5389,14 +5390,14 @@ function ChestOpenModal({streak, onClose, onCollect, onGoHome}){
             <div style={{width:2,background:"rgba(255,255,255,0.1)",borderRadius:2}}/>
             <div style={{textAlign:"center"}}>
               <div style={{fontSize:56,fontWeight:900,color:T.au1,lineHeight:1}}>+{rewards.gems}</div>
-              <div style={{fontSize:14,color:"rgba(255,255,255,0.5)",fontFamily:"'DM Sans',sans-serif"}}>Gemas 💎</div>
+              <div style={{fontSize:14,color:"rgba(255,255,255,0.5)",fontFamily:"'DM Sans',sans-serif"}}>{tx("Gemas 💎")}</div>
             </div>
           </div>
           <button onClick={()=>{onCollect(rewards.xp,rewards.gems);onClose();}} style={{background:`linear-gradient(135deg,${T.g1},${T.g2})`,border:`3px solid ${T.g3}`,borderRadius:20,padding:"18px 48px",color:T.t1,fontWeight:900,fontSize:18,cursor:"pointer",boxShadow:`0 6px 0 ${T.g3}`,fontFamily:"'Nunito',sans-serif",display:"block",width:"100%",marginBottom:12}}>
-            ¡Recoger!
+            {tx("¡Recoger!")}
           </button>
           <button onClick={()=>{onCollect(rewards.xp,rewards.gems);onGoHome();}} style={{background:"rgba(255,255,255,0.06)",border:"1.5px solid rgba(255,255,255,0.12)",borderRadius:16,padding:"13px 48px",color:"rgba(255,255,255,0.4)",fontWeight:700,fontSize:13,cursor:"pointer",fontFamily:"'Nunito',sans-serif",width:"100%"}}>
-            ← Inicio
+            {tx("← Inicio")}
           </button>
         </div>
       )}
@@ -5484,8 +5485,8 @@ async function generarTarjetaProgreso({nombre, chartData, goalWeight, lang}){
   x.textAlign="left";  x.fillStyle="rgba(250,253,246,0.9)"; x.fillText(`${num(ini.weight)} kg`, gx, Y(ini.weight)+(Y(ini.weight)<gy+60?52:-20));
   x.textAlign="right"; x.fillStyle=T.au1; x.fillText(`${num(fin.weight)} kg`, gx+gw, Y(fin.weight)+(Y(fin.weight)<gy+60?52:-20));
   x.font=F(700,22); x.fillStyle="rgba(250,253,246,0.5)";
-  x.textAlign="left";  x.fillText(ini.date.slice(5).replace("-","/"), gx, gy+gh+38);
-  x.textAlign="right"; x.fillText(fin.date.slice(5).replace("-","/"), gx+gw, gy+gh+38);
+  x.textAlign="left";  x.fillText(fechaDM(ini.date), gx, gy+gh+38);
+  x.textAlign="right"; x.fillText(fechaDM(fin.date), gx+gw, gy+gh+38);
 
   // ── Bloque grande: kg perdidos/ganados ──
   const by=740;
@@ -5708,7 +5709,7 @@ function WeightChart({chartData,setWeightMode,goalWeight,shareName,lang}){
           <>
             <div style={{marginTop:12,padding:"11px 16px",background:"rgba(255,255,255,0.05)",borderRadius:14,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
               <span style={{fontSize:12,color:T.t2,fontFamily:"'DM Sans',sans-serif"}}>{t("chartTotalChange",{n:chartData.length})}</span>
-              <span style={{fontWeight:900,fontSize:18,color:down?T.g1:T.red}}>{down?"↓":"↑"} {Math.abs(diff).toFixed(1)} kg</span>
+              <span style={{fontWeight:900,fontSize:18,color:down?T.g1:T.red}}>{down?"↓":"↑"} {dec1(Math.abs(diff))} kg</span>
             </div>
             <div style={{marginTop:14,padding:"20px 18px",background:"rgba(255,255,255,0.05)",borderRadius:18,border:`2px solid rgba(255,255,255,0.1)`,textAlign:"center"}}>
               <div style={{fontSize:11,color:T.t2,fontFamily:"'DM Sans',sans-serif",textTransform:"uppercase",letterSpacing:"0.1em",marginBottom:8}}>
@@ -5716,7 +5717,7 @@ function WeightChart({chartData,setWeightMode,goalWeight,shareName,lang}){
               </div>
               <div style={{fontSize:42,fontWeight:900,lineHeight:1,color:T.t1}}>{lost?"🪶":"💪🏼"}</div>
               <div style={{fontSize:36,fontWeight:900,color:T.wh,marginTop:6,fontFamily:"'Nunito',sans-serif",lineHeight:1}}>
-                {Math.abs(totalDiff).toFixed(1)} kg
+                {dec1(Math.abs(totalDiff))} kg
               </div>
               <div style={{fontSize:16,fontWeight:800,color:T.t2,marginTop:6,fontFamily:"'DM Sans',sans-serif"}}>
                 {lost?t("chartLost"):gained?t("chartGained"):t("chartNoChange")}
@@ -5746,7 +5747,7 @@ function WeightChart({chartData,setWeightMode,goalWeight,shareName,lang}){
                   </div>
                   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
                     <div style={{fontSize:11,color:T.t2,fontFamily:"'DM Sans',sans-serif"}}>
-                      {reached?t("chartGoalUpdate"):losing?t("chartGoalRemaining",{n:Math.abs(toGoal).toFixed(1)}):t("chartGoalExcess",{n:Math.abs(toGoal).toFixed(1)})}
+                      {reached?t("chartGoalUpdate"):losing?t("chartGoalRemaining",{n:dec1(Math.abs(toGoal))}):t("chartGoalExcess",{n:dec1(Math.abs(toGoal))})}
                     </div>
                     <div style={{fontSize:14,fontWeight:900,color:reached?T.g1:"#FF6B9D"}}>{pct}%</div>
                   </div>
@@ -5922,7 +5923,7 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
   const onFile = (e) => {
     const file = e.target.files?.[0];
     if(!file) return;
-    if(file.size > 5*1024*1024){ alert("Máximo 5MB"); return; }
+    if(file.size > 5*1024*1024){ alert(tx("Máximo 5MB")); return; }
     const reader = new FileReader();
     reader.onload = (ev) => { setPhoto(ev.target.result); onSavePhoto(ev.target.result); };
     reader.readAsDataURL(file);
@@ -6002,7 +6003,7 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
         {/* ── Stats ── */}
         {(()=>{
           const wDiff = initW!=="—" && lastW!=="—" ? (parseFloat(lastW)-parseFloat(initW)) : null;
-          const wLabel = wDiff===null ? "—" : `${wDiff>=0?"+":""}${wDiff.toFixed(1)} kg`;
+          const wLabel = wDiff===null ? "—" : `${wDiff>=0?"+":""}${dec1(wDiff)} kg`;
           return(
             <div style={{display:"flex",justifyContent:"space-around",padding:"12px 20px",borderTop:"1px solid rgba(255,255,255,0.08)",borderBottom:"1px solid rgba(255,255,255,0.08)"}}>
               {[{icon:"🔥",value:streak,label:t("streakLabel")},{icon:"⚡",value:xp,label:"XP"},{icon:"⚖️",value:wLabel,label:t("progressLabel")}].map(({icon,value,label})=>(
@@ -6584,6 +6585,7 @@ export function GBHApp(){
   };
   const [lang,    setLang]    = useState(()=>lsGet("gbh:lang","es"));
   const [, setInglesListo] = useState(0);
+  useEffect(()=>{ document.documentElement.lang=lang==="en"?"en":"es"; },[lang]);   // lectores de pantalla y traductor del navegador
   idiomaRecetas(lang, sbPinRpc);   // antes de pintar nada: menú, recetas y compra en el idioma elegido (src/recetasEn.js)
   useEffect(()=>alLlegarIngles(()=>setInglesListo(x=>x+1)),[]);
   useEffect(()=>{ if(lang==="en"&&!TRANS.en) cargarIngles().then(ok=>{ if(ok) setInglesListo(x=>x+1); }); },[lang]);
@@ -7340,7 +7342,7 @@ export function GBHApp(){
         setShowSyncBanner(true);
         if(syncTimerRef.current) clearTimeout(syncTimerRef.current);
         syncTimerRef.current = setTimeout(() => setShowSyncBanner(false), 6000);
-        if(ok) showT({icon:"📶",title:"Datos sincronizados",sub:`${q.length} acción${q.length>1?"es":""} enviada${q.length>1?"s":""} a la nube ✅`});
+        if(ok) showT({icon:"📶",title:"Datos sincronizados",sub:`${q.length} acci${q.length>1?"ones enviadas":"ón enviada"} a la nube ✅`});
       }
     };
     const onOffline = () => {
@@ -7994,7 +7996,7 @@ export function GBHApp(){
       cerrarPartida();
       console.warn("registrar_partida_juego rechazó la partida:",res);
       devolverDiamante();
-      showT(MOTIVO_RECHAZO[res.error]||{icon:"🤔",title:"El servidor no ha aceptado la partida",sub:`Motivo: ${res.error||"desconocido"}. Te devolvemos el diamante.`});
+      showT(MOTIVO_RECHAZO[res.error]||{icon:"🤔",title:"El servidor no ha aceptado la partida",sub:tx("Motivo: {m}. Te devolvemos el diamante.",{m:res.error||"?"})});
       if(res.error==="limite_diario_alcanzado") setPartidasRestantes(0);
       return true;
     }
@@ -9151,7 +9153,7 @@ export function GBHApp(){
     }
   },[profile]);
 
-  const showT=(t)=>{setToast(t);setTimeout(()=>setToast(null),4200);};
+  const showT=(t)=>{setToast(t&&{...t,title:tx(t.title),sub:tx(t.sub)});setTimeout(()=>setToast(null),4200);};
   // La cola descartó una escritura tras 10 fallos: que el paciente lo sepa (MAESTRO-2026-1234)
   useEffect(()=>{
     const on=()=>showT(lang==="en"?"⚠️ A change could not be saved. Please check it and do it again.":"⚠️ Un cambio no se ha podido guardar. Revísalo y vuelve a hacerlo.");
@@ -11579,7 +11581,7 @@ export function GBHApp(){
       {zonaJuego&&(
         <div style={{position:"fixed",inset:0,zIndex:9000,background:T.bg,display:"flex",flexDirection:"column"}}><Atras cerrar={cerrarZonaJuego}/>
           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"calc(14px + env(safe-area-inset-top, 0px)) 16px 8px"}}>
-            <div style={{fontWeight:900,fontSize:16,color:T.g2}}>🐑 Zona de juego</div>
+            <div style={{fontWeight:900,fontSize:16,color:T.g2}}>{tx("🐑 Zona de juego")}</div>
             <button onClick={cerrarZonaJuego} style={{width:38,height:38,borderRadius:12,background:"rgba(255,255,255,0.07)",border:"1.5px solid rgba(255,255,255,0.12)",color:T.cr,fontSize:16,cursor:"pointer"}}>✕</button>
           </div>
           <div style={{flex:1,display:"flex",flexDirection:"column",minHeight:0}}>
@@ -12074,7 +12076,7 @@ export function GBHApp(){
                   const pj = PERSONALIDADES.find(q=>q.id===boPersonalidad);
                   const cs = (pj && pj.coletillas) || [];
                   // Coletilla del carácter de Bo, estable durante el día (sin parpadeos)
-                  return cs.length ? base + "  " + cs[new Date().getDate() % cs.length] : base;
+                  return cs.length ? base + "  " + tx(cs[new Date().getDate() % cs.length]) : base;
                 })()}
                   onClick={boActivo(profile)?()=>{SFX.tap&&SFX.tap();setBoInicio(true);}:undefined}
                   pista={boActivo(profile)?(enPrimeraSemana(profile)
@@ -12396,7 +12398,7 @@ export function GBHApp(){
           const tables=[
             {key:"streak", icon:"🔥", title:t("rankStreak"), subtitle:t("rankStreakSub"),  list:byStreak,  statFn:p=>`${p.streak||0}🔥`,  statLabel:t("rankDays")},
             {key:"weight", icon:"⚖️", title:t("rankWeight"), subtitle:t("rankWeightSub"),   list:byWeight,  statFn:p=>p.weightDiff!==null?`${p.weightDiff>=0?"+":""}${p.weightDiff}kg`:"—", statLabel:"kg"},
-            {key:"juego",  icon:"🎮", title:"Juego", subtitle:"Puntos de juego · se reinicia cada lunes", list:byJuego, statFn:p=>`${p.juegoPts||0} pts`, statLabel:"pts"},
+            {key:"juego",  icon:"🎮", title:tx("Juego"), subtitle:tx("Puntos de juego · se reinicia cada lunes"), list:byJuego, statFn:p=>`${p.juegoPts||0} pts`, statLabel:"pts"},
           ];
 
           const curTable = tables[tabla];
@@ -12513,7 +12515,7 @@ export function GBHApp(){
                           <div style={{fontSize:14,fontWeight:900,color:isMe?T.au1:T.wh,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>
                             {p.name?.split(" ")[0]||"—"}{isMe?" 👈":""}
                           </div>
-                          <div style={{fontSize:10,color:T.t2,fontFamily:"'DM Sans',sans-serif"}}>{lv2.n} · Lv {lv2.l}</div>
+                          <div style={{fontSize:10,color:T.t2,fontFamily:"'DM Sans',sans-serif"}}>{translateLvName(lv2.n,lang)} · Lv {lv2.l}</div>
                         </div>
                         {/* Stat principal */}
                         <div style={{textAlign:"right",flexShrink:0}}>
@@ -12545,7 +12547,7 @@ export function GBHApp(){
                           <div style={{fontSize:14,fontWeight:900,color:T.au1,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>
                             {myEntry.name?.split(" ")[0]||"—"} 👈
                           </div>
-                          <div style={{fontSize:10,color:T.t2,fontFamily:"'DM Sans',sans-serif"}}>{getLevel(myEntry.xp||0).n} · Lv {getLevel(myEntry.xp||0).l}</div>
+                          <div style={{fontSize:10,color:T.t2,fontFamily:"'DM Sans',sans-serif"}}>{translateLvName(getLevel(myEntry.xp||0).n,lang)} · Lv {getLevel(myEntry.xp||0).l}</div>
                         </div>
                         <div style={{textAlign:"right",flexShrink:0}}>
                           <div style={{fontSize:16,fontWeight:900,color:tabla===0?"#FF8040":tabla===1?T.xp:T.t1}}>{curTable.statFn(myEntry)}</div>
