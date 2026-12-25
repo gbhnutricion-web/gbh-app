@@ -23,6 +23,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Atras } from "./atras.js";
+import { enIngles } from "./textosJuegoEn";
 
 const FUENTE = "'Press Start 2P', 'Courier New', monospace";
 const NEGRO = "#050A07";
@@ -393,7 +394,7 @@ export function Recordatorios({ lang = "es", T, recs, setRecs, max, horaOk, icon
                 placeholder={L === "en" ? "Name (e.g. Creatine 5g)" : "Nombre (ej: Creatina 5g)"}
                 onChange={e => setRecs(rs => rs.map((x, j) => j === i ? { ...x, nombre: e.target.value } : x))}
                 style={campo({ flex: 1, minWidth: 0 })} />
-              <button onClick={() => { sfx && sfx("tap"); setRecs(rs => rs.filter((_, j) => j !== i)); }} aria-label="quitar"
+              <button onClick={() => { sfx && sfx("tap"); setRecs(rs => rs.filter((_, j) => j !== i)); }} aria-label={enIngles() ? "remove" : "quitar"}
                 style={{ width: 42, flexShrink: 0, background: "#0B1A11", border: "2px solid #FF4B4B", borderRadius: 10,
                          color: "#FF8A80", fontFamily: FUENTE, fontSize: 10, cursor: "pointer" }}>✕</button>
             </div>

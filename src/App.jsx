@@ -79,7 +79,7 @@ import { claveVisto, metaNoVale, objetivoCaduco, pesoMinimoSano, sePuedePregunta
 import { PreguntaBo, BoMomento } from "./PreguntaBo";                     // «Pregúntale a Bo», fase 1 sin IA (2-oct-2026, BRIEF_pregunta_a_bo.md): interruptor profiles.bo_activo
 import { alLlegarIngles, claveNombre, idiomaRecetas, ingEn, insEn, nomEn, terminosEs, tipoEn, decimal } from "./recetasEn"; // recetario en inglés: se traduce solo al pintar
 import { boActivo, planBo, filaMomento, textoTema, firmaTema, momentoVisto, marcarMomentoVisto, enPrimeraSemana, contieneIngrediente } from "./boLogica";
-import { tx, fechaDM, dec1 } from "./textosJuegoEn";                         // inglés del juego, la oveja, la ruleta y los avisos (25-dic-2026)
+import { tx, fechaDM, dec1, enIngles } from "./textosJuegoEn";                         // inglés del juego, la oveja, la ruleta y los avisos (25-dic-2026)
 import { Atras, usarSitio, NIVEL_PESTANA, NIVEL_VISTA, NIVEL_DETALLE } from "./atras.js";
 
 // ─── Servidor de generación de programaciones (Railway) ─────────────────────
@@ -5974,7 +5974,7 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
 
         {/* ── Cabecera ── */}
         <div style={{padding:"28px 24px 18px",textAlign:"center",position:"relative"}}>
-          <button aria-label="Cerrar" onClick={onClose} style={{position:"absolute",top:14,right:14,width:32,height:32,borderRadius:"50%",background:"rgba(0,0,0,0.3)",border:"none",color:"rgba(255,255,255,0.6)",fontSize:16,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>✕</button>
+          <button aria-label={enIngles()?"Close":"Cerrar"} onClick={onClose} style={{position:"absolute",top:14,right:14,width:32,height:32,borderRadius:"50%",background:"rgba(0,0,0,0.3)",border:"none",color:"rgba(255,255,255,0.6)",fontSize:16,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>✕</button>
           <button onClick={onClose} style={{position:"absolute",top:14,left:14,height:32,borderRadius:12,background:"rgba(0,0,0,0.25)",border:"1px solid rgba(255,255,255,0.12)",color:"rgba(255,255,255,0.5)",fontSize:12,fontWeight:700,cursor:"pointer",padding:"0 10px",fontFamily:"'Nunito',sans-serif"}}>← {lang==="en"?"Back":"Volver"}</button>
 
           {/* Foto + botón 📷 */}
@@ -6061,7 +6061,7 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
                 </div>
                 <div style={{display:"flex",gap:8}}>
                   <button onClick={()=>{onSaveProfile("height",heightEdit);setEditingHeight(false);}} style={{flex:1,background:T.g1,border:"none",borderRadius:10,padding:"8px 0",color:T.t1,fontWeight:900,fontSize:13,cursor:"pointer",fontFamily:"'Nunito',sans-serif"}}>✓ {lang==="en"?"Save":"Guardar"}</button>
-                  <button aria-label="Cerrar" onClick={()=>setEditingHeight(false)} style={{background:"rgba(255,255,255,0.08)",border:"1.5px solid rgba(255,255,255,0.14)",borderRadius:10,padding:"8px 14px",color:T.t2,fontSize:13,cursor:"pointer",fontFamily:"'Nunito',sans-serif"}}>✕</button>
+                  <button aria-label={enIngles()?"Close":"Cerrar"} onClick={()=>setEditingHeight(false)} style={{background:"rgba(255,255,255,0.08)",border:"1.5px solid rgba(255,255,255,0.14)",borderRadius:10,padding:"8px 14px",color:T.t2,fontSize:13,cursor:"pointer",fontFamily:"'Nunito',sans-serif"}}>✕</button>
                 </div>
               </div>
             )}
@@ -6356,7 +6356,7 @@ export function MiniListaCompra({nombre, ingredientes, idReceta, t, onClose, eti
               </div>
             )}
           </div>
-          <button aria-label="Cerrar" onClick={onClose} style={{background:"rgba(255,255,255,0.10)",border:"none",borderRadius:14,width:32,height:32,color:T.t2,fontSize:14,cursor:"pointer",fontWeight:900,flexShrink:0}}>✕</button>
+          <button aria-label={enIngles()?"Close":"Cerrar"} onClick={onClose} style={{background:"rgba(255,255,255,0.10)",border:"none",borderRadius:14,width:32,height:32,color:T.t2,fontSize:14,cursor:"pointer",fontWeight:900,flexShrink:0}}>✕</button>
         </div>
         <div style={{height:7,background:"rgba(255,255,255,0.08)",borderRadius:6,margin:"10px 0 14px",overflow:"hidden"}}>
           <div style={{height:"100%",width:`${items.length?Math.round(marc/items.length*100):0}%`,background:`linear-gradient(90deg,${T.g3},${T.g1})`,borderRadius:6,transition:"width 0.25s"}}/>
@@ -11853,7 +11853,7 @@ export function GBHApp(){
               <div style={{fontSize:10,color:"rgba(255,255,255,0.75)",fontFamily:"'DM Sans',sans-serif",marginTop:1}}>{lang==='en'?'Answer and earn up to +20 XP +8 💎 →':'Responde y gana hasta +20 XP +8 💎 →'}</div>
             </div>
           </div>
-          <button aria-label="Cerrar" onClick={()=>setQuizBannerDismissed(true)} style={{background:"rgba(255,255,255,0.12)",border:"1px solid rgba(255,255,255,0.2)",borderRadius:"50%",width:28,height:28,color:"rgba(255,255,255,0.6)",fontSize:14,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>✕</button>
+          <button aria-label={enIngles()?"Close":"Cerrar"} onClick={()=>setQuizBannerDismissed(true)} style={{background:"rgba(255,255,255,0.12)",border:"1px solid rgba(255,255,255,0.2)",borderRadius:"50%",width:28,height:28,color:"rgba(255,255,255,0.6)",fontSize:14,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>✕</button>
         </div>
       )}
       {/* Banner offline */}
@@ -11903,7 +11903,7 @@ export function GBHApp(){
                   {lang==='en'?'Install':'Instalar'}
                 </button>
               )}
-              <button aria-label="Cerrar" onClick={()=>{setPwaDismissed(true);lsSet("gbh:pwaDismissed",Date.now());}} style={{background:"rgba(255,255,255,0.08)",border:"1px solid rgba(255,255,255,0.15)",borderRadius:"50%",width:28,height:28,color:"rgba(255,255,255,0.5)",fontSize:14,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>✕</button>
+              <button aria-label={enIngles()?"Close":"Cerrar"} onClick={()=>{setPwaDismissed(true);lsSet("gbh:pwaDismissed",Date.now());}} style={{background:"rgba(255,255,255,0.08)",border:"1px solid rgba(255,255,255,0.15)",borderRadius:"50%",width:28,height:28,color:"rgba(255,255,255,0.5)",fontSize:14,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>✕</button>
             </div>
           </div>
         );
@@ -14539,7 +14539,7 @@ function EspejoDiaCard({frases, lang, onVerSeguimiento, onClose}){
           <div style={{fontWeight:900,fontSize:15,color:T.g2,fontFamily:"'Nunito',sans-serif",flex:1}}>
             {lang==='en'?'Your mirror today':'Tu espejo de hoy'}
           </div>
-          <button aria-label="Cerrar" onClick={onClose} style={{background:"none",border:"none",color:T.t3,fontSize:16,cursor:"pointer",padding:"2px 6px",lineHeight:1}}>✕</button>
+          <button aria-label={enIngles()?"Close":"Cerrar"} onClick={onClose} style={{background:"none",border:"none",color:T.t3,fontSize:16,cursor:"pointer",padding:"2px 6px",lineHeight:1}}>✕</button>
         </div>
         {frases.slice(0,2).map(f=>(
           <div key={f.id} style={{fontSize:13.5,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.55,marginBottom:8}}>
@@ -14604,7 +14604,7 @@ function EspejoSemanaCard({profile, logs, lang, onVerSeguimiento}){
             {EN?'See tracking →':'Ver seguimiento →'}
           </button>
         </div>
-        <button aria-label="Cerrar" onClick={cerrar} style={{background:"none",border:"none",color:T.t3,fontSize:15,cursor:"pointer",padding:"0 2px",lineHeight:1,flexShrink:0}}>✕</button>
+        <button aria-label={enIngles()?"Close":"Cerrar"} onClick={cerrar} style={{background:"none",border:"none",color:T.t3,fontSize:15,cursor:"pointer",padding:"0 2px",lineHeight:1,flexShrink:0}}>✕</button>
       </div>
     </Card>
   );

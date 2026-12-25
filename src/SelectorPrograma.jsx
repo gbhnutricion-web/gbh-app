@@ -20,6 +20,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { Atras } from "./atras.js";
+import { enIngles } from "./textosJuegoEn";
 
 const FUENTE = "'Press Start 2P', 'Courier New', monospace";
 const FUENTE_URL = "https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap";
@@ -273,10 +274,10 @@ export function SelectorPrograma({ lang = "es", T, Sheep, profile, valor, onEleg
 
       {/* Tira de fichas */}
       <div style={{ position: "relative", flex: 1, minHeight: 0, display: "flex", alignItems: "center" }}>
-        <button onClick={() => ir(idx - 1)} aria-label="anterior" disabled={idx === 0}
+        <button onClick={() => ir(idx - 1)} aria-label={enIngles() ? "previous" : "anterior"} disabled={idx === 0}
           style={{ position: "absolute", left: 4, top: "42%", zIndex: 2, background: "rgba(0,0,0,0.55)", color: idx === 0 ? "rgba(255,255,255,0.25)" : "#F5B800",
                    border: "none", fontFamily: FUENTE, fontSize: 16, padding: "10px 6px", cursor: "pointer", borderRadius: 8 }}>◀</button>
-        <button onClick={() => ir(idx + 1)} aria-label="siguiente" disabled={idx === FICHAS.length - 1}
+        <button onClick={() => ir(idx + 1)} aria-label={enIngles() ? "next" : "siguiente"} disabled={idx === FICHAS.length - 1}
           style={{ position: "absolute", right: 4, top: "42%", zIndex: 2, background: "rgba(0,0,0,0.55)", color: idx === FICHAS.length - 1 ? "rgba(255,255,255,0.25)" : "#F5B800",
                    border: "none", fontFamily: FUENTE, fontSize: 16, padding: "10px 6px", cursor: "pointer", borderRadius: 8 }}>▶</button>
 
