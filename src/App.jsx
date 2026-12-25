@@ -14041,13 +14041,29 @@ function segmentarIngredientesJS(texto){
   }
   return segs;
 }
+// Cantidades escritas como rango → punto medio, el mismo criterio que el coste del
+// PDF (`_RX_RANGO` en gbh_precios.py): "100-150 g de lentejas" → "125 g de lentejas",
+// "1 o 2 huevos" → "1.5 huevos". Sin esto se leía «100» sin unidad → 100 unidades, y
+// el tabulé salía a 30,42 € (25-dic-2026). Solo se usa para CALCULAR: el texto que ve
+// el paciente no se toca. El peso del paréntesis cuenta si delante no hay otro peso
+// ("60-80 g de arroz (200-300 g cocido)" son 70 g) y no es "cada una".
+const _RANGO="(\\d+(?:[.,]\\d+)?)(?:\\s*[-–—]\\s*|\\s+[aoó]\\s+)(\\d+(?:[.,]\\d+)?)(?![\\d.,]*\\s*%)";
+const _RX_RANGO_INI=new RegExp("^\\s*"+_RANGO,"i");
+const _RX_RANGO_PAR=new RegExp("\\("+_RANGO+"(?=\\s*(?:g|gr|gramos|ml|cl|kg|l)\\b(?![^)]*\\bcada\\b))","i");
+const _RX_PESO_INI=/^\s*\d+(?:[.,]\d+)?\s*(?:g|gr|gramos|ml|cl|kg|l)\b/i;
+function _medioRango(s){
+  const medio=(m,a,b)=>{ const x=parseFloat(a.replace(",",".")), y=parseFloat(b.replace(",","."));
+    return y>x ? String(Math.round((x+y)*500)/1000) : null; };
+  const t=s.replace(_RX_RANGO_INI,(m,a,b)=>medio(m,a,b)??m);
+  return _RX_PESO_INI.test(t) ? t : t.replace(_RX_RANGO_PAR,(m,a,b)=>{ const v=medio(m,a,b); return v==null?m:"("+v; });
+}
 // Parsea UN segmento. Devuelve dos vistas del mismo dato:
 //  · compra  (cant/uni/tipo): la del carrito — el peso del paréntesis MANDA
 //    sobre la medida casera ("0.5 taza (45 g) avena" → 45 g).
 //  · cocina  (cantLibre/uniLibre + pesoParen): conserva las dos cifras por
 //    separado para poder reescribir el segmento sin deformarlo.
 function parsearIngredienteJS(seg){
-  const s=_normFrac(seg);
+  const s=_medioRango(_normFrac(seg));
   const mp=s.match(/\((\d+(?:[.,]\d+)?)\s*(g|gr|gramos|ml|cl|kg|l)\b[^)]*\)/i);
   let resto=s.replace(/\([^)]*\)/g," ").replace(/\s+/g," ").trim();
   let cant=null, uni="", tipo="";
