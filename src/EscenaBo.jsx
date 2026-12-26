@@ -183,14 +183,14 @@ export function SemanaEscena({ datos, bo, nombre, lang, onSeguir, onVer }) {
   return (
     <Pantalla onFin={onSeguir} lang={lang} fija>
       <div style={{ margin: "auto", width: "100%", maxWidth: 340 }}>
-        <div style={{ fontSize: 19, fontWeight: 900, color: T.t1, marginBottom: bajo ? 6 : 14 }}>{en ? "Your last week" : "Tu semana pasada"}</div>
+        <div style={{ fontSize: 19, fontWeight: 900, color: T.t1, marginBottom: gesto === "trofeo" ? lado * 0.24 : bajo ? 6 : 14 }}>{en ? "Your last week" : "Tu semana pasada"}</div>
         <div style={{ display: "flex", justifyContent: "center" }}>
           <Sheep estado="feliz" color={bo.color} equipados={bo.equipados} size={lado} gesto={`espera,${gesto}`} girable />
         </div>
         <div style={{ fontSize: bajo ? 46 : 62, fontWeight: 900, lineHeight: 1, marginTop: 10, color: T.moneda, textShadow: "0 5px 0 rgba(0,0,0,0.35)" }}>
           <Cuenta hasta={datos.cumpl} ya={fase >= 1} dur={900} /> %
         </div>
-        <div style={{ fontSize: 15.5, fontWeight: 900, color: T.moneda, marginTop: 4 }}>{en ? "of logged meals on plan" : "de tus comidas, según el plan"}</div>
+        <div style={{ fontSize: 15.5, fontWeight: 900, color: T.moneda, marginTop: 4 }}>{en ? "of logged meals on plan" : "de las comidas apuntadas, según el plan"}</div>
         <div role="img" aria-label={en ? `${datos.dias.filter(Boolean).length} of 7 days logged` : `${datos.dias.filter(Boolean).length} de 7 días registrados`}
           style={{ display: "flex", gap: 6, marginTop: bajo ? 10 : 16 }}>
           {datos.dias.map((hecho, i) => (

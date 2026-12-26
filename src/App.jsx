@@ -7416,6 +7416,7 @@ export function GBHApp(){
   //      25 💎. Ventana de 48h real: solo se ofrece si el hueco es exactamente
   //      ayer (dos días sin registrar = racha perdida de verdad).
   const RACHA_COSTE_REPARAR=25;
+  const [ayerServidor,setAyerServidor]=useState(null);   // {id,fecha,hecho}: ¿consta ayer en el servidor?
   const [avisoRacha,setAvisoRacha]=useState(null);   // {perdida,fecha} | null
   const repararDia=useCallback((fecha)=>{
     if(!profile?.id) return;
@@ -7442,6 +7443,17 @@ export function GBHApp(){
       if(!logs.find(l=>l.date===anteayer&&l.diet)) return;    // no había racha
       const k=`gbh:rachafix:${profile.id}:${ayer}`;
       if(lsGet(k,false)) return;
+      // Los registros de ESTE móvil pueden ir atrasados (web + app de tienda): antes de gastar un escudo
+      // o pedir gemas se pregunta al servidor si ayer se registró. Sin respuesta, no se toca nada y se
+      // reintenta con el siguiente cambio de registros o al volver a abrir (26-dic-2026).
+      const srv=ayerServidor;
+      if(srv?.id!==profile.id||srv.fecha!==ayer){
+        const pid=profile.id;
+        sbReq("GET",`daily_logs?profile_id=eq.${pid}&log_date=eq.${ayer}&select=diet_followed`).then(r=>{
+          if(Array.isArray(r)) setAyerServidor({id:pid,fecha:ayer,hecho:!!r[0]?.diet_followed}); });
+        return;
+      }
+      if(srv.hecho) return;
       // Longitud de la racha que peligra (hacia atrás desde anteayer)
       let per=0;const dd=new Date(d2);
       while(logs.find(l=>l.date===toKey(dd)&&l.diet)){per++;dd.setDate(dd.getDate()-1);}
@@ -7467,7 +7479,7 @@ export function GBHApp(){
   // array de deps se evalúan DURANTE el render (TDZ → crash al abrir la app).
   // El guard dentro del callback basta; si un pop-up bloquea, se reintenta al
   // siguiente cambio de logs o en la próxima apertura.
-  },[profile?.id, logs]);
+  },[profile?.id, logs, ayerServidor]);
   const repararRacha=async()=>{
     if(!avisoRacha) return;
     if((profile?.gems||0)<RACHA_COSTE_REPARAR){
@@ -9221,6 +9233,12 @@ export function GBHApp(){
     return ()=>{ clearInterval(id); document.removeEventListener("visibilitychange",onVis); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[profile?.id, tLog.diet, tomasHoy, mealsHoy, avisoNuevoPlan, avisosCubreRegistro]);
+
+  // Al abrir, los registros del servidor llegan después de esta primera comprobación: si con ellos
+  // el día ya está hecho (apuntado en otro móvil), el pop-up se retira solo (26-dic-2026).
+  useEffect(()=>{
+    if(avisoRegistro && (tLog.diet || (tomasHoy&&tomasHoy.every(tm=>mealsHoy?.[tm])))) setAvisoRegistro(null);
+  },[avisoRegistro, tLog.diet, tomasHoy, mealsHoy]);
 
   // ── Recordatorio de medicación/suplementación ───────────────────────────────
   // Mismo mecanismo que los otros pop-ups: cada minuto (y al volver a primer
@@ -12820,7 +12838,7 @@ export function GBHApp(){
         {tab==="progreso"&&progVista==="objetivo"&&<div data-tuto="objetivo"><CalcTab weights={weights} profile={profile} setProfile={setProfile} lang={lang}/></div>}
         {avisoNuevoPlan&&(
           <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.78)",zIndex:2500,display:"flex",alignItems:"flex-start",justifyContent:"center",overflowY:"auto",padding:"calc(14px + env(safe-area-inset-top, 0px)) 24px 24px"}}><Atras cerrar={()=>setAvisoNuevoPlan(null)}/>
-            <div style={{width:"100%",maxWidth:360,background:"linear-gradient(180deg,#1d3a14,#142a0e)",
+            <div style={{margin:"auto",width:"100%",maxWidth:360,background:"linear-gradient(180deg,#1d3a14,#142a0e)",
               border:`2.5px solid ${T.au1}`,borderRadius:24,padding:"26px 22px 20px",textAlign:"center",
               boxShadow:"0 12px 44px rgba(0,0,0,0.6)",animation:"popIn 0.25s ease"}}>
               <BoAviso ic="📬" gesto="lee" color={boColor} equipados={boEquipados}/>
@@ -12848,7 +12866,7 @@ export function GBHApp(){
         )}
         {avisoRegistro&&!avisoNuevoPlan&&(
           <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.78)",zIndex:2500,display:"flex",alignItems:"flex-start",justifyContent:"center",overflowY:"auto",padding:"calc(14px + env(safe-area-inset-top, 0px)) 24px 24px"}}><Atras cerrar={()=>setAvisoRegistro(null)}/>
-            <div style={{width:"100%",maxWidth:360,background:"linear-gradient(180deg,#1d3a14,#142a0e)",
+            <div style={{margin:"auto",width:"100%",maxWidth:360,background:"linear-gradient(180deg,#1d3a14,#142a0e)",
               border:`2.5px solid ${T.au1}`,borderRadius:24,padding:"26px 22px 20px",textAlign:"center",
               boxShadow:"0 12px 44px rgba(0,0,0,0.6)",animation:"popIn 0.25s ease"}}>
               <BoAviso ic="🔥" gesto="puno" color={boColor} equipados={boEquipados}/>
@@ -12882,7 +12900,7 @@ export function GBHApp(){
         )}
         {avisoSupl&&!avisoNuevoPlan&&!avisoRegistro&&(
           <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.78)",zIndex:2500,display:"flex",alignItems:"flex-start",justifyContent:"center",overflowY:"auto",padding:"calc(14px + env(safe-area-inset-top, 0px)) 24px 24px"}}><Atras cerrar={()=>setAvisoSupl(null)}/>
-            <div style={{width:"100%",maxWidth:360,background:"linear-gradient(180deg,#1d3a14,#142a0e)",
+            <div style={{margin:"auto",width:"100%",maxWidth:360,background:"linear-gradient(180deg,#1d3a14,#142a0e)",
               border:`2.5px solid ${T.au1}`,borderRadius:24,padding:"26px 22px 20px",textAlign:"center",
               boxShadow:"0 12px 44px rgba(0,0,0,0.6)",animation:"popIn 0.25s ease"}}>
               <BoAviso ic={SUPL_IC[avisoSupl.tipo]||'💊'} gesto="bebe" color={boColor} equipados={boEquipados}/>
@@ -12915,7 +12933,7 @@ export function GBHApp(){
         )}
         {avisoTrial&&!avisoNuevoPlan&&!avisoRegistro&&!avisoSupl&&(
           <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.78)",zIndex:2500,display:"flex",alignItems:"flex-start",justifyContent:"center",overflowY:"auto",padding:"calc(14px + env(safe-area-inset-top, 0px)) 24px 24px"}}><Atras cerrar={()=>setAvisoTrial(null)}/>
-            <div style={{width:"100%",maxWidth:360,background:"linear-gradient(180deg,#1d3a14,#142a0e)",
+            <div style={{margin:"auto",width:"100%",maxWidth:360,background:"linear-gradient(180deg,#1d3a14,#142a0e)",
               border:`2.5px solid ${T.au1}`,borderRadius:24,padding:"26px 22px 20px",textAlign:"center",
               boxShadow:"0 12px 44px rgba(0,0,0,0.6)",animation:"popIn 0.25s ease"}}>
               <BoAviso ic="⏳" gesto="piensa" color={boColor} equipados={boEquipados}/>
@@ -12994,7 +13012,7 @@ export function GBHApp(){
         )}
         {avisoVictoria&&!hitoCard&&!avisoNuevoPlan&&!avisoRegistro&&!avisoSupl&&!avisoTrial&&(
           <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.78)",zIndex:2500,display:"flex",alignItems:"flex-start",justifyContent:"center",overflowY:"auto",padding:"calc(14px + env(safe-area-inset-top, 0px)) 24px 24px"}}><Atras cerrar={()=>setAvisoVictoria(false)}/>
-            <div style={{width:"100%",maxWidth:360,background:"linear-gradient(180deg,#1d3a14,#142a0e)",
+            <div style={{margin:"auto",width:"100%",maxWidth:360,background:"linear-gradient(180deg,#1d3a14,#142a0e)",
               border:`2.5px solid ${T.au1}`,borderRadius:24,padding:"26px 22px 20px",textAlign:"center",
               boxShadow:"0 12px 44px rgba(0,0,0,0.6)",animation:"popIn 0.25s ease"}}>
               <BoAviso ic="🌟" gesto="baila" color={boColor} equipados={boEquipados}/>
@@ -13026,7 +13044,7 @@ export function GBHApp(){
         )}
         {avisoRacha&&!avisoNuevoPlan&&!avisoRegistro&&!avisoSupl&&!avisoTrial&&!hitoCard&&!avisoVictoria&&(
           <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.78)",zIndex:2500,display:"flex",alignItems:"flex-start",justifyContent:"center",overflowY:"auto",padding:"calc(14px + env(safe-area-inset-top, 0px)) 24px 24px"}}><Atras cerrar={()=>setAvisoRacha(null)}/>
-            <div style={{width:"100%",maxWidth:360,background:"linear-gradient(180deg,#1d3a14,#142a0e)",
+            <div style={{margin:"auto",width:"100%",maxWidth:360,background:"linear-gradient(180deg,#1d3a14,#142a0e)",
               border:`2.5px solid ${T.au1}`,borderRadius:24,padding:"26px 22px 20px",textAlign:"center",
               boxShadow:"0 12px 44px rgba(0,0,0,0.6)",animation:"popIn 0.25s ease"}}>
               <BoAviso ic="💔" gesto="abraza" color={boColor} equipados={boEquipados}/>
