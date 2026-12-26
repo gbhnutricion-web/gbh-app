@@ -3304,12 +3304,12 @@ function AvatarDisplay({expr="idle", size=200}){
 // ─── Bo de marca: verde con cuernos, el mismo dibujo del icono y del avatar ───
 const BO_MARCA=["carnero"];
 const EXPR_A_ESTADO={idle:"normal",happy:"feliz",excited:"feliz",celebrating:"feliz",legend:"feliz",sad:"triste",sleeping:"dormida"};
-// ─── Logo de la app (el mismo del icono) con las siglas y el lema: carga, entrada y acceso ───
+// ─── Bo de marca con las siglas y el lema: carga, entrada y acceso ───
 function LogoEntrada({size=150}){
   return(
     <div style={{display:"flex",flexDirection:"column",alignItems:"center"}}>
-      <img src="/icons/logo-entrada.webp" alt="GBH" style={{display:"block",width:`min(${size}px,20vh)`,aspectRatio:"1",borderRadius:"23%",boxShadow:"0 10px 28px rgba(0,0,0,0.45)"}}/>
-      <div style={{fontSize:40,fontWeight:900,color:T.wh,lineHeight:1,marginTop:16,letterSpacing:"0.06em",textShadow:"0 2px 12px rgba(0,0,0,0.5)"}}>GBH</div>
+      <Mascot expr="happy" size={Math.round(Math.min(size,window.innerHeight*0.2))}/>
+      <div style={{fontSize:40,fontWeight:900,color:T.wh,lineHeight:1,marginTop:8,letterSpacing:"0.06em",textShadow:"0 2px 12px rgba(0,0,0,0.5)"}}>GBH</div>
       <div style={{fontSize:16,fontWeight:800,color:T.au1,marginTop:7,letterSpacing:"0.03em",whiteSpace:"nowrap"}}>Growth - Builds - Habits</div>
     </div>
   );
@@ -10706,7 +10706,7 @@ export function GBHApp(){
 
       {/* Mascota */}
       <div onClick={tapSheep} style={{cursor:"pointer",marginBottom:24,animation:"bounceIn 0.6s cubic-bezier(0.34,1.56,0.64,1)"}}>
-        <LogoEntrada size={150}/>
+        <LogoEntrada size={160}/>
       </div>
 
       {/* Headline */}
@@ -10820,7 +10820,7 @@ export function GBHApp(){
         ))}
       </div>
       <div onClick={tapSheep} style={{cursor:"pointer",marginBottom:4}}>
-        <LogoEntrada size={150}/>
+        <LogoEntrada size={160}/>
       </div>
       <p style={{fontSize:14,color:T.t2,marginTop:10,marginBottom:28,textAlign:"center",fontFamily:"'DM Sans',sans-serif"}}>{t("tagline")}</p>
       <Card style={{width:"100%",maxWidth:360,marginBottom:0}}>
