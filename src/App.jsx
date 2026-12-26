@@ -138,7 +138,7 @@ const TRANS = {
     pinFormat:"El PIN debe tener entre 4 y 6 dígitos.",
     pinSaveBtn:"Guardar mi PIN 🔐", pinLater:"Ahora no",
     pinCreateReq:"Desde ahora es necesario para seguir usando la app: protege tus datos.",
-    pinBloqueado:"Demasiados intentos. Espera 15 minutos y vuelve a probar.",
+    pinBloqueado:"Demasiados intentos. Espera {t} y vuelve a probar.",
     sesionRenovar:"Hemos reforzado la seguridad: vuelve a entrar con tu PIN una vez.",
     pinLaterOffline:"Sin conexión — continuar sin PIN por ahora",
     pinSaved:"PIN guardado", pinSavedSub:"Tu cuenta queda protegida",
@@ -1940,6 +1940,13 @@ const sbLeerTodo = (path) => leerTodo(sbPagina, path);
 
 // RPC directo para el PIN: SIN cola offline (verificar/crear PIN exige red;
 // encolar un check de PIN para "más tarde" no tiene sentido y ensuciaría la cola).
+// Lo que falta de verdad para volver a meter el PIN (26-dic-2026, MAESTRO-2026-1999): la base
+// manda la hora en `hasta`; sin ella (cambiar el PIN) son los 15 minutos del bloqueo normal.
+const esperaPin = (hasta) => {
+  const ms = hasta ? new Date(hasta).getTime() - Date.now() : NaN;
+  const m = Number.isFinite(ms) ? Math.min(1440, Math.max(1, Math.ceil(ms/60000))) : 15;
+  return m <= 90 ? `${m} min` : `${Math.ceil(m/60)} h`;
+};
 const sbPinRpc = async (fn, body) => {
   try{
     const r = await fetch(`${SB}/rest/v1/rpc/${fn}`,{
@@ -5728,7 +5735,7 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
     const res = await sbPinRpc("gbh_set_pin",{ p_email:em, p_old_pin:pinA, p_new_pin:pinN1 });
     setPinOcupado(false);
     if(res==="ok"){ setPinCambio(false); setPinA(""); setPinN1(""); setPinN2(""); setPinHecho(true); return; }
-    setPinErr(res==="bloqueado" ? t("pinBloqueado")
+    setPinErr(res==="bloqueado" ? t("pinBloqueado").replace("{t}", esperaPin())
             : (res==="pin"||res==="exists") ? t("pinWrong")
             : res==="bad_format" ? t("pinFormat")
             : res==null ? t("pinNoNet") : t("pinSaveErr"));
@@ -8741,7 +8748,7 @@ export function GBHApp(){
         const lg = await sbPinRpc("gbh_login_pin",{ p_email:email, p_pin:aPin, p_origen: ES_NATIVO?"nativo":"web" });
         if(lg && typeof lg==="object"){
           if(lg.ok!==true){
-            setAuthErr(lg.motivo==="bloqueado" ? t("pinBloqueado") : t("pinWrong"));
+            setAuthErr(lg.motivo==="bloqueado" ? t("pinBloqueado").replace("{t}", esperaPin(lg.hasta)) : t("pinWrong"));
             setLoading(false); return;
           }
           setSesion({ token:lg.token, pid:lg.profile_id, admin:!!lg.es_admin });

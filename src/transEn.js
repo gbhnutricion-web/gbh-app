@@ -43,7 +43,7 @@ export default {
     pinFormat:"The PIN must be 4 to 6 digits.",
     pinSaveBtn:"Save my PIN 🔐", pinLater:"Not now",
     pinCreateReq:"From now on it's required to keep using the app: it protects your data.",
-    pinBloqueado:"Too many attempts. Wait 15 minutes and try again.",
+    pinBloqueado:"Too many attempts. Wait {t} and try again.",
     sesionRenovar:"We've strengthened security: please log in with your PIN once.",
     pinLaterOffline:"No connection — continue without a PIN for now",
     pinSaved:"PIN saved", pinSavedSub:"Your account is now protected",
