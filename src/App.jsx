@@ -76,6 +76,8 @@ import { hechos, elegirConsejo, unirVistos } from "./consejosBo";               
 import { ConsejoBo } from "./ConsejoBo.jsx";
 import { leerObjetivo } from "./AvisoPeso.jsx";
 import { RenovarObjetivo, textosCaduco } from "./RenovarObjetivo.jsx";                // objetivo desfasado: se renueva en un minuto (24-dic-2026)
+import { EligePlazo } from "./EligePlazo.jsx";
+import { PLAZO_ANTIGUO, llegaEnPlazo, pidePlazo, plazoValido, textoKg, textoPlazo } from "./plazoObjetivo.js";
 import { claveVisto, metaNoVale, objetivoCaduco, pesoMinimoSano, sePuedePreguntar } from "./objetivoCaduco.js";
 import { PreguntaBo, BoMomento } from "./PreguntaBo";                     // «Pregúntale a Bo», fase 1 sin IA (2-oct-2026, BRIEF_pregunta_a_bo.md): interruptor profiles.bo_activo
 import { alLlegarIngles, claveNombre, idiomaRecetas, ingEn, insEn, nomEn, terminosEs, tipoEn, decimal } from "./recetasEn"; // recetario en inglés: se traduce solo al pintar
@@ -180,7 +182,7 @@ const TRANS = {
     weeklyXPDone:"🎉 ¡Meta semanal completada! Bonus: +20 XP",
     // Calculadora calórica
     calcTitle:"🔢 Calculadora Calórica",
-    calcSubtitle:"Calorías diarias para llegar a tu objetivo en 3 meses",
+    calcSubtitle:"Calorías diarias para llegar a tu objetivo",
     calcSex:"Sexo", calcMan:"♂ Hombre", calcWoman:"♀ Mujer",
     calcHeight:"Estatura (cm)", calcHeightPH:"Ej: 170",
     calcAge:"Rango de edad", calcActivity:"¿Cuántas veces entrenas a la semana?",
@@ -2848,20 +2850,20 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
   // Se mira una vez al abrir: si se leyera en cada pintada, guardar el código cambiaría los pasos a mitad del alta.
   const [socioPrevio]=React.useState(()=>!!leerPendiente(lsGet('gbh:socio',null),Date.now(),'SOC'));
   const PASOS=(gym||(ES_IOS_NATIVO&&socioPrevio))
-    ? ['nombre','email','ti','medidas','objetivo','entrenos','bo','cierre']
-    : ['nombre','email','ti','medidas','objetivo','entrenos','codigo','bo','cierre'];
+    ? ['nombre','email','ti','medidas','entrenos','objetivo','plazo','bo','cierre']
+    : ['nombre','email','ti','medidas','entrenos','objetivo','plazo','codigo','bo','cierre'];
   // 24-dic-2026: dos preguntas más (edad y entrenos) y una pantalla menos. Con ellas la cuenta nace
   // con sus calorías puestas y el tour no manda a nadie a rellenar otra vez lo que acaba de contestar.
   const [paso,setPaso]=React.useState(0);
   const [msgs,setMsgs]=React.useState([]);   // {de:'bo'|'yo', tx}
-  const [dato,setDato]=React.useState({nombre:'',email:(emailInicial||''),altura:170,peso:'',sexo:null,edad:null,ent:null,objetivo:'',codigo:'',bo:'',privacidad:false});
+  const [dato,setDato]=React.useState({nombre:'',email:(emailInicial||''),altura:170,peso:'',sexo:null,edad:null,ent:null,objetivo:'',plazo:'',codigo:'',bo:'',privacidad:false});
   const [inputVal,setInputVal]=React.useState(emailInicial||'');
   const [err,setErr]=React.useState('');
   const [ocupado,setOcupado]=React.useState(false);
   const [cuentaExiste,setCuentaExiste]=React.useState(null); // {nombre,email}
   const finRef=React.useRef(null);
   // Las calorías con lo ya contestado: se enseñan antes de crear la cuenta. null si falta algo.
-  const kcalDe=(d)=>calcularObjetivo({sex:d.sexo,height:String(d.altura),age:d.edad,ent:d.ent,goal:d.objetivo,currentW:parseFloat(d.peso)},lang)?.res.target||null;
+  const kcalDe=(d)=>calcularObjetivo({sex:d.sexo,height:String(d.altura),age:d.edad,ent:d.ent,goal:d.objetivo,currentW:parseFloat(d.peso),plazo:d.plazo},lang)?.res.target||null;
   const boDe=(p,d)=>{
     const n=(d.nombre||'').trim().split(' ')[0]||'';
     switch(p){
@@ -2874,6 +2876,8 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
       case 'medidas':  return EN?'Your height and today\u2019s weight?':'¿Tu estatura y tu peso de hoy?';
       case 'objetivo': return EN?'Is there a weight you\u2019d like to reach? If you\u2019re not sure, we can leave it for later.'
                                 :'¿Tienes un peso al que te gustaría llegar? Si no lo tienes claro, lo dejamos para luego.';
+      case 'plazo':    return EN?'And how long would you like to take? Tap one and I\u2019ll tell you the pace.'
+                                :'¿Y en cuánto tiempo te gustaría llegar? Toca uno y te digo el ritmo.';
       case 'entrenos': return EN?'How many times do you train per week?':'¿Cuántas veces entrenas a la semana?';
       case 'codigo':   return ES_IOS_NATIVO
         ? (EN?'Does your gym use GBH? If they gave you a code, drop it here. You enter it once and it can\u2019t be changed. If not, we just carry on.'
@@ -2921,11 +2925,12 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
     previos.current.push({paso,msgs,dato,inputVal,socio:socioAntes.current});
     socioAntes.current=lsGet('gbh:socio',null);
     const d={...dato,...patchDato}; setDato(d); setErr('');
-    const sig=PASOS[paso+1];
+    // Sin meta (o con la meta en su peso) no hay plazo que preguntar.
+    const n=paso+(PASOS[paso+1]==='plazo'&&!pidePlazo(d.peso,d.objetivo)?2:1), sig=PASOS[n];
     setMsgs(m=>[...m,
       ...(respuestaVisible!=null?[{de:'yo',tx:respuestaVisible}]:[]),
       ...(sig?[{de:'bo',tx:boDe(sig,d)}]:[])]);
-    setPaso(paso+1); setInputVal('');
+    setPaso(n); setInputVal('');
   };
   const enviarTexto=async()=>{
     const p=PASOS[paso]; const v=inputVal.trim();
@@ -2955,7 +2960,8 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
     if(p==='objetivo'){
       const g=parseFloat(v.replace(',','.'));
       if(isNaN(g)||g<20||g>300){ setErr(EN?'A weight in kg, or skip it':'Un peso en kg, o sáltalo'); return; }
-      avanza(`${g} kg`,{objetivo:String(g)}); return;
+      if(metaNoVale(g,{height_cm:dato.altura},parseFloat(dato.peso))==='bajo'){ const min=String(pesoMinimoSano(dato.altura)); setErr(EN?`For your height, a healthy weight starts at ${min} kg`:`Para tu altura, un peso sano empieza en ${min.replace('.',',')} kg`); return; }
+      avanza(`${String(g).replace('.',EN?'.':',')} kg`,{objetivo:String(g),plazo:''}); return;
     }
     if(p==='codigo'){
       const soc=normalizarCodigo(v,'SOC');
@@ -3112,9 +3118,16 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
             <span style={{color:T.t2,fontSize:15,fontWeight:700,flexShrink:0}}>kg</span>
           </div>
           <div style={{display:'flex',gap:8}}>
-            {p==='objetivo'&&<button onClick={()=>avanza(EN?'I\u2019ll decide later':'Lo decido luego',{objetivo:''})} style={btnSec}>{EN?'Later':'Para luego'}</button>}
+            {p==='objetivo'&&<button onClick={()=>avanza(EN?'I\u2019ll decide later':'Lo decido luego',{objetivo:'',plazo:''})} style={btnSec}>{EN?'Later':'Para luego'}</button>}
             <button onClick={enviarTexto} style={{...btnG,flex:1}}>{EN?'Continue':'Continuar'} →</button>
           </div>
+        </>)}
+        {p==='plazo'&&(<>
+          <EligePlazo peso={dato.peso} meta={dato.objetivo} dias={dato.plazo} sexo={dato.sexo} lang={lang}
+            tdee={calcularObjetivo({sex:dato.sexo,height:String(dato.altura),age:dato.edad,ent:dato.ent,goal:'',currentW:parseFloat(dato.peso)},lang)?.res.tdee}
+            onElegir={d=>{setDato(x=>({...x,plazo:d}));SFX.tap?.();}} onMeta={m=>setDato(x=>({...x,objetivo:String(m)}))}/>
+          <button disabled={!plazoValido(dato.plazo)} onClick={()=>avanza(`${textoKg(dato.objetivo,lang)} kg · ${textoPlazo(dato.plazo,lang)}`,{})}
+            style={{...btnG,marginTop:12,...(plazoValido(dato.plazo)?{}:{opacity:0.4,cursor:'not-allowed'})}}>{EN?'Continue →':'Continuar →'}</button>
         </>)}
         {p==='codigo'&&(<>
           <input value={inputVal} onChange={e=>setInputVal(e.target.value.toUpperCase())} maxLength={16}
@@ -4725,11 +4738,12 @@ function HydrationWidget({done,onToggle}){
 
 // ─── Objetivo de calorías: un solo cálculo para la calculadora y para el alta ──
 /** Devuelve { res, perfil } o null si falta un dato. No escribe nada. */
-export function calcularObjetivo({sex,height,age,ent,goal,currentW},lang){
+export function calcularObjetivo({sex,height,age,ent,goal,currentW,plazo},lang){
   const actIdx=entrenosACategoria(ent);
   const edadIdx=(age===""||age==null)?null:parseInt(age,10);
-  const k=calcularKcal({sexo:sex,altura:height,peso:currentW,edadIdx,actIdx,objetivo:goal});
+  const k=calcularKcal({sexo:sex,altura:height,peso:currentW,edadIdx,actIdx,objetivo:goal,plazoDias:plazo});
   if(!k) return null;
+  const dias=pidePlazo(currentW,k.goalW)?plazoValido(plazo):null;   // null = el plazo de siempre, 90 días
   const now=new Date().toISOString();
   const h=Math.round(parseFloat(String(height).replace(",",".")));
   return {
@@ -4738,7 +4752,7 @@ export function calcularObjetivo({sex,height,age,ent,goal,currentW},lang){
       // no sirve para comparar cuál de dos resultados es el más reciente.
       bmr:k.bmr,tdee:k.tdee,adj:k.adj,target:k.target,
       loseGain:k.goalW&&k.goalW!==Number(currentW)?(currentW>k.goalW?"deficit":"surplus"):null,at:now,
-      inputs:{sex,height:String(height),age:String(edadIdx),act:String(actIdx),ent:String(ent),goal:String(goal??"")},
+      inputs:{sex,height:String(height),age:String(edadIdx),act:String(actIdx),ent:String(ent),goal:String(goal??""),plazo:dias??""},plazo:dias,
       goalW:k.goalW,currentW,date:new Date().toLocaleDateString(lang==="en"?"en-GB":"es-ES",{day:"2-digit",month:"short",year:"numeric"})
     },
     perfil:{sex,height_cm:h,age_range:AGE_LABELS[edadIdx],activity:ACT_LABELS[actIdx],
@@ -4760,7 +4774,7 @@ export function guardarObjetivo(profile,{res,perfil}){
   const historial=sbReq("POST","calorie_targets",{
     profile_id:id,sex:perfil.sex,height_cm:perfil.height_cm,
     age_range:perfil.age_range,activity:perfil.activity,current_weight:res.currentW,
-    goal_weight:res.goalW||null,bmr:res.bmr,tdee:res.tdee,
+    goal_weight:res.goalW||null,plazo_dias:res.plazo||null,bmr:res.bmr,tdee:res.tdee,
     adjustment:res.adj,target_kcal:res.target,
     lose_gain:res.loseGain,calculated_at:res.at,
   });
@@ -4859,10 +4873,11 @@ function CalcTab({weights,profile,setProfile,lang}){
   // Entrenos a la semana (0-8). La categoría de actividad se deduce por dentro.
   const [cEnt,    setCent]   = useState(saved?.inputs?.ent    ?? "");
   const [cGoal,   setCgoal]  = useState(metaSabida);
+  const [cPlazo,  setCplazo] = useState(saved?.inputs?.plazo  ?? "");   // días; "" = sin elegir
 
   const ageOpts =t("calcAgeRanges");
   const compute=async()=>{
-    const r=calcularObjetivo({sex:cSex,height:cHeight,age:cAge,ent:cEnt,goal:cGoal,currentW},lang);
+    const r=calcularObjetivo({sex:cSex,height:cHeight,age:cAge,ent:cEnt,goal:cGoal,currentW,plazo:cPlazo},lang);
     if(!r) return;
     setSaved(r.res);
     setEditing(false);
@@ -4875,8 +4890,10 @@ function CalcTab({weights,profile,setProfile,lang}){
   // ¿Se ha quedado viejo? Aquí se ve siempre, aunque al aviso le dijera «ahora no».
   const [renovando,setRenovando]=useState(false);
   const caduco=saved?.target?objetivoCaduco({perfil:profile,pesajes:weights,calculo:{calculated_at:saved.at||profile?.calc_updated_at,
-    target_kcal:saved.target,tdee:saved.tdee,current_weight:saved.currentW,goal_weight:saved.goalW}}):null;
-  const canCompute=!!currentW&&parseFloat(cHeight)>=100&&parseFloat(cHeight)<=250&&cAge!==""&&cEnt!=="";
+    target_kcal:saved.target,tdee:saved.tdee,current_weight:saved.currentW,goal_weight:saved.goalW,plazo_dias:saved.plazo}}):null;
+  const conPlazo=pidePlazo(currentW,cGoal);
+  const metaBaja=conPlazo&&metaNoVale(cGoal,{height_cm:cHeight},currentW)==="bajo";
+  const canCompute=!!currentW&&parseFloat(cHeight)>=100&&parseFloat(cHeight)<=250&&cAge!==""&&cEnt!==""&&!metaBaja&&(!conPlazo||!!plazoValido(cPlazo));
   const startEdit=()=>{
     if(saved?.inputs){
       setCsex(saved.inputs.sex||"M");
@@ -4884,6 +4901,7 @@ function CalcTab({weights,profile,setProfile,lang}){
       setCage(saved.inputs.age ?? "");
       setCent(saved.inputs.ent ?? "");
       setCgoal(metaSabida());
+      setCplazo(saved.inputs.plazo ?? "");
     }
     setEditing(true);
   };
@@ -4909,7 +4927,11 @@ function CalcTab({weights,profile,setProfile,lang}){
       {/* Número grande */}
       <div style={{background:"linear-gradient(135deg,#1A3A10,#0F2408)",border:`2.5px solid ${T.g3}`,borderRadius:24,padding:"24px 20px",marginBottom:12,textAlign:"center",boxShadow:`0 8px 0 ${T.g3}`}}>
         <div style={{fontSize:11,color:T.g2,textTransform:"uppercase",letterSpacing:"0.12em",fontWeight:900,marginBottom:4}}>{t("calcResultTitle")}</div>
-        {saved.goalW&&<div style={{fontSize:11,color:T.t2,fontFamily:"'DM Sans',sans-serif",marginBottom:12}}>{lang==="en"?`to reach ${saved.goalW} kg in 3 months`:`para llegar a ${saved.goalW} kg en 3 meses`}</div>}
+        {saved.goalW&&<div style={{fontSize:11,color:T.t2,fontFamily:"'DM Sans',sans-serif",marginBottom:12}}>{(()=>{
+          const EN=lang==="en", kg=textoKg(saved.goalW,lang), pl=textoPlazo(saved.plazo,lang);
+          if(!saved.loseGain) return EN?`to stay at ${kg} kg`:`para mantenerte en ${kg} kg`;
+          return llegaEnPlazo({peso:saved.currentW,meta:saved.goalW,tdee:saved.tdee,target:saved.base||saved.target,dias:saved.plazo})
+            ? (EN?`to reach ${kg} kg in ${pl}`:`para llegar a ${kg} kg en ${pl}`) : (EN?`on your way to ${kg} kg`:`camino de ${kg} kg`); })()}</div>}
         <div style={{display:"flex",alignItems:"baseline",justifyContent:"center",gap:6}}>
           <span style={{fontSize:64,fontWeight:900,color:T.g2,lineHeight:1,textShadow:`0 0 30px ${T.g1}80`}}>{saved.target.toLocaleString()}</span>
           <span style={{fontSize:18,color:T.t2,fontWeight:700}}>{t("calcKcal")}</span>
@@ -4919,6 +4941,11 @@ function CalcTab({weights,profile,setProfile,lang}){
             <span style={{fontSize:13,fontWeight:900,color:saved.loseGain==="deficit"?"#FF8080":T.g2}}>
               {saved.loseGain==="deficit"?"▼":"▲"} {Math.abs(saved.adj)} kcal {t(`calc${saved.loseGain.charAt(0).toUpperCase()+saved.loseGain.slice(1)}`)}
             </span>
+          </div>
+        )}
+        {saved.goalW&&saved.loseGain&&(!saved.base||saved.base===saved.target)&&Math.abs(saved.tdee-saved.target)>=50&&(
+          <div data-ritmo-semana="" style={{marginTop:10,fontSize:14,color:T.t2,fontFamily:"'DM Sans',sans-serif"}}>
+            {saved.target<saved.tdee?(lang==="en"?"Lose":"Bajar"):(lang==="en"?"Gain":"Subir")} {textoKg(Math.abs(saved.tdee-saved.target)*7/7700,lang)} {lang==="en"?"kg a week":"kg por semana"}
           </div>
         )}
         {saved.base&&saved.base!==saved.target&&(
@@ -4991,18 +5018,6 @@ function CalcTab({weights,profile,setProfile,lang}){
         </div>
       </Card>
       <Card style={{marginBottom:12}}>
-        <div style={{fontSize:10,color:T.au1,textTransform:"uppercase",letterSpacing:"0.1em",fontWeight:900,marginBottom:12}}>{t("goalWeight")}</div>
-        <div style={{display:"flex",alignItems:"center",gap:10}}>
-          <input type="number" value={cGoal} onChange={e=>setCgoal(e.target.value)} placeholder="70.0" step="0.1" min={20} max={300} style={{flex:1,background:"rgba(255,255,255,0.07)",border:`2px solid ${T.bW}`,borderRadius:14,padding:"15px 16px",color:T.cr,fontSize:24,fontWeight:900,fontFamily:"'DM Sans',sans-serif",textAlign:"center",outline:"none"}}/>
-          <span style={{fontSize:17,color:T.t2,fontWeight:700,flexShrink:0}}>kg</span>
-        </div>
-        <div style={{fontSize:11,color:T.t2,fontFamily:"'DM Sans',sans-serif",marginTop:8,lineHeight:1.5}}>
-          {lang==='en'
-            ?'Sets the direction of your calorie adjustment (deficit or surplus). Leave empty for maintenance.'
-            :'Marca la dirección del ajuste calórico (déficit o superávit). Déjalo vacío para mantenimiento.'}
-        </div>
-      </Card>
-      <Card style={{marginBottom:12}}>
         <div style={{fontSize:10,color:T.au1,textTransform:"uppercase",letterSpacing:"0.1em",fontWeight:900,marginBottom:12}}>{t("calcAge")}</div>
         <select className="gbh-select" value={cAge} onChange={e=>setCage(e.target.value)}>
           {cAge===""&&<option value="" disabled>{lang==="en"?"Choose…":"Elige…"}</option>}
@@ -5013,6 +5028,24 @@ function CalcTab({weights,profile,setProfile,lang}){
         <div style={{fontSize:10,color:T.au1,textTransform:"uppercase",letterSpacing:"0.1em",fontWeight:900,marginBottom:12}}>{t("calcActivity")}</div>
         <BotonesEntrenos valor={cEnt} onElegir={setCent} lang={lang}/>
       </Card>
+      <Card style={{marginBottom:12}}>
+        <div style={{fontSize:10,color:T.au1,textTransform:"uppercase",letterSpacing:"0.1em",fontWeight:900,marginBottom:12}}>{t("goalWeight")}</div>
+        <div style={{display:"flex",alignItems:"center",gap:10}}>
+          <input type="number" value={cGoal} onChange={e=>setCgoal(e.target.value)} placeholder="70.0" step="0.1" min={20} max={300} style={{flex:1,background:"rgba(255,255,255,0.07)",border:`2px solid ${T.bW}`,borderRadius:14,padding:"15px 16px",color:T.cr,fontSize:24,fontWeight:900,fontFamily:"'DM Sans',sans-serif",textAlign:"center",outline:"none"}}/>
+          <span style={{fontSize:17,color:T.t2,fontWeight:700,flexShrink:0}}>kg</span>
+        </div>
+        <div style={{fontSize:11,color:T.t2,fontFamily:"'DM Sans',sans-serif",marginTop:8,lineHeight:1.5}}>
+          {lang==='en'
+            ?'Sets the direction of your calorie adjustment (deficit or surplus). Leave empty for maintenance.'
+            :'Marca la dirección del ajuste calórico (déficit o superávit). Déjalo vacío para mantenimiento.'}
+        </div>
+        {metaBaja&&<div role="alert" style={{fontSize:13.5,color:"#FFB4A8",fontFamily:"'DM Sans',sans-serif",marginTop:8,lineHeight:1.5}}>{lang==="en"?`For your height, a healthy weight starts at ${pesoMinimoSano(cHeight)} kg`:`Para tu altura, un peso sano empieza en ${String(pesoMinimoSano(cHeight)).replace(".",",")} kg`}</div>}
+      </Card>
+      {conPlazo&&!metaBaja&&<Card style={{marginBottom:12}}>
+        <div style={{fontSize:10,color:T.au1,textTransform:"uppercase",letterSpacing:"0.1em",fontWeight:900,marginBottom:12}}>{lang==="en"?"How long do you want to take?":"¿En cuánto tiempo?"}</div>
+        <EligePlazo peso={currentW} meta={cGoal} dias={cPlazo} sexo={cSex} lang={lang} onElegir={setCplazo} onMeta={m=>setCgoal(String(m))}
+          tdee={calcularObjetivo({sex:cSex,height:cHeight,age:cAge,ent:cEnt,goal:"",currentW},lang)?.res.tdee}/>
+      </Card>}
       <button onClick={compute} disabled={!canCompute} style={{width:"100%",padding:"18px 0",borderRadius:20,border:`3px solid ${canCompute?T.g3:"rgba(255,255,255,0.08)"}`,background:canCompute?`linear-gradient(135deg,${T.g1},${T.g2})`:"rgba(255,255,255,0.08)",color:canCompute?T.t1:T.t3,fontSize:17,fontWeight:900,cursor:canCompute?"pointer":"not-allowed",fontFamily:"'Nunito',sans-serif",boxShadow:canCompute?`0 6px 0 ${T.g3}`:"none",transition:"all 0.18s",marginBottom:saved?12:0}}>
         {t("calcBtn")}
       </button>
@@ -8889,7 +8922,7 @@ export function GBHApp(){
       if(!fp.bo_nombre) fp={...fp,bo_nombre:np.bo_nombre};
       // Sus calorías quedan puestas con lo que acaba de contestar (24-dic-2026). Si algo falla, la
       // cuenta se crea igual y el tour le lleva a la calculadora (B2_objetivo).
-      const calc=calcularObjetivo({sex:d.sexo,height:String(d.altura),age:d.edad,ent:d.ent,goal:d.objetivo,currentW:w0},lang);
+      const calc=calcularObjetivo({sex:d.sexo,height:String(d.altura),age:d.edad,ent:d.ent,goal:d.objetivo,currentW:w0,plazo:d.plazo},lang);
       if(calc){
         try{ await guardarObjetivo(fp,calc); }catch(e){ console.warn("[alta] objetivo sin guardar:",e); }
         fp={...fp,...calc.perfil};
@@ -9874,7 +9907,7 @@ export function GBHApp(){
     setProfile(nuevo);
     guardarObjetivo(profile,r);
     showT({icon:"🎯",title:lang==="en"?"Goal up to date!":"¡Objetivo al día!",
-      sub:nuevo.plan==="standard"?(lang==="en"?"Your next plan will use these calories.":"Tu próxima programación saldrá con estas calorías."):(lang==="en"?"We'll go over it in 3 months.":"En 3 meses lo repasamos.")});
+      sub:nuevo.plan==="standard"?(lang==="en"?"Your next plan will use these calories.":"Tu próxima programación saldrá con estas calorías."):(r.res.loseGain?((x)=>lang==="en"?`We'll go over it in ${x}.`:`En ${x} lo repasamos.`)(textoPlazo(Math.min(r.res.plazo||PLAZO_ANTIGUO,PLAZO_ANTIGUO),lang)):(lang==="en"?"We'll go over it when it's time.":"Cuando toque, lo repasamos."))});
   };
   useEffect(()=>{
     if(!profile?.id||screen!=="main"||tab!=="home"||consejo||caducoInicio) return;
@@ -10827,9 +10860,9 @@ export function GBHApp(){
           width:"100%",maxWidth:360,
           padding:"15px 24px",
           borderRadius:18,
-          border:"2px solid rgba(255,255,255,0.18)",
-          background:"rgba(255,255,255,0.06)",
-          color:T.t1,fontSize:15,fontWeight:800,
+          border:`2px solid ${T.g1}`,
+          background:"#1a6b3c",
+          color:"#fff",fontSize:15,fontWeight:800,
           cursor:"pointer",
           fontFamily:"'Nunito',sans-serif",
         }}>
@@ -10845,9 +10878,9 @@ export function GBHApp(){
             width:"100%",maxWidth:360,boxSizing:"border-box",
             marginTop:14,padding:"15px 8px",textAlign:"center",
             borderRadius:18,
-            border:"2px solid rgba(255,255,255,0.18)",
-            background:"rgba(255,255,255,0.06)",
-            color:T.t1,fontSize:"min(15px,4.3vw)",fontWeight:800,
+            border:"2px solid #4fa3d1",
+            background:"#1f6f9b",
+            color:"#fff",fontSize:"min(15px,4.3vw)",fontWeight:800,
             textDecoration:"none",
             fontFamily:"'Nunito',sans-serif",
           }}>

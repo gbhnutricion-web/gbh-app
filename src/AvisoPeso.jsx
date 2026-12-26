@@ -20,7 +20,7 @@ export async function leerObjetivo(profileId, metaNueva) {
     const q = `profile_id=eq.${profileId}`;
     const r = await conTope(Promise.all([
       sbDirect("GET", `profiles?id=eq.${profileId}&select=plan,target_kcal,goal_weight,sex,height_cm,age_range,activity,ciclo_retencion&limit=1`),
-      sbDirect("GET", `calorie_targets?${q}&select=calculated_at,current_weight,goal_weight,tdee,target_kcal,sex,height_cm,age_range,activity&order=calculated_at.desc&limit=1`),
+      sbDirect("GET", `calorie_targets?${q}&select=calculated_at,plazo_dias,current_weight,goal_weight,tdee,target_kcal,sex,height_cm,age_range,activity&order=calculated_at.desc&limit=1`),
       sbDirect("GET", `weight_logs?${q}&select=log_date,weight_kg&order=log_date.desc&limit=40`),
       sbDirect("GET", `ajustes_kcal_estandar?${q}&select=creado_at,tipo,respuesta,kcal_base,kcal_antes,kcal_despues&order=creado_at.desc&limit=40`),
     ]), TOPE_LECTURA_MS);

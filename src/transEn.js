@@ -89,7 +89,7 @@ export default {
     weeklyXPDone:"🎉 Weekly goal reached! Bonus: +20 XP",
     // Calorie Calculator
     calcTitle:"🔢 Calorie Calculator",
-    calcSubtitle:"Daily calories to reach your goal in 3 months",
+    calcSubtitle:"Daily calories to reach your goal",
     calcSex:"Sex", calcMan:"♂ Male", calcWoman:"♀ Female",
     calcHeight:"Height (cm)", calcHeightPH:"e.g. 170",
     calcAge:"Age range", calcActivity:"How many times do you train per week?",
