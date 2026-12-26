@@ -77,7 +77,8 @@ import { ConsejoBo } from "./ConsejoBo.jsx";
 import { leerObjetivo } from "./AvisoPeso.jsx";
 import { RenovarObjetivo, textosCaduco } from "./RenovarObjetivo.jsx";                // objetivo desfasado: se renueva en un minuto (24-dic-2026)
 import { EligePlazo } from "./EligePlazo.jsx";
-import { GiraBo, Cofre3D, Moneda3D } from "./Volumen.jsx";                    // volumen sin librerías (26-dic-2026)
+import { BoVivo } from "./BoVivo.jsx";                                       // Bo articulado (26-dic-2026)
+import { Cofre3D, Moneda3D } from "./Volumen.jsx";                            // volumen sin librerías (26-dic-2026)
 import { PLAZO_ANTIGUO, llegaEnPlazo, pidePlazo, plazoValido, textoKg, textoPlazo } from "./plazoObjetivo.js";
 import { claveVisto, metaNoVale, objetivoCaduco, pesoMinimoSano, sePuedePreguntar } from "./objetivoCaduco.js";
 import { PreguntaBo, BoMomento } from "./PreguntaBo";                     // «Pregúntale a Bo», fase 1 sin IA (2-oct-2026, BRIEF_pregunta_a_bo.md): interruptor profiles.bo_activo
@@ -2401,59 +2402,23 @@ const ESTADOS = [
 ];
 
 // ─── Bo parpadea ─────────────────────────────────────────────────────────────
-// Cada 4-7 s cierra los ojos 120 ms. Obedece a MOVIMIENTO_REDUCIDO() porque no
-// lleva información: apagarlo no le quita nada al paciente.
-function useParpadeo(estado, activo) {
-  const [cerrado, setCerrado] = React.useState(false);
-  React.useEffect(() => {
-    if (!activo || estado === "dormida" || MOVIMIENTO_REDUCIDO()) { setCerrado(false); return; }
-    let abrir, siguiente, vivo = true;
-    const ciclo = () => {
-      siguiente = setTimeout(() => {
-        if (!vivo) return;
-        if (!document.hidden) {              // en segundo plano no gasta nada
-          setCerrado(true);
-          abrir = setTimeout(() => { if (vivo) setCerrado(false); }, 120);
-        }
-        ciclo();
-      }, 4000 + Math.random() * 3000);       // al azar: dos Bo no parpadean a la vez
-    };
-    ciclo();
-    return () => { vivo = false; clearTimeout(abrir); clearTimeout(siguiente); };
-  }, [estado, activo]);
-  return cerrado ? estado + "_p" : estado;
-}
-
-// Solo se calcula al girarla (Volumen.jsx).
-const boSinRopa = (color) => tramosBo32(COLORES.find(c => c.id === color) || COLORES[0], []);
-
-export function Sheep({ estado, equipados, color, size = 200, mini = false }) {
+// Bo en píxel: solo en los rankings y dentro de los juegos.
+function OvejaPixel({ equipados, color, size }) {
   const col = COLORES.find(c => c.id === color) || COLORES[0];
   const eq = Array.isArray(equipados) ? equipados : [];
-  // `!mini` no basta: los avatares de 44-48 px (tutorial, listas) no pasan mini y
-  // parpadearían, contra lo que pide el brief. El umbral de tamaño lo cubre sin
-  // apagarles la animación de cuerpo, que es lo que haría marcarlos como mini.
-  const cara = useParpadeo(estado, !mini && size >= 90);
-  const tramos = useMemo(() => tramosBo32(col, eq, cara),
-                         [col.id, eq.join(","), cara]);
-  // El estado BASE, no `cara`: con "feliz_p" no encontraría nada en ESTADOS y
-  // el rebote se cortaría 120 ms en cada parpadeo.
-  const anim = ESTADOS.find(e => e.id === estado)?.anim || "idle";
-
+  const tramos = useMemo(() => tramosBo32(col, eq, "feliz"), [col.id, eq.join(",")]);
   return (
-    <div style={{ position:"relative", width:size, height:size, margin:"0 auto" }}>
-      <svg viewBox="0 0 32 32" shapeRendering="crispEdges" width={size} height={size}
-        style={{ imageRendering:"pixelated", animation: mini ? "none" : `${anim} 2.2s ease-in-out infinite`, display:"block" }}>
-        {tramos.map(([x,y,w,hex],i) =>
-          <rect key={i} x={x} y={y} width={w} height={1} fill={hex} />)}
-      </svg>
-      {!mini && estado === "feliz" && <span className="float-fx" style={{ left:"8%", top:"6%" }}>💚</span>}
-      {!mini && estado === "feliz" && <span className="float-fx" style={{ right:"6%", top:"14%", animationDelay:".7s" }}>✨</span>}
-      {!mini && estado === "dormida" && <span className="float-fx" style={{ right:"4%", top:"2%" }}>💤</span>}
-      {!mini && estado === "hambrienta" && <span className="float-fx" style={{ right:"2%", top:"10%" }}>🥗</span>}
-      {!mini && estado === "triste" && <span className="float-fx" style={{ left:"10%", top:"4%" }}>🌧️</span>}
-    </div>
+    <svg viewBox="0 0 32 32" shapeRendering="crispEdges" width={size} height={size} style={{ imageRendering:"pixelated", display:"block" }}>
+      {tramos.map(([x,y,w,hex],i) => <rect key={i} x={x} y={y} width={w} height={1} fill={hex} />)}
+    </svg>
   );
+}
+
+// Bo en el resto de la app: la bolita de lana articulada (BoVivo.jsx).
+// `mini` = dibujo fijo. En las celebraciones (`gesto`) solo la para el ajuste de la app.
+export function Sheep({ estado, equipados, color, size = 200, mini = false, ...resto }) {
+  return <BoVivo {...resto} estado={estado} size={size} lana={COLORES.find(c => c.id === color) || COLORES[0]}
+    equipados={Array.isArray(equipados) ? equipados : []} quieto={mini || (resto.gesto ? REDUCED_MOTION() : MOVIMIENTO_REDUCIDO())} />;
 }
 
 // ─── jfx: audio local del Duelo de Ovejas ────────────────────────────────────
@@ -2506,7 +2471,7 @@ function AvatarRankBo({ color, equipados, nivel = 1, isMe = false, size = 38 }) 
       border: fr ? fr.border : `2px solid ${isMe ? T.au3 : T.bW}`,
       boxShadow: fr ? fr.boxShadow : "0 3px 0 rgba(0,0,0,0.4)",
     }}>
-      <Sheep estado="feliz" mini size={Math.round(size * 0.95)}
+      <OvejaPixel size={Math.round(size * 0.95)}
         color={color || "blanca"}
         equipados={Array.isArray(equipados) ? equipados : []} />
     </div>
@@ -2640,7 +2605,7 @@ function PersonalizacionBo({ nombre, setNombre, color, setColor, equipados, setE
 
                 {/* Vista previa de la oveja en el modal */}
                 <div style={{ display:"flex", justifyContent:"center", padding:"14px 0 4px" }}>
-                  <GiraBo size={150} sinRopa={()=>boSinRopa(color)} quieto={MOVIMIENTO_REDUCIDO()}><Sheep estado="feliz" equipados={equipados} color={color} size={150} /></GiraBo>
+                  <Sheep estado="feliz" equipados={equipados} color={color} size={150} girable />
                 </div>
 
                 <div style={{ padding:"0 18px", flex:1 }}>
@@ -3879,10 +3844,10 @@ const CTip=({active,payload})=>{
 // bo_nombre del perfil). Es SU oveja la que celebra con él — no una genérica.
 // Cuando llegue el Bo riggeado de fase 2 (Rive), se cambia SOLO este
 // componente: los overlays no se tocan.
-function MascotaCelebracion({color, equipados, size=88, style={}}){
+function MascotaCelebracion({color, equipados, size=88, gesto="celebra", style={}}){
   return(
     <div style={{width:size,height:size,...style}}>
-      <Sheep estado="feliz" color={color||"blanca"}
+      <Sheep estado="feliz" gesto={gesto} color={color||"blanca"}
         equipados={Array.isArray(equipados)?equipados:[]} size={size}/>
     </div>
   );
@@ -3982,7 +3947,7 @@ function StreakOverlay({active, streak, boColor, boEquipados, boNombre}){
           animation:"sheepEntrance 1.2s ease-out forwards",
           transformOrigin:"bottom center",
         }}>
-          <MascotaCelebracion color={boColor} equipados={boEquipados} size={88}/>
+          <MascotaCelebracion color={boColor} equipados={boEquipados} size={150}/>
         </div>
 
         {/* Llama que crece */}
@@ -4000,7 +3965,6 @@ function StreakOverlay({active, streak, boColor, boEquipados, boNombre}){
         display:"flex",alignItems:"center",gap:12,
         animation:"streakNumPop 0.6s 1.8s cubic-bezier(0.34,1.56,0.64,1) both",
       }}>
-        <span style={{fontSize:90,lineHeight:1,filter:`drop-shadow(0 0 20px ${T.llamaGlow})`}}>🔥</span>
         <div style={{fontFamily:"'Nunito',sans-serif"}}>
           <div style={{fontSize:88,fontWeight:900,color:T.llamaGlow,lineHeight:1,
             textShadow:"0 0 30px rgba(255,100,0,0.8), 0 4px 0 rgba(0,0,0,0.6)"}}>
@@ -4032,11 +3996,11 @@ function StreakOverlay({active, streak, boColor, boEquipados, boNombre}){
 }
 
 // ─── All-missions overlay ─────────────────────────────────────────────────────
-function MissionsOverlay({active}){
+function MissionsOverlay({active, boColor, boEquipados}){
   if(!active)return null;
   return(
     <div style={{position:"fixed",inset:0,zIndex:10000,background:"#000",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",animation:"fadeInOut 2.8s ease forwards",pointerEvents:"none"}}>
-      <div style={{fontSize:88,animation:"scaleIn 0.5s cubic-bezier(0.34,1.56,0.64,1)"}}>⭐</div>
+      <div style={{animation:"scaleIn 0.5s cubic-bezier(0.34,1.56,0.64,1)"}}><MascotaCelebracion gesto="baila" color={boColor} equipados={boEquipados} size={190}/></div>
       <div style={{fontSize:32,fontWeight:900,color:T.au1,fontFamily:"'Nunito',sans-serif",marginTop:14,animation:"scaleIn 0.5s 0.15s cubic-bezier(0.34,1.56,0.64,1) both",textAlign:"center"}}>{tx("¡Día Perfecto!")}</div>
       <div style={{fontSize:42,fontWeight:900,color:T.moneda,fontFamily:"'Nunito',sans-serif",marginTop:8,animation:"scaleIn 0.6s 0.35s cubic-bezier(0.34,1.56,0.64,1) both",display:"flex",alignItems:"center",gap:10}}>
         <span>+10 💎</span>
@@ -4255,7 +4219,7 @@ function MetaLogradaOverlay({meta, boColor, boEquipados, lang, onElegir, onCerra
       <div style={{width:"100%",maxWidth:360,background:"linear-gradient(180deg,#1d3a14,#142a0e)",
         border:`2.5px solid ${T.au1}`,borderRadius:24,padding:"24px 22px 20px",textAlign:"center",
         boxShadow:"0 12px 44px rgba(0,0,0,0.6)",animation:REDUCED_MOTION()?"none":"popIn 0.3s cubic-bezier(0.34,1.56,0.64,1)"}}>
-        <MascotaCelebracion color={boColor} equipados={boEquipados} size={92} style={{margin:"0 auto 4px"}}/>
+        <MascotaCelebracion color={boColor} equipados={boEquipados} size={140} style={{margin:"0 auto 4px"}}/>
         <div style={{fontSize:34,lineHeight:1,marginBottom:6}}>🏆</div>
         <div style={{fontWeight:900,fontSize:19,color:T.au1,fontFamily:"'Nunito',sans-serif",marginBottom:6}}>
           {jt(lang,"metaLograda",{n:meta})}
@@ -4384,7 +4348,7 @@ function getNextReward(currentLevel){
 }
 
 // ─── LevelUpOverlay — pop-up animado al subir de nivel ───────────────────────
-function LevelUpOverlay({active,level,reward,patientName,streak,lang,onClose}){
+function LevelUpOverlay({active,level,reward,patientName,streak,lang,boColor,boEquipados,onClose}){
   // ⚠️ Hooks ANTES de cualquier return: con el useLang tras el `return null`,
   // el primer nivel subido pasaba el componente de 0 a 1 hooks y React
   // reventaba el render justo en el instante de la celebración.
@@ -4447,9 +4411,10 @@ function LevelUpOverlay({active,level,reward,patientName,streak,lang,onClose}){
         {/* ── Icono principal ── */}
         <div style={{
           filter:isMilestone?"drop-shadow(0 0 24px rgba(255,215,0,0.6))":"none",
-          marginBottom:14,
+          marginBottom:14,display:"flex",flexDirection:"column",alignItems:"center",
         }}>
-          <Moneda3D size={isMilestone?148:124} quieta={REDUCED_MOTION()}>{icon}</Moneda3D>
+          <MascotaCelebracion color={boColor} equipados={boEquipados} size={170} style={{margin:"0 auto 6px"}}/>
+          <Moneda3D size={isMilestone?104:84} quieta={REDUCED_MOTION()}>{icon}</Moneda3D>
         </div>
 
         {/* ── "NIVEL ALCANZADO" ── */}
@@ -10477,12 +10442,10 @@ export function GBHApp(){
     @keyframes popIn{0%{transform:scale(0.65);opacity:0}100%{transform:scale(1);opacity:1}}
     @keyframes tomaBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
     @keyframes slideUp{from{transform:translateY(80px);opacity:0}to{transform:translateY(0);opacity:1}}
-    @keyframes boToque{0%{transform:scale(1,1)}25%{transform:scale(1.12,0.88)}55%{transform:scale(0.94,1.08)}80%{transform:scale(1.03,0.97)}100%{transform:scale(1,1)}}
-    .bo-toque{animation:boToque 0.62s cubic-bezier(0.34,1.56,0.64,1);transform-origin:50% 100%}
     @keyframes bounceIn{0%{transform:scale(0.5);opacity:0}60%{transform:scale(1.15)}80%{transform:scale(0.95)}100%{transform:scale(1);opacity:1}}
     @keyframes slideInLeft{from{transform:translateX(-24px);opacity:0}to{transform:translateX(0);opacity:1}}
     @keyframes confettiFall{0%{transform:translateY(-20px) rotate(0deg);opacity:1}100%{transform:translateY(100vh) rotate(720deg);opacity:0}}
-    @keyframes pulse{0%,100%{box-shadow:0 0 0 0 ${alpha(T.au1,0.55)}}50%{box-shadow:0 0 0 10px ${alpha(T.au1,0)}}}
+    @keyframes pulse{0%,100%{animation-timing-function:steps(8);box-shadow:0 0 0 0 ${alpha(T.au1,0.55)}}50%{animation-timing-function:steps(8);box-shadow:0 0 0 10px ${alpha(T.au1,0)}}}
     @keyframes confettiFall{to{transform:translateY(110vh) rotate(800deg);opacity:0}}
     @keyframes glow{0%,100%{box-shadow:0 6px 0 ${T.g3},0 0 18px ${alpha(T.g1,0.35)}}50%{box-shadow:0 6px 0 ${T.g3},0 0 38px ${alpha(T.g1,0.8)}}}
     @keyframes wobble{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}
@@ -11446,9 +11409,9 @@ export function GBHApp(){
       {tab==="receta"&&recipeView==="completo"&&(completoCat||busqResults!==null)&&<Atras nivel={NIVEL_DETALLE} cerrar={volverEnRecetas}/>}
       {tutoPaso&&<Atras cerrar={()=>{}}/>}
       <StreakOverlay active={streakAnim} streak={streakAnimN??(streak+1)} boColor={boColor} boEquipados={boEquipados} boNombre={boNombre}/>
-      <MissionsOverlay active={missionsAnim}/>
+      <MissionsOverlay active={missionsAnim} boColor={boColor} boEquipados={boEquipados}/>
       {floatItems.length>0&&<FloatReward items={floatItems}/>}
-      <LevelUpOverlay active={levelUpAnim} level={levelUpNum} reward={levelUpRew} patientName={profile?.name||""} streak={streak} lang={lang} onClose={()=>setLevelUpAnim(false)}/>
+      <LevelUpOverlay active={levelUpAnim} level={levelUpNum} reward={levelUpRew} patientName={profile?.name||""} streak={streak} lang={lang} boColor={boColor} boEquipados={boEquipados} onClose={()=>setLevelUpAnim(false)}/>
       {rewardsOpen&&<RewardsModal onClose={()=>setRewardsOpen(false)} currentLevel={lv.l}/>}
       {/* ── Burbuja flotante desafíos ────────────────────────────────────── */}
       {/* ── Modal Desafíos Semanales ─────────────────────────────────────── */}
@@ -12164,9 +12127,9 @@ export function GBHApp(){
            es decisión de la app (clave gbh:reducemotion), no del sistema. */
       `}</style>
             <div style={{position:"relative",width:"100%"}}>
-                            <div role="button" tabIndex={0} onClick={tocarBo} className={`sin-sel${boToque && !MOVIMIENTO_REDUCIDO() ? " bo-toque" : ""}`}
+                            <div role="button" tabIndex={0} onClick={tocarBo} className="sin-sel"
                    style={{cursor:"pointer",display:"flex",justifyContent:"center"}}>
-                <GiraBo size={200} sinRopa={()=>boSinRopa(boColor)} saluda quieto={MOVIMIENTO_REDUCIDO()}><Sheep estado={boToque ? "feliz" : boEstado} equipados={boEquipados} color={boColor} size={200}/></GiraBo>
+                <Sheep estado={boToque ? "feliz" : boEstado} equipados={boEquipados} color={boColor} size={200} girable saluda toque={boToque}/>
               </div>
               {/* Nombre de Bo en un chip y, al lado, 🎯 Retos y 🎮 Juegos (6-oct-2026, PEND-2026-353).
                   Sustituye a los cuatro botones sueltos que rodeaban a Bo; el 🔊 vive ahora en «Tú». */}
