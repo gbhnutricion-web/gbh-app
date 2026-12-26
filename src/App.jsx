@@ -10843,9 +10843,12 @@ export function GBHApp(){
           target="_blank" rel="noopener"
           style={{
             width:"100%",maxWidth:360,boxSizing:"border-box",
-            marginTop:10,padding:"14px 24px",textAlign:"center",
-            color:T.t1,fontSize:14,fontWeight:800,
-            textDecoration:"underline",textUnderlineOffset:4,
+            marginTop:14,padding:"15px 8px",textAlign:"center",
+            borderRadius:18,
+            border:"2px solid rgba(255,255,255,0.18)",
+            background:"rgba(255,255,255,0.06)",
+            color:T.t1,fontSize:"min(15px,4.3vw)",fontWeight:800,
+            textDecoration:"none",
             fontFamily:"'Nunito',sans-serif",
           }}>
           {lang==="en"?"What is GBH and what does it cost?":"¿Qué es GBH y cuánto cuesta?"}
