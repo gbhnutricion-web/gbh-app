@@ -33,6 +33,8 @@ export const encima = () => (dic ? idiomaApp0 : "");
 let idiomaApp0 = "";
 /** Textos de recetas y compra del idioma de encima (recetasDe.js), o null. */
 export const recetasEncima = () => extra;
+/** Iniciales de lunes a domingo: una letra suelta no se puede traducir por diccionario. */
+export const inicialesDias = (l) => (dic ? ["M", "D", "M", "D", "F", "S", "S"] : l);
 /** Configuración regional para fechas y números. */
 export const regional = (en) => (en ? (dic ? "de-DE" : "en-GB") : "es-ES");
 

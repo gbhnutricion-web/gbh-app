@@ -4,6 +4,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { REDUCED_MOTION, Sheep, T, alpha, diasSemana } from "./App.jsx";
 import { Atras } from "./atras.js";
+import { inicialesDias } from "./i18n/capa.js";
 import { Cofre3D } from "./Volumen.jsx";
 import { gestoDiaPerfecto, reaccionRacha } from "./reaccionesBo.js";
 
@@ -112,7 +113,7 @@ export function RachaEscena({ n, marcaHoy, logs, profile, bo, nombre, lang, onFi
             const hecho = (d.esHoy && marcaHoy) ? fase >= 2 : d.reg;
             return (
               <div key={d.k} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
-                <span style={{ fontSize: 12, fontWeight: 900, color: d.esHoy ? r.llama[1] : "rgba(255,255,255,0.5)" }}>{en ? "MTWTFSS"[dias.indexOf(d)] : d.lbl}</span>
+                <span style={{ fontSize: 12, fontWeight: 900, color: d.esHoy ? r.llama[1] : "rgba(255,255,255,0.5)" }}>{en ? inicialesDias("MTWTFSS")[dias.indexOf(d)] : d.lbl}</span>
                 <div style={{ width: "100%", maxWidth: 34, aspectRatio: "1", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center",
                   fontSize: 15, boxSizing: "border-box", background: hecho ? r.llama[1] : "rgba(255,255,255,0.09)",
                   boxShadow: d.esHoy && !hecho ? `inset 0 0 0 2px ${alpha(r.llama[1], 0.7)}` : "none",
@@ -195,7 +196,7 @@ export function SemanaEscena({ datos, bo, nombre, lang, onSeguir, onVer }) {
           style={{ display: "flex", gap: 6, marginTop: bajo ? 10 : 16 }}>
           {datos.dias.map((hecho, i) => (
             <div key={i} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 5 }}>
-              <span style={{ fontSize: 12, fontWeight: 900, color: "rgba(255,255,255,0.55)" }}>{(en ? "MTWTFSS" : "LMXJVSD")[i]}</span>
+              <span style={{ fontSize: 12, fontWeight: 900, color: "rgba(255,255,255,0.55)" }}>{(en ? inicialesDias("MTWTFSS") : "LMXJVSD")[i]}</span>
               <div style={{ width: "100%", maxWidth: 32, aspectRatio: "1", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center",
                 background: hecho && fase >= 1 ? T.moneda : "rgba(255,255,255,0.09)", animation: hecho && fase >= 1 && !quieta ? `escSalta 0.45s ease ${i * 0.09}s both` : "none" }}>
                 {hecho && <svg viewBox="0 0 24 24" width="62%" aria-hidden="true"><path d="M5 12.6l4.6 4.6L19 7.6" fill="none" stroke="#10301b" strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}

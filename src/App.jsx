@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { LEMA_EN, marca } from "./marca.js";
-import { BANDERAS, cadena, elegirIdioma, encima, idiomaApp, regional } from "./i18n/capa.js"; // alemán encima del inglés (27-dic-2026)
+import { BANDERAS, cadena, elegirIdioma, encima, idiomaApp, inicialesDias, regional } from "./i18n/capa.js"; // alemán encima del inglés (27-dic-2026)
 import { boLienzo, urlBo, pngBo } from "./boImagen.js";                                  // Bo dibujado una vez: rankings y juegos
 // Medidas corporales (silueta por zonas, perímetros y pliegues): módulo aparte,
 // recibe sbReq/T/Card por props para que este fichero solo cambie en 3 sitios.
@@ -1069,9 +1069,9 @@ export const abrirCheckoutStripe = (perfil, anual=false) => {
   if(!perfil?.id || ES_NATIVO) return;
   // Con un plan pagado en vigor no se abre otra compra: puede venir de la App Store y se cobraría dos veces.
   if(yaPaga(perfil)){
-    alert(lsGet("gbh:lang","es")==="en"
+    alert(cadena(lsGet("gbh:lang","es")==="en"
       ? "You already have an active subscription. If you pay through the App Store, manage it on your iPhone: Settings → your name → Subscriptions."
-      : "Ya tienes una suscripción activa. Si pagas por la App Store, se gestiona en tu iPhone: Ajustes → tu nombre → Suscripciones.");
+      : "Ya tienes una suscripción activa. Si pagas por la App Store, se gestiona en tu iPhone: Ajustes → tu nombre → Suscripciones."));
     return;
   }
   const pr = precioEstandar(perfil);
@@ -3536,7 +3536,7 @@ function getISOWeek(d=new Date()){
 function WeekPath({logs,onOpenChest}){
   const t=useLang();
   const today=new Date(),dow=today.getDay();
-  const dayLbls=t("dayLabels");
+  const dayLbls=inicialesDias(t("dayLabels"));
   const days=Array.from({length:7},(_,i)=>{
     const d=new Date();d.setDate(today.getDate()-(dow===0?6:dow-1)+i);
     const key=toKey(d),isToday=key===toKey(),done=!!logs.find(l=>l.date===key&&l.diet);
@@ -5755,7 +5755,7 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
   const onFile = (e) => {
     const file = e.target.files?.[0];
     if(!file) return;
-    if(file.size > 5*1024*1024){ alert(tx("Máximo 5MB")); return; }
+    if(file.size > 5*1024*1024){ alert(cadena(lang==="en"?"Max 5 MB":"Máximo 5 MB")); return; }
     const reader = new FileReader();
     reader.onload = (ev) => { setPhoto(ev.target.result); onSavePhoto(ev.target.result); };
     reader.readAsDataURL(file);
@@ -5996,8 +5996,8 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
                     setPortalLoading(true);
                     const ok = await abrirPortalStripe(profile?.id);
                     setPortalLoading(false);
-                    if(!ok) alert(lang==="en"?"We couldn't open your subscription here. If you pay through the App Store, manage it on your iPhone: Settings → your name → Subscriptions. If not, please try again."
-                      :"No hemos podido abrir tu suscripción aquí. Si pagas por la App Store, se gestiona en tu iPhone: Ajustes → tu nombre → Suscripciones. Si no, inténtalo de nuevo.");
+                    if(!ok) alert(cadena(lang==="en"?"We couldn't open your subscription here. If you pay through the App Store, manage it on your iPhone: Settings → your name → Subscriptions. If not, please try again."
+                      :"No hemos podido abrir tu suscripción aquí. Si pagas por la App Store, se gestiona en tu iPhone: Ajustes → tu nombre → Suscripciones. Si no, inténtalo de nuevo."));
                   }}
                   style={{background:"rgba(255,255,255,0.08)",border:"1.5px solid rgba(255,255,255,0.18)",
                     borderRadius:10,padding:"8px 12px",color:T.t1,fontWeight:800,fontSize:12,
@@ -11221,9 +11221,9 @@ export function GBHApp(){
     // farmear +100 por victoria sin gastar partidas.
     if(partidaEnCursoRef.current){
       const pts=Math.max(0,scoreVivoRef.current||0);
-      const seguir=window.confirm(lang==="en"
+      const seguir=window.confirm(cadena(lang==="en"
         ?`Leave now? The diamond is already spent — the game will be saved with ${pts} points.`
-        :`¿Salir ahora? El diamante ya está gastado — la partida se guardará con ${pts} puntos.`);
+        :`¿Salir ahora? El diamante ya está gastado — la partida se guardará con ${pts} puntos.`));
       if(!seguir) return;
       partidaEnCursoRef.current=false;
       finPartida(pts);
@@ -13323,9 +13323,9 @@ function TarjetaInvitarAmigo({profile,lang,sfx}){
   // invita con sus palabras; el texto de abajo es solo el punto de partida.
   const [msgEd,setMsgEd]=React.useState(null);
   if(!profile?.referral_code) return null;
-  const msgBase = lang==='en'
+  const msgBase = cadena(lang==='en'
     ? `I'm following my nutrition plan with GBH Nutrition (Growth Builds Habits) 🌱 Sign up with my code ${profile.referral_code} and your first month of Premium is half price (€17.50): https://app.gbhnutricion.es/?from=ref`
-    : `Estoy siguiendo mi plan de nutrición con GBH Nutrición 🌱 Regístrate con mi código ${profile.referral_code} y tu primer mes de Premium te sale a mitad de precio (17,50 €): https://app.gbhnutricion.es/?from=ref`;
+    : `Estoy siguiendo mi plan de nutrición con GBH Nutrición 🌱 Regístrate con mi código ${profile.referral_code} y tu primer mes de Premium te sale a mitad de precio (17,50 €): https://app.gbhnutricion.es/?from=ref`);
   const compartir=async()=>{
     sfx&&sfx("tap");
     const msg = (msgEd??msgBase).trim()||msgBase;
@@ -14306,7 +14306,7 @@ export function SeguimientoView({profile, lang}){
   const MESES = EN
     ? ['January','February','March','April','May','June','July','August','September','October','November','December']
     : ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
-  const DOW = EN ? ['M','T','W','T','F','S','S'] : ['L','M','X','J','V','S','D'];
+  const DOW = EN ? inicialesDias(['M','T','W','T','F','S','S']) : ['L','M','X','J','V','S','D'];
   const TOMA_LBL = EN
     ? {Desayuno:'Breakfast',Almuerzo:'Morning snack',Comida:'Lunch',Merienda:'Afternoon snack',Cena:'Dinner'}
     : {Desayuno:'Desayuno',Almuerzo:'Almuerzo',Comida:'Comida',Merienda:'Merienda',Cena:'Cena'};
@@ -14943,9 +14943,9 @@ export function BotonCompartirReceta({rec,lang,sfx,style}){
   const compartir=async()=>{
     sfx&&sfx("tap");
     const url=`https://app.gbhnutricion.es/recetas/${rec.slug}`;
-    const msg=lang==='en'
+    const msg=cadena(lang==='en'
       ?`${emojiPlato(rec.nombre,rec.tipo)} ${nomEn(rec.nombre)} — ${Math.round(rec.calorias)} kcal, ${Math.round(rec.proteinas_g)} g protein. Full recipe from my GBH Nutrition plan: ${url}`
-      :`${emojiPlato(rec.nombre,rec.tipo)} ${rec.nombre} — ${Math.round(rec.calorias)} kcal y ${Math.round(rec.proteinas_g)} g de proteína. Receta completa de mi plan de GBH Nutrición: ${url}`;
+      :`${emojiPlato(rec.nombre,rec.tipo)} ${rec.nombre} — ${Math.round(rec.calorias)} kcal y ${Math.round(rec.proteinas_g)} g de proteína. Receta completa de mi plan de GBH Nutrición: ${url}`);
     try{ if(navigator.share){ await navigator.share({text:msg}); return; } }
     catch(e){ if(e?.name==="AbortError") return; }
     try{ await navigator.clipboard.writeText(msg); setCopiado(true); setTimeout(()=>setCopiado(false),2200); }catch{}
