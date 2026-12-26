@@ -77,7 +77,7 @@ import { leerObjetivo } from "./AvisoPeso.jsx";
 import { RenovarObjetivo, textosCaduco } from "./RenovarObjetivo.jsx";                // objetivo desfasado: se renueva en un minuto (24-dic-2026)
 import { EligePlazo } from "./EligePlazo.jsx";
 import { BoVivo } from "./BoVivo.jsx";                                       // Bo articulado (26-dic-2026)
-import { Cuenta, FONDO_ESCENA, MisionEscena, RachaEscena } from "./EscenaBo.jsx"; // celebraciones con Bo (26-dic-2026)
+import { Cuenta, FONDO_ESCENA, MisionEscena, RachaEscena, SemanaEscena } from "./EscenaBo.jsx"; // celebraciones con Bo (26-dic-2026)
 import { Cofre3D, Moneda3D } from "./Volumen.jsx";                            // volumen sin librerías (26-dic-2026)
 import { PLAZO_ANTIGUO, llegaEnPlazo, pidePlazo, plazoValido, textoKg, textoPlazo } from "./plazoObjetivo.js";
 import { claveVisto, metaNoVale, objetivoCaduco, pesoMinimoSano, sePuedePreguntar } from "./objetivoCaduco.js";
@@ -3819,6 +3819,15 @@ function MascotaCelebracion({color, equipados, size=88, gesto="celebra", style={
   );
 }
 
+// El Bo del paciente con el tema del aviso en una insignia: cabecera de los pop-ups.
+function BoAviso({ic,gesto,color,equipados}){
+  return(
+    <div style={{position:"relative",width:118,margin:"0 auto 10px"}}>
+      <Sheep estado="feliz" color={color||"blanca"} equipados={equipados||[]} size={118} gesto={gesto} girable/>
+      <span aria-hidden="true" style={{position:"absolute",right:-14,bottom:2,width:42,height:42,borderRadius:"50%",background:"#fff",display:"flex",alignItems:"center",justifyContent:"center",fontSize:23,boxShadow:"0 3px 0 rgba(0,0,0,0.28)",pointerEvents:"none"}}>{ic}</span>
+    </div>
+  );
+}
 // Escenas a pantalla completa (EscenaBo.jsx). Sin hooks aquí: se montan enteras al
 // activarse, y así ningún hook queda detrás de un `return null`.
 function StreakOverlay({active, streak, logs, profile, lang, boColor, boEquipados, boNombre, onFin}){
@@ -6435,7 +6444,7 @@ export function GBHApp(){
   const [hoyKey,  setHoyKey]  = useState(()=>toKey());
   // Espejo de `hoyKey` legible desde callbacks memoizados (saveLog) sin tener
   // que recrearlos, y hueco donde el vigia deja su propia funcion de relevo
-  // para que saveLog pueda forzarla. Mismo patron que espejoLogsRef mas abajo.
+  // para que saveLog pueda forzarla. Mismo patron que espejoPopupsRef mas abajo.
   const hoyKeyRef    = useRef(hoyKey); hoyKeyRef.current = hoyKey;
   const cambioDiaRef = useRef(null);
   const [weights, setWeights] = useState([]);
@@ -9413,46 +9422,16 @@ export function GBHApp(){
     if(tomasHoy.every(tm=>meals && meals[tm])) toggleM("diet");
   },[tomasHoy, tLog.diet, toggleM]);
 
-  // ── El espejo del día (Tarea B del brief): tras completar el registro ──────
-  // Misma condición que la racha: TODAS las tomas de la pauta registradas, sea
-  // cual sea el estado. La tarjeta aparece TRAS la celebración existente
-  // (racha 5000 ms + overlay de misiones 2800 ms si aplica → 5600 ms), una vez
-  // al día. Si en ese instante hay otro pop-up (en particular el paywall de
-  // victoria, que salta a los 2600 ms), el espejo CEDE EL PASO: no marca el día
-  // como mostrado y lo enseña la próxima vez.
-  const [espejoDia,setEspejoDia]=useState(null);          // [{id,texto,tono}] | null
+  // El «espejo del día» se retiró el 26-dic-2026 (orden de Alejandro): salía detrás de las
+  // escenas de Bo repitiendo datos de Plan → Seguimiento. El resumen de la semana es SemanaEscena.
   const [planVista,setPlanVista]=useState(null);          // vista inicial que PlanTab debe abrir
   const [boInicio,setBoInicio]=useState(false);           // «Pregúntale a Bo» abierto desde el bocadillo de Inicio
-  // Ref y no deps: los pop-ups no deben reiniciar el temporizador del espejo,
+  // Ref y no deps: los pop-ups no deben reiniciar los temporizadores que la miran,
   // solo consultarse en el instante de mostrarlo (mismo criterio que avisoRacha).
   const espejoPopupsRef=useRef(false);
   espejoPopupsRef.current=!!(avisoNuevoPlan||avisoRegistro||avisoSupl||avisoTrial||hitoCard||avisoVictoria||avisoRacha);
-  const espejoLogsRef=useRef(logs); espejoLogsRef.current=logs;
-  const espejoDiaCompleto = !!(tomasHoy && tomasHoy.length && tomasHoy.every(tm=>mealsHoy[tm]));
-  useEffect(()=>{
-    if(!profile?.id || !espejoDiaCompleto) return;
-    const hoyK=toKey();
-    if(lsGet(`gbh:espejo:dia:${profile.id}`,'')===hoyK) return;
-    const tm=setTimeout(()=>{
-      try{
-        if(espejoPopupsRef.current) return;               // otro pop-up manda; sin marcar → próxima vez
-        const logsMap={}; (espejoLogsRef.current||[]).forEach(l=>{ if(l?.date) logsMap[l.date]=l.meals||{}; });
-        const hd=new Date(), y=hd.getFullYear(), m=hd.getMonth();
-        const dias=new Date(y,m+1,0).getDate();
-        const off=(new Date(y,m,1).getDay()+6)%7;
-        const fechas=[]; for(let d=1;d<=dias;d++) fechas.push(`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`);
-        const stats=espejoAgregar(k=>logsMap[k], fechas, (k,i)=>Math.floor((off+i)/7));
-        const frases=espejoFrases({stats, logs:logsMap, hoyKey:hoyK, lang});
-        if(!frases.length) return;
-        lsSet(`gbh:espejo:dia:${profile.id}`,hoyK);
-        setEspejoDia(frases.slice(0,2));
-      }catch{}
-    },5600);
-    return ()=>clearTimeout(tm);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[profile?.id, espejoDiaCompleto]);
   const espejoAbrirSeguimiento=useCallback(()=>{
-    setEspejoDia(null); setPlanVista('seguimiento'); setTab('plan');
+    setPlanVista('seguimiento'); setTab('plan');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[]);
 
@@ -9635,12 +9614,13 @@ export function GBHApp(){
   // junta lo que sabe la pantalla y se espera a que Inicio lleve unos segundos en calma. Cede ante
   // cualquier otro pop-up: si hoy ya ha salido uno de la app, la oveja se calla hasta mañana.
   const [consejo,setConsejo]=useState(null);
+  const [semana,setSemana]=useState(null);               // resumen de la semana pasada (SemanaEscena), de lunes a miércoles
   const consejoBloqueoRef=useRef(false);
   consejoBloqueoRef.current=!!(tutoPaso||tutoReoffer||pinPrompt||compraApple||fuentesTema!==undefined||suplAbierta||cafeinaAbierta||creatinaAbierta
     ||zonaJuego||panelBo||showChallenges||showQuiz||showRuleta||showChest||showWeekChest||rewardsOpen||streakAnim||missionsAnim||levelUpAnim
-    ||avisoNuevoPlan||avisoRegistro||avisoSupl||avisoTrial||hitoCard||avisoVictoria||avisoRacha||metaAsk||metaLograda||espejoDia||refCard
+    ||avisoNuevoPlan||avisoRegistro||avisoSupl||avisoTrial||hitoCard||avisoVictoria||avisoRacha||metaAsk||metaLograda||semana||refCard
     ||showAvisos||showPhotoPicker||boInicio||fotoHoja);
-  const otroPopupHoy=!!(avisoNuevoPlan||avisoRegistro||avisoTrial||hitoCard||avisoRacha||avisoVictoria||metaAsk||metaLograda||refCard||espejoDia);
+  const otroPopupHoy=!!(avisoNuevoPlan||avisoRegistro||avisoTrial||hitoCard||avisoRacha||avisoVictoria||metaAsk||metaLograda||refCard);
   useEffect(()=>{ if(profile?.id&&otroPopupHoy) lsSet(`gbh:consejodia:${profile.id}`,toKey()); },[profile?.id,otroPopupHoy]);
   // Lo que solo sabe la base: si ya vinculó a su pareja, si ya se mide y si ya ha jugado. Mientras no conteste (o si
   // falla) cuenta como que sí: la app no pregunta lo que ya sabe.
@@ -9707,7 +9687,7 @@ export function GBHApp(){
       sub:nuevo.plan==="standard"?(lang==="en"?"Your next plan will use these calories.":"Tu próxima programación saldrá con estas calorías."):(r.res.loseGain?((x)=>lang==="en"?`We'll go over it in ${x}.`:`En ${x} lo repasamos.`)(textoPlazo(Math.min(r.res.plazo||PLAZO_ANTIGUO,PLAZO_ANTIGUO),lang)):(lang==="en"?"We'll go over it when it's time.":"Cuando toque, lo repasamos."))});
   };
   useEffect(()=>{
-    if(!profile?.id||screen!=="main"||tab!=="home"||consejo||caducoInicio) return;
+    if(!profile?.id||screen!=="main"||tab!=="home"||consejo||caducoInicio||semana) return;
     const id=profile.id;
     if(lsGet(`gbh:consejodia:${id}`,"")===toKey()) return;
     let tm=null, vueltas=0, vivo=true;
@@ -9718,6 +9698,8 @@ export function GBHApp(){
         if(lsGet(`gbh:consejodia:${id}`,"")===toKey()) return;
         // Algo abierto (o la pantalla en segundo plano): se vuelve a mirar, sin gastar el día.
         if(consejoBloqueoRef.current||document.hidden){ if(++vueltas<20) tm=setTimeout(mirar,4000); return; }
+        const sem=semanaPasada(id,logs);
+        if(sem){ lsSet(`gbh:consejodia:${id}`,toKey()); sfx("misiones"); setSemana(sem); return; }
         const ctx=consejoCtxRef.current(), vistos=leerVistos(id);
         if(ctx.plan!=="premium"&&ctx.targetKcal&&!ctx.enPausa&&!Object.values(vistos).includes(toKey())){
           const o=await mirarCaduco();
@@ -9735,7 +9717,8 @@ export function GBHApp(){
     return ()=>{ vivo=false; clearTimeout(tm); };
   // logs y weights a propósito: cada llegada del servidor reinicia la espera y se decide con datos frescos
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[profile?.id,screen,tab,logs,weights,planFechaGen,lang,consejo,caducoInicio]);
+  },[profile?.id,screen,tab,logs,weights,planFechaGen,lang,consejo,caducoInicio,semana]);
+  const cerrarSemana=(ver)=>{ if(semana) lsSet(semana.lsKey,true); setSemana(null); sfx("tap"); if(ver) espejoAbrirSeguimiento(); };
   const cerrarConsejo=(c)=>{
     setConsejo(null); sfx("tap");
     if(profile?.id) apuntarVisto(profile.id,c.id);
@@ -11991,10 +11974,6 @@ export function GBHApp(){
 
           <WeeklyXPGoal logs={logs} xp={xp}/>
           <WeekPath logs={logs} onOpenChest={()=>{ sfx("cofre"); setShowWeekChest(true); }}/>
-          {/* Tarjeta del lunes (espejo semanal): resumen lunes-domingo anterior.
-              Se auto-oculta si no toca, si se descartó esta semana o si la
-              semana pasada quedó en silencio. */}
-          <EspejoSemanaCard profile={profile} logs={logs} lang={lang} onVerSeguimiento={espejoAbrirSeguimiento}/>
           {allDone&&<TomorrowCard name={profile?.name||""} streak={streak}/>}
 
           {/* Section label */}
@@ -12844,7 +12823,7 @@ export function GBHApp(){
             <div style={{width:"100%",maxWidth:360,background:"linear-gradient(180deg,#1d3a14,#142a0e)",
               border:`2.5px solid ${T.au1}`,borderRadius:24,padding:"26px 22px 20px",textAlign:"center",
               boxShadow:"0 12px 44px rgba(0,0,0,0.6)",animation:"popIn 0.25s ease"}}>
-              <div style={{fontSize:52,marginBottom:10,animation:"tomaBob 1.8s ease-in-out infinite",display:"inline-block"}}>📬</div>
+              <BoAviso ic="📬" gesto="lee" color={boColor} equipados={boEquipados}/>
               <div style={{fontWeight:900,fontSize:19,color:T.au1,fontFamily:"'Nunito',sans-serif",marginBottom:8}}>
                 {lang==='en'?'New plan available!':'¡Nueva programación!'}
               </div>
@@ -12872,7 +12851,7 @@ export function GBHApp(){
             <div style={{width:"100%",maxWidth:360,background:"linear-gradient(180deg,#1d3a14,#142a0e)",
               border:`2.5px solid ${T.au1}`,borderRadius:24,padding:"26px 22px 20px",textAlign:"center",
               boxShadow:"0 12px 44px rgba(0,0,0,0.6)",animation:"popIn 0.25s ease"}}>
-              <div style={{fontSize:52,marginBottom:10,animation:"tomaBob 1.8s ease-in-out infinite",display:"inline-block"}}>🔥</div>
+              <BoAviso ic="🔥" gesto="puno" color={boColor} equipados={boEquipados}/>
               <div style={{fontWeight:900,fontSize:19,color:T.au1,fontFamily:"'Nunito',sans-serif",marginBottom:8}}>
                 {lang==='en'?"Don't lose your streak!":'¡No pierdas tu racha!'}
               </div>
@@ -12906,7 +12885,7 @@ export function GBHApp(){
             <div style={{width:"100%",maxWidth:360,background:"linear-gradient(180deg,#1d3a14,#142a0e)",
               border:`2.5px solid ${T.au1}`,borderRadius:24,padding:"26px 22px 20px",textAlign:"center",
               boxShadow:"0 12px 44px rgba(0,0,0,0.6)",animation:"popIn 0.25s ease"}}>
-              <div style={{fontSize:52,marginBottom:10,animation:"tomaBob 1.8s ease-in-out infinite",display:"inline-block"}}>{SUPL_IC[avisoSupl.tipo]||'💊'}</div>
+              <BoAviso ic={SUPL_IC[avisoSupl.tipo]||'💊'} gesto="bebe" color={boColor} equipados={boEquipados}/>
               <div style={{fontWeight:900,fontSize:19,color:T.au1,fontFamily:"'Nunito',sans-serif",marginBottom:8}}>
                 {lang==='en'
                   ?(avisoSupl.tipo==='Medicación'?'Medication reminder':'Supplement reminder')
@@ -12939,7 +12918,7 @@ export function GBHApp(){
             <div style={{width:"100%",maxWidth:360,background:"linear-gradient(180deg,#1d3a14,#142a0e)",
               border:`2.5px solid ${T.au1}`,borderRadius:24,padding:"26px 22px 20px",textAlign:"center",
               boxShadow:"0 12px 44px rgba(0,0,0,0.6)",animation:"popIn 0.25s ease"}}>
-              <div style={{fontSize:52,marginBottom:10,animation:"tomaBob 1.8s ease-in-out infinite",display:"inline-block"}}>⏳</div>
+              <BoAviso ic="⏳" gesto="piensa" color={boColor} equipados={boEquipados}/>
               <div style={{fontWeight:900,fontSize:19,color:T.au1,fontFamily:"'Nunito',sans-serif",marginBottom:8}}>
                 {lang==='en'
                   ? (avisoTrial.dias===1?'Last day of your free trial!':`Your free trial ends in ${avisoTrial.dias} days`)
@@ -13018,7 +12997,7 @@ export function GBHApp(){
             <div style={{width:"100%",maxWidth:360,background:"linear-gradient(180deg,#1d3a14,#142a0e)",
               border:`2.5px solid ${T.au1}`,borderRadius:24,padding:"26px 22px 20px",textAlign:"center",
               boxShadow:"0 12px 44px rgba(0,0,0,0.6)",animation:"popIn 0.25s ease"}}>
-              <div style={{fontSize:52,marginBottom:10,animation:"tomaBob 1.8s ease-in-out infinite",display:"inline-block"}}>🌟</div>
+              <BoAviso ic="🌟" gesto="baila" color={boColor} equipados={boEquipados}/>
               <div style={{fontWeight:900,fontSize:19,color:T.au1,fontFamily:"'Nunito',sans-serif",marginBottom:8}}>
                 {lang==='en'?'A perfect day!':'¡Día perfecto!'}
               </div>
@@ -13050,7 +13029,7 @@ export function GBHApp(){
             <div style={{width:"100%",maxWidth:360,background:"linear-gradient(180deg,#1d3a14,#142a0e)",
               border:`2.5px solid ${T.au1}`,borderRadius:24,padding:"26px 22px 20px",textAlign:"center",
               boxShadow:"0 12px 44px rgba(0,0,0,0.6)",animation:"popIn 0.25s ease"}}>
-              <div style={{fontSize:52,marginBottom:10,animation:"tomaBob 1.8s ease-in-out infinite",display:"inline-block"}}>💔</div>
+              <BoAviso ic="💔" gesto="abraza" color={boColor} equipados={boEquipados}/>
               <div style={{fontWeight:900,fontSize:19,color:T.au1,fontFamily:"'Nunito',sans-serif",marginBottom:8}}>
                 {lang==='en'?`Your ${avisoRacha.perdida}-day streak is in danger!`:`¡Tu racha de ${avisoRacha.perdida} días peligra!`}
               </div>
@@ -13082,11 +13061,7 @@ export function GBHApp(){
           <MetaLogradaOverlay meta={metaLograda} boColor={boColor} boEquipados={boEquipados} lang={lang}
             onElegir={elegirMeta} onCerrar={()=>{sfx("tap");setMetaLograda(null);}}/>
         )}
-        {espejoDia&&!metaAsk&&!metaLograda&&!avisoNuevoPlan&&!avisoRegistro&&!avisoSupl&&!avisoTrial&&!hitoCard&&!avisoVictoria&&!avisoRacha&&(
-          <EspejoDiaCard frases={espejoDia} lang={lang}
-            onVerSeguimiento={espejoAbrirSeguimiento}
-            onClose={()=>{sfx("tap");setEspejoDia(null);}}/>
-        )}
+        {semana&&<SemanaEscena datos={semana} lang={lang} nombre={boNombre} bo={{equipados:boEquipados,color:boColor}} onSeguir={()=>cerrarSemana(false)} onVer={()=>cerrarSemana(true)}/>}
         {caducoInicio&&!consejo&&<RenovarObjetivo datos={caducoInicio.datos} perfil={caducoInicio.perfil} entSabido={entrenosSabidos(profile.id)} lang={lang} bo={{equipados:boEquipados,color:boColor}}
           onListo={renovarCaduco} onNo={cerrarCaduco} onCalculadora={()=>{ cerrarCaduco(); setMedidasVista("peso"); irA("objetivo"); }}/>}
         {consejo&&<ConsejoBo consejo={consejo} lang={lang} bo={{equipados:boEquipados,color:boColor}} onIr={irDesdeConsejo} onCerrar={cerrarConsejo}/>}
@@ -14244,12 +14219,10 @@ async function exportarSeguimientoCSV(profileId, nombre){
 // ═══ EL ESPEJO: devolver los datos al paciente en frases ═════════════════════
 // El bucle de datos iba en una sola dirección: el paciente alimenta el dato y
 // recibe fichas de juego. SeguimientoView existe y está bien hecha, pero es
-// PULL (hay que ir a buscarla) y habla en gráficas. El espejo habla en FRASES
-// CON NÚMEROS PROPIOS y aparece solo, en el momento en que registrar tiene su
-// recompensa natural: al completar el día y al empezar la semana.
+// PULL (hay que ir a buscarla) y habla en gráficas. El resumen de la semana
+// aparece solo, al empezar la siguiente, con el Bo del paciente (SemanaEscena).
 // Regla ética heredada de la racha: celebra REGISTRAR, constata cumplir, no
 // reprocha nada. La culpa es motor de baja documentado.
-// Tests: tests/espejo.test.mjs (leen las funciones de ESTE fichero).
 
 // Agregación de cumplimiento — UN solo cálculo, dos consumidores (SeguimientoView
 // y el espejo). `mealsDe(key)` devuelve el meals_log de esa fecha; `fechas` es la
@@ -14277,190 +14250,31 @@ function espejoAgregar(mealsDe, fechas, semanaDe){
 // Redacción: números literales, nunca culpa. Estos términos NO pueden aparecer
 // en ninguna frase generada (hay test que lo comprueba).
 const ESPEJO_PROHIBIDO = ["solo","deberías","deberias","te has saltado","otra vez"];
-const ESPEJO_PLURAL = {
-  es:{Desayuno:'desayunos',Almuerzo:'almuerzos de media mañana',Comida:'comidas del mediodía',Merienda:'meriendas',Cena:'cenas'},
-  en:{Desayuno:'breakfasts',Almuerzo:'morning snacks',Comida:'lunches',Merienda:'afternoon snacks',Cena:'dinners'}};
 const ESPEJO_SING = {
   es:{Desayuno:'el desayuno',Almuerzo:'el almuerzo de media mañana',Comida:'la comida del mediodía',Merienda:'la merienda',Cena:'la cena'},
   en:{Desayuno:'breakfast',Almuerzo:'the morning snack',Comida:'lunch',Merienda:'the afternoon snack',Cena:'dinner'}};
 
-// Motor de frases del espejo. Función PURA: recibe los agregados que ya calcula
-// SeguimientoView (vía espejoAgregar) y un mapa fecha→meals, devuelve frases
-// ordenadas por prioridad. El consumidor pinta como MÁXIMO 2 (un espejo, no un
-// informe). Umbral de silencio: con <5 registros no se afirma nada.
-//   espejoFrases({stats, logs, hoyKey, lang}) → [{id, texto, tono}]
-function espejoFrases({stats, logs, hoyKey, lang}){
-  const EN = lang==='en';
-  if(!stats || stats.totalReg<5){
-    return [{id:'arranque', tono:'neutro',
-      texto: EN?'Log a few days and your patterns will start showing here.'
-              :'Registra unos días y aquí empezarás a ver tus patrones.'}];
-  }
-  const out=[];
-  // 1) Constancia de registro: lo que la regla ética premia. Un día cuenta como
-  //    registrado si tiene AL MENOS una toma anotada, sea cual sea el estado.
-  if(hoyKey && logs){
-    let n=0; const d=new Date(hoyKey+'T12:00:00');
-    while(!isNaN(d)){
-      const k=toKey(d); const m=logs[k];
-      if(!m || !PLAN_TOMAS.some(t=>m[t])) break;
-      n++; d.setDate(d.getDate()-1);
-      if(n>=999) break;
-    }
-    if(n>=2) out.push({id:'constancia', tono:'celebra',
-      texto: EN?`Including today, that's ${n} days in a row of logging.`
-              :`Con hoy, llevas ${n} días seguidos registrando.`});
-    else if(n===1) out.push({id:'constancia', tono:'celebra',
-      texto: EN?`Today's log is complete — this is your week as it really is.`
-              :`Hoy has registrado el día completo — así se ve tu semana de verdad.`});
-  }
-  // Tomas con base suficiente, con su % de "seguida"
-  const tomas = PLAN_TOMAS
-    .map(t=>({t, total:stats.porToma[t]?.total||0, p:stats.porToma[t]?.total? Math.round(stats.porToma[t].seguida/stats.porToma[t].total*100):0}))
-    .filter(x=>x.total>0);
-  // 2) La mejor toma con su % (refuerzo con dato; base mínima 5 registros)
-  const conBase5 = tomas.filter(x=>x.total>=5);
-  if(conBase5.length){
-    const mejor = conBase5.reduce((a,b)=>b.p>a.p?b:a);
-    out.push({id:'mejor', tono:'dato',
-      texto: EN?`Your ${ESPEJO_PLURAL.en[mejor.t]} are at ${mejor.p} % — your strongest meal.`
-              :`Tus ${ESPEJO_PLURAL.es[mejor.t]} van al ${mejor.p} % — tu toma más fuerte.`});
-    // 3) La toma más floja, neutra y con salida. Solo con ≥10 registros de ESA
-    //    toma: sin base, no se afirma. Y nunca la misma que la mejor.
-    const conBase10 = tomas.filter(x=>x.total>=10 && x.t!==mejor.t);
-    if(conBase10.length){
-      const floja = conBase10.reduce((a,b)=>b.p<a.p?b:a);
-      if(floja.p<mejor.p){
-        const S = EN?ESPEJO_SING.en[floja.t]:ESPEJO_SING.es[floja.t];
-        out.push({id:'floja', tono:'neutro',
-          texto: EN?`${S.charAt(0).toUpperCase()+S.slice(1)} is your trickiest meal (${floja.p} %). If it doesn't fit one day, swapping it counts too.`
-                  :`${S.charAt(0).toUpperCase()+S.slice(1)} es tu toma más difícil (${floja.p} %). Si un día no encaja, cambiarla también cuenta.`});
-      }
-    }
-  }
-  // 4) Tendencia entre semanas: SIEMPRE la semana de hoy frente a la
-  //    inmediatamente anterior (índices adyacentes del mismo calendario), cada
-  //    una con ≥10 registros y ≥5 puntos de diferencia. Antes se comparaban
-  //    "las dos últimas semanas con ≥10", y un lunes o martes —cuando la semana
-  //    en curso aún no tiene base— la frase llamaba "esta semana" a la pasada.
-  //    Ahora, si la semana de hoy no tiene base, la tendencia no se muestra.
-  if(hoyKey && stats.semanas){
-    const dH=new Date(hoyKey+'T12:00:00');
-    if(!isNaN(dH)){
-      // Mismo índice semanal que usa espejoAgregar sobre el mes natural:
-      // floor((offset + día-1) / 7), con offset = día de la semana del día 1.
-      const offH=(new Date(dH.getFullYear(),dH.getMonth(),1).getDay()+6)%7;
-      const wHoy=Math.floor((offH+dH.getDate()-1)/7);
-      const sA=stats.semanas[wHoy], sB=stats.semanas[wHoy-1];
-      if(sA&&sB&&sA.total>=10&&sB.total>=10){
-        const a=Math.round(sA.seguida/sA.total*100);
-        const b=Math.round(sB.seguida/sB.total*100);
-        if(Math.abs(a-b)>=5) out.push({id:'tendencia', tono:'dato',
-          texto: EN?`This week you're at ${a} % versus ${b} % last week.`
-                  :`Esta semana vas al ${a} % frente al ${b} % de la pasada.`});
-      }
-    }
-  }
-  // Rotación de la SEGUNDA frase: la tarjeta pinta máx. 2, y con el orden fijo
-  // de prioridad el paciente veía siempre el mismo par (constancia + mejor).
-  // La constancia se queda SIEMPRE primera (es lo que la regla ética premia);
-  // la acompañante rota por día del mes entre las candidatas disponibles
-  // (mejor / floja / tendencia), y el resto conserva su orden de prioridad.
-  const iConst = out.findIndex(f=>f.id==='constancia');
-  const cabeza = iConst>=0 ? [out[iConst]] : [];
-  const resto  = out.filter((_,i)=>i!==iConst);
-  if(resto.length>1 && hoyKey){
-    const diaMes = parseInt(String(hoyKey).slice(8,10),10)||0;
-    const rot = diaMes % resto.length;
-    resto.unshift(resto.splice(rot,1)[0]);
-  }
-  return [...cabeza, ...resto];
-}
-
-// ── Tarjeta del espejo tras completar el día (Tarea B) ───────────────────────
-// Aparece TRAS la celebración existente (no la sustituye), una vez al día, y
-// cede el paso al paywall de victoria. Cierre con un toque: fricción 45+, nada
-// de pasos extra.
-function EspejoDiaCard({frases, lang, onVerSeguimiento, onClose}){
-  if(!frases?.length) return null;
-  return(
-    <div onClick={onClose} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.72)",zIndex:2400,display:"flex",alignItems:"flex-end",justifyContent:"center",padding:"0 14px 26px"}}><Atras cerrar={onClose}/>
-      <div onClick={e=>e.stopPropagation()} style={{width:"100%",maxWidth:380,background:"linear-gradient(180deg,#1d3a14,#142a0e)",
-        border:`2px solid ${T.g1}`,borderRadius:22,maxHeight:"88vh",overflowY:"auto",padding:"18px 18px 14px",boxShadow:"0 12px 44px rgba(0,0,0,0.6)",animation:"scaleIn 0.35s cubic-bezier(0.34,1.56,0.64,1)"}}>
-        <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:10}}>
-          <span style={{fontSize:22}}>🪞</span>
-          <div style={{fontWeight:900,fontSize:15,color:T.g2,fontFamily:"'Nunito',sans-serif",flex:1}}>
-            {lang==='en'?'Your mirror today':'Tu espejo de hoy'}
-          </div>
-          <button aria-label={enIngles()?"Close":"Cerrar"} onClick={onClose} style={{background:"none",border:"none",color:T.t3,fontSize:16,cursor:"pointer",padding:"2px 6px",lineHeight:1}}>✕</button>
-        </div>
-        {frases.slice(0,2).map(f=>(
-          <div key={f.id} style={{fontSize:13.5,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.55,marginBottom:8}}>
-            {f.tono==='celebra'?'🔥 ':f.tono==='dato'?'📊 ':'🧭 '}{f.texto}
-          </div>
-        ))}
-        <button onClick={onVerSeguimiento} style={{background:"none",border:"none",color:T.g2,fontWeight:900,fontSize:13,cursor:"pointer",fontFamily:"'Nunito',sans-serif",padding:"6px 0 2px",textAlign:"left"}}>
-          {lang==='en'?'See my tracking →':'Ver mi seguimiento →'}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-// ── Tarjeta del lunes: resumen de la semana anterior (Tarea C) ───────────────
-// Sale de los MISMOS agregados (espejoAgregar), sobre la ventana lunes-domingo
-// anterior. Descartable; descartada no vuelve hasta la semana siguiente. Con 0
-// registros previos NO aparece: no hay espejo vacío ni reproche por el
-// silencio — la reactivación es del operador por WhatsApp, no de la app.
-function EspejoSemanaCard({profile, logs, lang, onVerSeguimiento}){
-  const EN = lang==='en';
-  const [descartada,setDescartada]=React.useState(false);
-  const datos = React.useMemo(()=>{
-    if(!profile?.id) return null;
-    const hoy=new Date(); hoy.setHours(12,0,0,0);
-    const lunes=new Date(hoy); lunes.setDate(hoy.getDate()-((hoy.getDay()+6)%7));  // lunes de ESTA semana
-    const lunesKey=toKey(lunes);
-    const lsKey=`gbh:espejo:sem:${profile.id}:${lunesKey}`;
-    if(lsGet(lsKey,false)) return null;
-    const fechas=[]; for(let i=7;i>=1;i--){ const d=new Date(lunes); d.setDate(lunes.getDate()-i); fechas.push(toKey(d)); }
-    const logsMap={}; (logs||[]).forEach(l=>{ if(l?.date) logsMap[l.date]=l.meals||{}; });
-    const stats=espejoAgregar(k=>logsMap[k], fechas);
-    if(!stats.totalReg) return null;                    // semana en silencio → sin tarjeta
-    const tomas=PLAN_TOMAS
-      .map(t=>({t, total:stats.porToma[t]?.total||0, p:stats.porToma[t]?.total? Math.round(stats.porToma[t].seguida/stats.porToma[t].total*100):0}))
-      .filter(x=>x.total>=3);                           // en una semana, 3 registros de una toma ya son base
-    let mejor=null, vigilar=null;
-    if(tomas.length){ mejor=tomas.reduce((a,b)=>b.p>a.p?b:a); }
-    if(tomas.length>1){ const v=tomas.filter(x=>x.t!==mejor.t).reduce((a,b)=>b.p<a.p?b:a); if(v.p<mejor.p) vigilar=v; }
-    return {lsKey, cumpl:stats.cumpl, mejor, vigilar};
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[profile?.id, logs, descartada]);
-  if(!datos||descartada) return null;
-  const cerrar=()=>{ lsSet(datos.lsKey,true); setDescartada(true); };
-  return(
-    <Card style={{border:`2px solid ${alpha(T.g1,0.35)}`}}>
-      <div style={{display:"flex",alignItems:"flex-start",gap:8}}>
-        <div style={{flex:1,minWidth:0}}>
-          <div style={{fontWeight:900,fontSize:14.5,color:T.g2,fontFamily:"'Nunito',sans-serif",marginBottom:6}}>
-            📊 {EN?'Your last week':'Tu semana pasada'}
-          </div>
-          <div style={{fontSize:12.5,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.6}}>
-            {EN?`${datos.cumpl} % of meals followed`:`${datos.cumpl} % de comidas seguidas`}
-            {datos.mejor&&<> · {EN?`Your best meal: ${ESPEJO_SING.en[datos.mejor.t]} (${datos.mejor.p} %)`:`Tu mejor toma: ${ESPEJO_SING.es[datos.mejor.t]} (${datos.mejor.p} %)`}</>}
-          </div>
-          {datos.vigilar&&(
-            <div style={{fontSize:12.5,color:T.t2,fontFamily:"'DM Sans',sans-serif",lineHeight:1.6}}>
-              {EN?`One to watch: ${ESPEJO_SING.en[datos.vigilar.t]} (${datos.vigilar.p} %)`:`A vigilar: ${ESPEJO_SING.es[datos.vigilar.t]} (${datos.vigilar.p} %)`}
-            </div>
-          )}
-          <button onClick={onVerSeguimiento} style={{background:"none",border:"none",color:T.g2,fontWeight:900,fontSize:12.5,cursor:"pointer",fontFamily:"'Nunito',sans-serif",padding:"6px 0 0",textAlign:"left"}}>
-            {EN?'See tracking →':'Ver seguimiento →'}
-          </button>
-        </div>
-        <button aria-label={enIngles()?"Close":"Cerrar"} onClick={cerrar} style={{background:"none",border:"none",color:T.t3,fontSize:15,cursor:"pointer",padding:"0 2px",lineHeight:1,flexShrink:0}}>✕</button>
-      </div>
-    </Card>
-  );
+// ── Resumen de la semana pasada (lo pinta SemanaEscena, a pantalla completa) ──
+// Mismos agregados (espejoAgregar) sobre la ventana lunes-domingo anterior. De lunes a
+// miércoles y una vez por semana. Sin registros devuelve null: ni resumen vacío ni reproche.
+function semanaPasada(id, logs){
+  const hoy=new Date(); hoy.setHours(12,0,0,0);
+  const dow=(hoy.getDay()+6)%7;
+  if(!id||dow>2) return null;
+  const lunes=new Date(hoy); lunes.setDate(hoy.getDate()-dow);
+  const lsKey=`gbh:espejo:sem:${id}:${toKey(lunes)}`;
+  if(lsGet(lsKey,false)) return null;
+  const fechas=[]; for(let i=7;i>=1;i--){ const d=new Date(lunes); d.setDate(lunes.getDate()-i); fechas.push(toKey(d)); }
+  const logsMap={}; (logs||[]).forEach(l=>{ if(l?.date) logsMap[l.date]=l.meals||{}; });
+  const stats=espejoAgregar(k=>logsMap[k], fechas);
+  if(!stats.totalReg) return null;
+  const tomas=PLAN_TOMAS
+    .map(t=>({es:ESPEJO_SING.es[t], en:ESPEJO_SING.en[t], total:stats.porToma[t].total, p:stats.porToma[t].total?Math.round(stats.porToma[t].seguida/stats.porToma[t].total*100):0}))
+    .filter(x=>x.total>=3);                             // en una semana, 3 registros de una toma ya son base
+  let mejor=null, margen=null;
+  if(tomas.length){ const m=tomas.reduce((a,b)=>b.p>a.p?b:a); if(m.p>0) mejor=m; }
+  if(mejor&&tomas.length>1){ const v=tomas.filter(x=>x!==mejor).reduce((a,b)=>b.p<a.p?b:a); if(v.p<mejor.p) margen=v; }
+  return {lsKey, cumpl:stats.cumpl, dias:fechas.map(k=>PLAN_TOMAS.some(t=>logsMap[k]?.[t])), mejor, margen};
 }
 
 // ── Vista de SEGUIMIENTO: calendario de cumplimiento por comida + gráficas ────
