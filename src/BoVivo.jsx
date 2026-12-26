@@ -3,9 +3,9 @@
 //   · tamaños pequeños, `quieto` o movimiento reducido: un dibujo fijo, sin gasto
 //   · fuera de la pantalla, o debajo de un juego abierto: en pausa
 //   · `girable`: se le da vueltas con el dedo (y si son muchas, se marea)
-//   · `gesto`: lo hace al aparecer y lo repite; `toque`: un gesto en cada toque
+//   · `gesto`: lo hace al aparecer y lo repite; "a,b" los encadena; `toque`: un gesto en cada toque
 import React, { useEffect, useRef } from "react";
-import { crearBo } from "./boBola.js";
+import { GESTOS_BO, crearBo } from "./boBola.js";
 
 const HOY = () => new Date().toDateString();
 const CLAVE = "gbh:bo_gira";
@@ -35,11 +35,8 @@ export function BoVivo({ estado = "feliz", equipados = [], lana, size = 200, qui
       ? new IntersectionObserver(l => { visto = l[l.length - 1].isIntersecting; decide(); }) : null;
     window.addEventListener("gbh:bos", decide);
     if (ojo) ojo.observe(caja.current);
-    let t = 0, veces = 0;
-    if (gesto) {
-      const repite = () => { bo.gesto(gesto); if (++veces < 4) t = setTimeout(repite, 3400); };
-      t = setTimeout(repite, 250);
-    } else if (saluda) t = setTimeout(() => {
+    let t = 0;
+    if (saluda && !gesto) t = setTimeout(() => {
       // Solo si se ve: con un aviso encima, se guarda para la próxima.
       const c = caja.current; if (!c || e.arrastrado || document.hidden) return;
       const r = c.getBoundingClientRect(), arriba = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
@@ -50,7 +47,22 @@ export function BoVivo({ estado = "feliz", equipados = [], lana, size = 200, qui
       bo.impulso(8.5); t = setTimeout(() => bo.gesto("saluda"), 1500);     // enseña que se le puede dar la vuelta
     }, 1600);
     return () => { clearTimeout(t); window.removeEventListener("gbh:bos", decide); if (ojo) ojo.disconnect(); bo.para(); e.bo = null; };
-  }, [fijo, gesto]);
+  }, [fijo]);
+
+  // Los gestos de una escena, uno detrás de otro; el último se repite dos veces más.
+  useEffect(() => {
+    if (!gesto || fijo) return;
+    const lista = gesto.split(",");
+    let i = 0, t = 0;
+    const sigue = () => {
+      if (!e.bo) return;
+      const g = lista[Math.min(i, lista.length - 1)];
+      e.bo.gesto(g);
+      if (++i < lista.length + 2) t = setTimeout(sigue, (GESTOS_BO[g]?.t || 3) * 1000 + 350);
+    };
+    t = setTimeout(sigue, 200);
+    return () => clearTimeout(t);
+  }, [gesto, fijo]);
 
   useEffect(() => { if (e.bo && e.estado !== estado) { e.estado = estado; e.bo.estado(estado); } }, [estado]);
   useEffect(() => { if (e.bo && e.lana !== lana) { e.lana = lana; e.bo.color(lana); if (girable && !fijo) e.bo.gesto("tocado"); } }, [lana]);

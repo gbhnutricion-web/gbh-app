@@ -125,7 +125,7 @@ export function RenovarObjetivo({ datos, perfil, entSabido, lang, bo, directo, o
   let cuerpo;
   if (paso === "aviso") cuerpo = <>
     {bo ? <div style={{ position: "relative", width: 132, margin: "0 auto" }}>
-      <Sheep estado="feliz" equipados={bo.equipados} color={bo.color} size={132} />
+      <Sheep estado="feliz" equipados={bo.equipados} color={bo.color} size={132} gesto={datos.motivo === "meta_lograda" ? "trofeo,baila" : "piensa,puno"} />
       <span aria-hidden="true" style={{ position: "absolute", right: -14, bottom: 4, width: 46, height: 46, borderRadius: 23, background: T.wh, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 25, lineHeight: 1 }}>{tx.icono}</span>
     </div> : <div aria-hidden="true" style={{ fontSize: 48, lineHeight: 1 }}>{tx.icono}</div>}
     <h2 id="renovar-titulo" style={h2}>{tx.titulo}</h2>
@@ -161,7 +161,8 @@ export function RenovarObjetivo({ datos, perfil, entSabido, lang, bo, directo, o
     {salir}
   </>;
   else cuerpo = r ? <>
-    <div aria-hidden="true" style={{ fontSize: 44, lineHeight: 1 }}>{igual ? "👌" : "✨"}</div>
+    {bo ? <Sheep estado="feliz" equipados={bo.equipados} color={bo.color} size={120} gesto={igual ? "guino" : "celebra,baila"} />
+      : <div aria-hidden="true" style={{ fontSize: 44, lineHeight: 1 }}>{igual ? "👌" : "✨"}</div>}
     <h2 id="renovar-titulo" ref={tit} tabIndex={-1} style={h2}>{igual ? (en ? "Your calories are still right" : "Tus calorías siguen siendo las buenas") : (en ? "Your new calories" : "Tus nuevas calorías")}</h2>
     <div data-kcal-nuevas={despues} style={{ fontFamily: "'Nunito',sans-serif", fontWeight: 900, fontSize: 46, lineHeight: 1.1, color: T.g2 }}>{miles(despues, en)} <span style={{ fontSize: 18, color: T.t2 }}>kcal</span></div>
     <p style={{ ...parrafo, margin: "6px 0 16px" }}>

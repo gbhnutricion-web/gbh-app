@@ -77,6 +77,7 @@ import { leerObjetivo } from "./AvisoPeso.jsx";
 import { RenovarObjetivo, textosCaduco } from "./RenovarObjetivo.jsx";                // objetivo desfasado: se renueva en un minuto (24-dic-2026)
 import { EligePlazo } from "./EligePlazo.jsx";
 import { BoVivo } from "./BoVivo.jsx";                                       // Bo articulado (26-dic-2026)
+import { Cuenta, FONDO_ESCENA, MisionEscena, RachaEscena } from "./EscenaBo.jsx"; // celebraciones con Bo (26-dic-2026)
 import { Cofre3D, Moneda3D } from "./Volumen.jsx";                            // volumen sin librerías (26-dic-2026)
 import { PLAZO_ANTIGUO, llegaEnPlazo, pidePlazo, plazoValido, textoKg, textoPlazo } from "./plazoObjetivo.js";
 import { claveVisto, metaNoVale, objetivoCaduco, pesoMinimoSano, sePuedePreguntar } from "./objetivoCaduco.js";
@@ -856,6 +857,38 @@ export const SFX = {
     this._tone(1319,"sine",0.14,0.20,0.16);
     this._tone(1568,"sine",0.10,0.18,0.26);
     this._noise(0.06,1600,0.15,0.10);
+  },
+  // Escena de racha: chispa, llama que prende, número que salta y día marcado.
+  // Los retrasos siguen las fases de RachaEscena (0,7 s y 1,5 s). Más racha, más notas.
+  racha(n=1){
+    this._tone(196,"triangle",0.16,0.10,0.12);
+    this._tone(233,"triangle",0.16,0.10,0.38);
+    this._noise(0.35,700,0.16,0.68);
+    const esc=n>=100?[523,659,784,988,1319]:n>=30?[523,659,784,1175]:n>=7?[523,659,880]:[523,784];
+    esc.forEach((f,i)=>this._tone(f,"triangle",0.16,0.17,0.72+i*0.09));
+    this._tone(esc[esc.length-1],"sine",0.55,0.18,0.72+esc.length*0.09);
+    this._tone(1047,"sine",0.09,0.16,1.52);
+    this._tone(1568,"sine",0.26,0.16,1.62);
+  },
+  // Escena del día perfecto: barra llena (0,5 s), cofre (1,6 s) y gemas contando.
+  misiones(){
+    [523,587,659,784].forEach((f,i)=>this._tone(f,"triangle",0.12,0.15,0.1+i*0.13));
+    this._noise(0.14,600,0.14,1.58);
+    [659,784,1047].forEach((f,i)=>this._tone(f,"triangle",0.22,0.17,1.62+i*0.1));
+    for(let i=0;i<6;i++) this._tone(1319+i*131,"sine",0.06,0.09,1.95+i*0.08);
+  },
+  // Cofre: tres sacudidas, tapa (1 s) y gemas contando (2 s).
+  cofre(){
+    [0.05,0.38,0.7].forEach(d=>this._noise(0.07,420,0.16,d));
+    this._noise(0.16,650,0.18,0.98);
+    [392,523,784].forEach((f,i)=>this._tone(f,"triangle",0.26,0.18,1.02+i*0.1));
+    for(let i=0;i<7;i++) this._tone(1175+i*131,"sine",0.06,0.09,2.05+i*0.08);
+    this._tone(1568,"sine",0.4,0.15,2.65);
+  },
+  // Burbuja corta: algo ha aparecido.
+  pop(){
+    this._tone(420,"sine",0.05,0.14,0);
+    this._tone(840,"sine",0.09,0.12,0.04);
   },
   // Celebración de racha — fanfare ascendente con acorde final
   streakCelebration(){
@@ -3779,161 +3812,14 @@ function MascotaCelebracion({color, equipados, size=88, gesto="celebra", style={
   );
 }
 
-function StreakOverlay({active, streak, boColor, boEquipados, boNombre}){
-  // Sin hooks en este componente (el useLang que había vivía TRAS el early
-  // return: 0→1 hooks al activarse, crash de React justo en la celebración,
-  // capturado por el ErrorBoundary → en el móvil el overlay nunca aparecía).
-  if(!active) return null;
-  const lang = lsGet("gbh:lang","es");
-
-  // Llama SVG animada
-  const Flame = ({size=80, glow=false})=>(
-    <svg width={size} height={size*1.3} viewBox="0 0 40 52" style={{
-      filter:glow?`drop-shadow(0 0 12px ${T.llama2}) drop-shadow(0 0 24px ${T.llama4})`:`drop-shadow(0 0 6px ${T.llama2})`,
-    }}>
-      <path d="M20 50 C8 50 4 40 4 32 C4 20 12 16 12 8 C12 8 14 14 16 16 C16 8 20 2 20 2 C20 2 24 12 26 14 C28 10 28 6 28 6 C28 6 36 16 36 28 C36 40 32 50 20 50 Z"
-        fill="url(#flameGrad)" style={{animation:"flameDance 0.4s ease-in-out infinite alternate"}}/>
-      {/* núcleo brillante */}
-      <path d="M20 46 C14 46 12 40 12 34 C12 28 16 24 18 20 C18 26 22 28 24 30 C26 26 25 22 25 22 C28 26 30 32 30 36 C30 42 26 46 20 46 Z"
-        fill="url(#innerGrad)" opacity="0.9"/>
-      <defs>
-        <radialGradient id="flameGrad" cx="50%" cy="80%">
-          <stop offset="0%"  stopColor={T.llama1}/>
-          <stop offset="40%" stopColor={T.llama2}/>
-          <stop offset="100%"stopColor={T.llama3}/>
-        </radialGradient>
-        <radialGradient id="innerGrad" cx="50%" cy="70%">
-          <stop offset="0%"  stopColor={T.wh} stopOpacity="0.9"/>
-          <stop offset="60%" stopColor={T.llama1} stopOpacity="0.7"/>
-          <stop offset="100%"stopColor={T.llama2} stopOpacity="0"/>
-        </radialGradient>
-      </defs>
-    </svg>
-  );
-
-  return(
-    <div style={{
-      position:"fixed",inset:0,zIndex:10000,
-      background:"radial-gradient(ellipse at 50% 60%, #1A0A00 0%, #000 100%)",
-      display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",
-      animation:"fadeInOut 5s ease forwards",pointerEvents:"none",
-      overflow:"hidden",
-    }}>
-      <style>{`
-        @keyframes sheepEntrance{
-          0%{transform:translateX(-140px);opacity:0}
-          30%{transform:translateX(0px);opacity:1}
-          60%{transform:translateX(0px)}
-          80%{transform:translateX(-8px)}
-          100%{transform:translateX(0px)}
-        }
-        @keyframes flameGrow{
-          0%{transform:scale(0.6);opacity:0.6}
-          40%{transform:scale(1.1);opacity:1}
-          70%{transform:scale(1.3);opacity:1}
-          100%{transform:scale(1.2);opacity:1}
-        }
-        @keyframes flameDance{
-          0%{d:path("M20 50 C8 50 4 40 4 32 C4 20 12 16 12 8 C12 8 14 14 16 16 C16 8 20 2 20 2 C20 2 24 12 26 14 C28 10 28 6 28 6 C28 6 36 16 36 28 C36 40 32 50 20 50 Z")}
-          100%{d:path("M20 50 C9 50 5 39 5 31 C5 21 13 15 11 7 C11 7 15 13 17 15 C15 9 21 1 21 1 C21 1 25 11 27 15 C29 9 27 7 27 7 C27 7 37 17 37 29 C37 41 31 50 20 50 Z")}
-        }
-        @keyframes streakNumPop{
-          0%{transform:scale(0);opacity:0}
-          60%{transform:scale(1.3);opacity:1}
-          80%{transform:scale(0.95)}
-          100%{transform:scale(1);opacity:1}
-        }
-        @keyframes sparklePop{
-          0%{transform:scale(0) rotate(0deg);opacity:0}
-          50%{transform:scale(1.2) rotate(180deg);opacity:1}
-          100%{transform:scale(0.8) rotate(360deg);opacity:0.7}
-        }
-      `}</style>
-
-      {/* Destellos de fondo */}
-      {[...Array(12)].map((_,i)=>(
-        <div key={i} style={{
-          position:"absolute",
-          left:`${10+i*7}%`,top:`${20+Math.sin(i)*30}%`,
-          fontSize:[14,18,12,20,16][i%5],
-          animation:`sparklePop ${0.6+i*0.15}s ${0.3+i*0.1}s ease both`,
-          pointerEvents:"none",
-        }}>
-          {["✨","⭐","🌟","💫","✨"][i%5]}
-        </div>
-      ))}
-
-      {/* Escena principal */}
-      <div style={{display:"flex",alignItems:"flex-end",justifyContent:"center",gap:16,marginBottom:20}}>
-
-        {/* La oveja DEL PACIENTE entra en escena. Tras la entrada, su propia
-            animación de estado "feliz" (bounce infinito de Sheep) toma el relevo
-            — el antiguo sheepBounce del wrapper sobraba y hacía doble rebote. */}
-        <div style={{
-          animation:"sheepEntrance 1.2s ease-out forwards",
-          transformOrigin:"bottom center",
-        }}>
-          <MascotaCelebracion color={boColor} equipados={boEquipados} size={150}/>
-        </div>
-
-        {/* Llama que crece */}
-        <div style={{
-          animation:"flameGrow 1.4s 0.6s cubic-bezier(0.34,1.56,0.64,1) both",
-          transformOrigin:"bottom center",
-        }}>
-          <Flame size={84} glow/>
-        </div>
-
-      </div>
-
-      {/* Número de racha */}
-      <div style={{
-        display:"flex",alignItems:"center",gap:12,
-        animation:"streakNumPop 0.6s 1.8s cubic-bezier(0.34,1.56,0.64,1) both",
-      }}>
-        <div style={{fontFamily:"'Nunito',sans-serif"}}>
-          <div style={{fontSize:88,fontWeight:900,color:T.llamaGlow,lineHeight:1,
-            textShadow:"0 0 30px rgba(255,100,0,0.8), 0 4px 0 rgba(0,0,0,0.6)"}}>
-            {streak}
-          </div>
-        </div>
-      </div>
-
-      {/* Texto */}
-      <div style={{
-        marginTop:12,textAlign:"center",
-        animation:"scaleIn 0.5s 2.2s both",
-      }}>
-        <div style={{fontSize:22,fontWeight:900,color:T.t1,fontFamily:"'Nunito',sans-serif",
-          letterSpacing:"0.04em",marginBottom:4}}>
-          {lang==="en"
-            ? `${streak} day${streak!==1?"s":""} on fire!`
-            : `¡${streak} día${streak!==1?"s":""} de racha!`}
-        </div>
-        <div style={{fontSize:14,color:"rgba(255,180,100,0.8)",fontFamily:"'DM Sans',sans-serif"}}>
-          {lang==="en"
-            ? `${boNombre||"Your sheep"} is proud of you 🐑`
-            : `${boNombre||"Tu oveja"} está orgullosa de ti 🐑`}
-        </div>
-      </div>
-
-    </div>
-  );
+// Escenas a pantalla completa (EscenaBo.jsx). Sin hooks aquí: se montan enteras al
+// activarse, y así ningún hook queda detrás de un `return null`.
+function StreakOverlay({active, streak, logs, profile, lang, boColor, boEquipados, boNombre, onFin}){
+  return active?<RachaEscena n={streak} marcaHoy={active==="hoy"} logs={logs} profile={profile} lang={lang}
+    bo={{color:boColor||"blanca",equipados:boEquipados||[]}} nombre={boNombre} onFin={onFin}/>:null;
 }
-
-// ─── All-missions overlay ─────────────────────────────────────────────────────
-function MissionsOverlay({active, boColor, boEquipados}){
-  if(!active)return null;
-  return(
-    <div style={{position:"fixed",inset:0,zIndex:10000,background:"#000",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",animation:"fadeInOut 2.8s ease forwards",pointerEvents:"none"}}>
-      <div style={{animation:"scaleIn 0.5s cubic-bezier(0.34,1.56,0.64,1)"}}><MascotaCelebracion gesto="baila" color={boColor} equipados={boEquipados} size={190}/></div>
-      <div style={{fontSize:32,fontWeight:900,color:T.au1,fontFamily:"'Nunito',sans-serif",marginTop:14,animation:"scaleIn 0.5s 0.15s cubic-bezier(0.34,1.56,0.64,1) both",textAlign:"center"}}>{tx("¡Día Perfecto!")}</div>
-      <div style={{fontSize:42,fontWeight:900,color:T.moneda,fontFamily:"'Nunito',sans-serif",marginTop:8,animation:"scaleIn 0.6s 0.35s cubic-bezier(0.34,1.56,0.64,1) both",display:"flex",alignItems:"center",gap:10}}>
-        <span>+10 💎</span>
-      </div>
-      <div style={{marginTop:16,fontSize:15,color:"rgba(255,255,255,0.55)",fontFamily:"'DM Sans',sans-serif",animation:"scaleIn 0.5s 0.55s ease both"}}>{tx("Todas las misiones completadas")}</div>
-    </div>
-  );
+function MissionsOverlay({active, lang, boColor, boEquipados, onFin}){
+  return active?<MisionEscena lang={lang} bo={{color:boColor||"blanca",equipados:boEquipados||[]}} onFin={onFin}/>:null;
 }
 
 // ─── Confetti ─────────────────────────────────────────────────────────────────
@@ -4037,12 +3923,12 @@ const pausasEnTrimestre = (hist,k)=> (Array.isArray(hist)?hist:[]).filter(p=>p&&
 // el escudo SE VE (🛡️, no es un fallo), la pausa SE VE (🏖️, tampoco), y el día
 // en curso sin registrar es un hueco NEUTRO — un día en curso no es un fallo, y
 // un día pasado sin registrar tampoco se pinta de rojo ni con aspa: hueco vacío.
-function FilaSemanaRacha({logs, profile, streak, lang, onElegirMeta}){
+// Los 7 días de esta semana, de lunes a domingo, con lo que pasó en cada uno.
+export const diasSemana=(logs, profile)=>{
   const hoy=new Date(); hoy.setHours(12,0,0,0);
   const lunes=new Date(hoy); lunes.setDate(hoy.getDate()-((hoy.getDay()+6)%7));
   const hoyKey=toKey();
-  const meta=profile?.meta_racha||0;
-  const dias=Array.from({length:7},(_,i)=>{
+  return Array.from({length:7},(_,i)=>{
     const d=new Date(lunes); d.setDate(lunes.getDate()+i);
     const k=toKey(d);
     const reg=!!(logs||[]).find(l=>l.date===k&&l.diet);
@@ -4050,6 +3936,10 @@ function FilaSemanaRacha({logs, profile, streak, lang, onElegirMeta}){
     const pausa=pausaCubre(profile,k);
     return {k,lbl:WLABELS[i],reg,escudo,pausa,esHoy:k===hoyKey,futuro:k>hoyKey};
   });
+};
+function FilaSemanaRacha({logs, profile, streak, lang, onElegirMeta}){
+  const meta=profile?.meta_racha||0;
+  const dias=diasSemana(logs,profile);
   return(
     <Card style={{padding:"12px 16px 11px",marginBottom:12}}>
       <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:9}}>
@@ -4101,13 +3991,13 @@ function FilaSemanaRacha({logs, profile, streak, lang, onElegirMeta}){
 // meta no pasa NADA (ni mensaje, ni penalización): el compromiso motiva por
 // haberlo declarado, no por el castigo.
 const METAS_RACHA=[7,14,30,50];
-function MetaRachaSelector({streak, metaActual, lang, onElegir, onCerrar}){
+function MetaRachaSelector({streak, metaActual, boColor, boEquipados, lang, onElegir, onCerrar}){
   return(
     <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.78)",zIndex:2500,display:"flex",alignItems:"flex-start",justifyContent:"center",overflowY:"auto",padding:"calc(14px + env(safe-area-inset-top, 0px)) 24px 24px"}}><Atras cerrar={onCerrar}/>
       <div style={{width:"100%",maxWidth:360,background:"linear-gradient(180deg,#1d3a14,#142a0e)",
         border:`2.5px solid ${T.au1}`,borderRadius:24,padding:"26px 22px 20px",textAlign:"center",
         boxShadow:"0 12px 44px rgba(0,0,0,0.6)",animation:REDUCED_MOTION()?"none":"popIn 0.25s ease"}}>
-        <div style={{fontSize:46,marginBottom:8}}>🎯</div>
+        <MascotaCelebracion gesto="piensa,puno" color={boColor} equipados={boEquipados} size={124} style={{margin:"0 auto 10px"}}/>
         <div style={{fontWeight:900,fontSize:18,color:T.au1,fontFamily:"'Nunito',sans-serif",marginBottom:8}}>
           {jt(lang,"metaPregunta")}
         </div>
@@ -4145,8 +4035,7 @@ function MetaLogradaOverlay({meta, boColor, boEquipados, lang, onElegir, onCerra
       <div style={{width:"100%",maxWidth:360,background:"linear-gradient(180deg,#1d3a14,#142a0e)",
         border:`2.5px solid ${T.au1}`,borderRadius:24,padding:"24px 22px 20px",textAlign:"center",
         boxShadow:"0 12px 44px rgba(0,0,0,0.6)",animation:REDUCED_MOTION()?"none":"popIn 0.3s cubic-bezier(0.34,1.56,0.64,1)"}}>
-        <MascotaCelebracion color={boColor} equipados={boEquipados} size={140} style={{margin:"0 auto 4px"}}/>
-        <div style={{fontSize:34,lineHeight:1,marginBottom:6}}>🏆</div>
+        <MascotaCelebracion gesto="trofeo,baila" color={boColor} equipados={boEquipados} size={150} style={{margin:"0 auto 10px"}}/>
         <div style={{fontWeight:900,fontSize:19,color:T.au1,fontFamily:"'Nunito',sans-serif",marginBottom:6}}>
           {jt(lang,"metaLograda",{n:meta})}
         </div>
@@ -4339,7 +4228,7 @@ function LevelUpOverlay({active,level,reward,patientName,streak,lang,boColor,boE
           filter:isMilestone?"drop-shadow(0 0 24px rgba(255,215,0,0.6))":"none",
           marginBottom:14,display:"flex",flexDirection:"column",alignItems:"center",
         }}>
-          <MascotaCelebracion color={boColor} equipados={boEquipados} size={170} style={{margin:"0 auto 6px"}}/>
+          <MascotaCelebracion gesto={level===500||isMilestone?"apoteosis":"flexiona"} color={boColor} equipados={boEquipados} size={window.innerHeight<620?116:170} style={{margin:window.innerHeight<620?"14px auto 4px":"0 auto 6px"}}/>
           <Moneda3D size={isMilestone?104:84} quieta={REDUCED_MOTION()}>{icon}</Moneda3D>
         </div>
 
@@ -5272,7 +5161,7 @@ function StreakChest({streak, onOpen, alreadyOpened}){
 }
 
 // ─── ChestOpenModal — animación de apertura del cofre ────────────────────────
-function ChestOpenModal({streak, onClose, onCollect, onGoHome}){
+function ChestOpenModal({streak, bo, onClose, onCollect, onGoHome}){
   const [phase, setPhase] = useState("shake"); // shake | open | reward
   // Recompensa aleatoria basada en racha
   // Se sortea UNA vez: antes salía en cada pintado y lo enseñado podía no ser lo recogido.
@@ -5293,7 +5182,8 @@ function ChestOpenModal({streak, onClose, onCollect, onGoHome}){
   const chestColor = streak>=30?"#F2B632":streak>=14?"#C0C0C0":"#CD7F32";
 
   return(
-    <div className="centro-col" style={{position:"fixed",inset:0,zIndex:11000,background:"#000",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:24}}><Atras cerrar={()=>{ if(phase==="reward"){ onCollect(rewards.xp,rewards.gems); onClose(); } }}/>
+    <div className="centro-col" style={{position:"fixed",inset:0,zIndex:11000,background:FONDO_ESCENA,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:24}}><Atras cerrar={()=>{ if(phase==="reward"){ onCollect(rewards.xp,rewards.gems); onClose(); } }}/>
+      <div style={{marginBottom:18}}><MascotaCelebracion gesto={phase==="shake"?"espera":phase==="open"?"sorpresa":"celebra,baila"} color={bo?.color} equipados={bo?.equipados} size={136}/></div>
       {phase!=="reward"&&(
         <>
           <div style={{fontSize:13,color:"rgba(255,255,255,0.5)",textTransform:"uppercase",letterSpacing:"0.15em",marginBottom:24,fontFamily:"'DM Sans',sans-serif"}}>{tx(streak>=30?"Cofre de Oro":streak>=14?"Cofre de Plata":"Cofre de Bronce")}</div>
@@ -5309,12 +5199,12 @@ function ChestOpenModal({streak, onClose, onCollect, onGoHome}){
           )}
           <div style={{display:"flex",justifyContent:"center",gap:20,marginBottom:32}}>
             <div style={{textAlign:"center"}}>
-              <div style={{fontSize:56,fontWeight:900,color:T.xp,lineHeight:1}}>+{rewards.xp}</div>
+              <div style={{fontSize:56,fontWeight:900,color:T.xp,lineHeight:1}}>+<Cuenta hasta={rewards.xp}/></div>
               <div style={{fontSize:14,color:"rgba(255,255,255,0.5)",fontFamily:"'DM Sans',sans-serif"}}>XP ⚡</div>
             </div>
             <div style={{width:2,background:"rgba(255,255,255,0.1)",borderRadius:2}}/>
             <div style={{textAlign:"center"}}>
-              <div style={{fontSize:56,fontWeight:900,color:T.au1,lineHeight:1}}>+{rewards.gems}</div>
+              <div style={{fontSize:56,fontWeight:900,color:T.au1,lineHeight:1}}>+<Cuenta hasta={rewards.gems}/></div>
               <div style={{fontSize:14,color:"rgba(255,255,255,0.5)",fontFamily:"'DM Sans',sans-serif"}}>{tx("Gemas 💎")}</div>
             </div>
           </div>
@@ -6718,10 +6608,17 @@ export function GBHApp(){
   const [streakAnimN, setStreakAnimN]  = useState(null);    // nº que muestra la celebración
   const chipTapsRef=useRef({n:0,t:null});                   // triple toque del chip 🔥
   const [missionsAnim,setMissionsAnim] = useState(false);
+  const perfectoTrasRacha=useRef(false);                    // día perfecto en espera de que acabe la racha
   const [floatItems,  setFloatItems]   = useState([]);
   const [levelUpAnim, setLevelUpAnim]  = useState(false);
   const [levelUpNum,  setLevelUpNum]   = useState(1);
   const [levelUpRew,  setLevelUpRew]   = useState(null);
+  const verNivel=levelUpAnim&&!streakAnim&&!missionsAnim;   // el nivel espera a que acaben las otras escenas
+  useEffect(()=>{
+    if(!verNivel) return;
+    const id=setTimeout(()=>setLevelUpAnim(false),3600);
+    return ()=>clearTimeout(id);
+  },[verNivel]);
   const [rewardsOpen, setRewardsOpen]  = useState(false);
   const prevLvRef = useRef(null);
   const tapRef=useRef(null);
@@ -9056,7 +8953,6 @@ export function GBHApp(){
       const cruzaDecena = Math.floor(newLv.l/10) > Math.floor(oldLv.l/10);
       if(cruzaDecena){
         setLevelUpNum(newLv.l); setLevelUpRew(rew); setLevelUpAnim(true);
-        setTimeout(()=>setLevelUpAnim(false),3600);
       } else {
         showT({icon:"⚡",
                title:lang==="en"?`Level ${newLv.l}`:`Nivel ${newLv.l}`,
@@ -9146,7 +9042,6 @@ export function GBHApp(){
     // el toque no puede quedar mudo (parecía que "las animaciones no cargan").
     if(was){ sfx("tap"); haptic("toma"); return; }
     const nl={...base,[key]:true};setTLog(nl);
-    if(key==="diet") sfx("complete"); else sfx("missionDone");
     // Háptica proporcional al hito (Tarea A): la dieta dispara la celebración
     // de racha → patrón largo; el resto de misiones, doble pulso. Estamos
     // dentro del gesto del usuario (tap en la misión o en la última toma), y
@@ -9161,13 +9056,13 @@ export function GBHApp(){
     // toca la red) y no al cerrar el registro de tomas. Ahora el overlay se
     // enciende dentro del gesto y la persistencia ocurre después, sin poder
     // cancelarlo.
-    if(key==="diet"){sfx("streakCelebration");setStreakAnimN(streak+1);setStreakAnim(true);setTimeout(()=>setStreakAnim(false),5000);}
+    if(key==="diet"){sfx("racha",streak+1);setStreakAnimN(streak+1);setStreakAnim("hoy");}
     const wasAllDone=base.diet&&base.steps&&base.hydration&&base.sleep;
     const todoHecho=nl.diet&&nl.steps&&nl.hydration&&nl.sleep&&!wasAllDone;
     if(todoHecho){
-      sfx("confetti");
-      setTimeout(()=>{setMissionsAnim(true);setTimeout(()=>setMissionsAnim(false),2800);},key==="diet"?2700:0);
-    }
+      if(key==="diet") perfectoTrasRacha.current=true;       // una escena detrás de otra, nunca a la vez
+      else {sfx("misiones");setMissionsAnim(true);}
+    } else if(key!=="diet") sfx("missionDone");
     // Persistencia y recompensas: van detrás y en try/catch, para que un fallo
     // de red no pueda volver a tumbar la parte visible. El día ya está en
     // localStorage y las escrituras fallidas quedan en la cola offline.
@@ -11332,10 +11227,11 @@ export function GBHApp(){
       {tab==="receta"&&recipeView!=="menu"&&<Atras nivel={NIVEL_VISTA} cerrar={volverEnRecetas}/>}
       {tab==="receta"&&recipeView==="completo"&&(completoCat||busqResults!==null)&&<Atras nivel={NIVEL_DETALLE} cerrar={volverEnRecetas}/>}
       {tutoPaso&&<Atras cerrar={()=>{}}/>}
-      <StreakOverlay active={streakAnim} streak={streakAnimN??(streak+1)} boColor={boColor} boEquipados={boEquipados} boNombre={boNombre}/>
-      <MissionsOverlay active={missionsAnim} boColor={boColor} boEquipados={boEquipados}/>
+      <StreakOverlay active={streakAnim} streak={streakAnimN??(streak+1)} logs={logs} profile={profile} lang={lang} boColor={boColor} boEquipados={boEquipados} boNombre={boNombre}
+        onFin={()=>{setStreakAnim(false);if(perfectoTrasRacha.current){perfectoTrasRacha.current=false;sfx("misiones");setMissionsAnim(true);}}}/>
+      <MissionsOverlay active={missionsAnim} lang={lang} boColor={boColor} boEquipados={boEquipados} onFin={()=>setMissionsAnim(false)}/>
       {floatItems.length>0&&<FloatReward items={floatItems}/>}
-      <LevelUpOverlay active={levelUpAnim} level={levelUpNum} reward={levelUpRew} patientName={profile?.name||""} streak={streak} lang={lang} boColor={boColor} boEquipados={boEquipados} onClose={()=>setLevelUpAnim(false)}/>
+      <LevelUpOverlay active={verNivel} level={levelUpNum} reward={levelUpRew} patientName={profile?.name||""} streak={streak} lang={lang} boColor={boColor} boEquipados={boEquipados} onClose={()=>setLevelUpAnim(false)}/>
       {rewardsOpen&&<RewardsModal onClose={()=>setRewardsOpen(false)} currentLevel={lv.l}/>}
       {/* ── Burbuja flotante desafíos ────────────────────────────────────── */}
       {/* ── Modal Desafíos Semanales ─────────────────────────────────────── */}
@@ -11442,7 +11338,7 @@ export function GBHApp(){
       })()}
 
       {showQuiz&&<React.Suspense fallback={null}><QuizModal onClose={()=>setShowQuiz(false)} onComplete={onQuizComplete} todayKey={toKey()} lang={lang} onGoHome={()=>{setShowQuiz(false);setTab("home");}}/></React.Suspense>}
-      {showChest&&<ChestOpenModal streak={streak} onClose={()=>setShowChest(false)} onCollect={onChestCollect} onGoHome={()=>{setShowChest(false);setTab("home");}}/>}
+      {showChest&&<ChestOpenModal streak={streak} bo={{color:boColor,equipados:boEquipados}} onClose={()=>setShowChest(false)} onCollect={onChestCollect} onGoHome={()=>{setShowChest(false);setTab("home");}}/>}
       {/* ── 🐑 Zona de juego + Personalización de Bo ── */}
       {/* ── Tour guiado con Bo (Fase B): spotlight sobre acciones reales ── */}
       {tutoPaso&&tutoPaso!=='B9_cierre'&&(()=>{
@@ -11613,7 +11509,7 @@ export function GBHApp(){
           </Card>
         </div>
       )}
-      {showWeekChest&&<ChestOpenModal streak={7} onClose={()=>setShowWeekChest(false)} onCollect={onWeekChestCollect} onGoHome={()=>{setShowWeekChest(false);setTab("home");}}/>}
+      {showWeekChest&&<ChestOpenModal streak={7} bo={{color:boColor,equipados:boEquipados}} onClose={()=>setShowWeekChest(false)} onCollect={onWeekChestCollect} onGoHome={()=>{setShowWeekChest(false);setTab("home");}}/>}
       {showRuleta&&<RuletaModal
         onClose={()=>{
           const todayKey=toKey();
@@ -11926,9 +11822,8 @@ export function GBHApp(){
                 r.t=setTimeout(()=>{
                   const n=r.n; r.n=0; r.t=null;
                   if(n>=3){ // triple toque: presume de racha (y sirve para VER la celebración)
-                    sfx("streakCelebration"); haptic("celebracion");
-                    setStreakAnimN(Math.max(1,streak)); setStreakAnim(true);
-                    setTimeout(()=>setStreakAnim(false),5000);
+                    sfx("racha",Math.max(1,streak)); haptic("celebracion");
+                    setStreakAnimN(Math.max(1,streak)); setStreakAnim("ver");
                   } else { sfx("tap"); setMetaAsk(true); }
                 },350);
               }} style={{cursor:"pointer"}}
@@ -12084,7 +11979,7 @@ export function GBHApp(){
           </div>
 
           <WeeklyXPGoal logs={logs} xp={xp}/>
-          <WeekPath logs={logs} onOpenChest={()=>{ sfx("chest"); setShowWeekChest(true); }}/>
+          <WeekPath logs={logs} onOpenChest={()=>{ sfx("cofre"); setShowWeekChest(true); }}/>
           {/* Tarjeta del lunes (espejo semanal): resumen lunes-domingo anterior.
               Se auto-oculta si no toca, si se descartó esta semana o si la
               semana pasada quedó en silencio. */}
@@ -13169,7 +13064,7 @@ export function GBHApp(){
           </div>
         )}
         {metaAsk&&!avisoNuevoPlan&&!avisoRegistro&&!avisoSupl&&!avisoTrial&&!hitoCard&&!avisoVictoria&&!avisoRacha&&(
-          <MetaRachaSelector streak={streak} metaActual={profile?.meta_racha||0} lang={lang}
+          <MetaRachaSelector streak={streak} metaActual={profile?.meta_racha||0} boColor={boColor} boEquipados={boEquipados} lang={lang}
             onElegir={elegirMeta} onCerrar={()=>{sfx("tap");setMetaAsk(false);}}/>
         )}
         {metaLograda&&!metaAsk&&!avisoNuevoPlan&&!avisoRegistro&&!avisoSupl&&!avisoTrial&&!hitoCard&&!avisoVictoria&&!avisoRacha&&(
@@ -13184,7 +13079,7 @@ export function GBHApp(){
         {caducoInicio&&!consejo&&<RenovarObjetivo datos={caducoInicio.datos} perfil={caducoInicio.perfil} entSabido={entrenosSabidos(profile.id)} lang={lang} bo={{equipados:boEquipados,color:boColor}}
           onListo={renovarCaduco} onNo={cerrarCaduco} onCalculadora={()=>{ cerrarCaduco(); setMedidasVista("peso"); irA("objetivo"); }}/>}
         {consejo&&<ConsejoBo consejo={consejo} lang={lang} bo={{equipados:boEquipados,color:boColor}} onIr={irDesdeConsejo} onCerrar={cerrarConsejo}/>}
-        {tab==="plan"&&<div data-tuto="plan-zona" style={{scrollMarginTop:56,paddingBottom:tutoPaso&&/^B[34]_/.test(tutoPaso)?200:0}}><React.Suspense fallback={<div style={{minHeight:240}}/>}><PlanTab onSupl={()=>setSuplAbierta(true)} profile={profile} lang={lang} hoyKey={hoyKey} setProfile={setProfile} savedRecipes={savedRecipes} setSavedRecipes={setSavedRecipes} descartadas={descartadas} setDescartadas={setDescartadas} showT={showT} sfx={sfx} t={t} setTab={irA} onMealRegistered={onMealRegistered} vistaInicial={planVista} onVistaConsumida={()=>setPlanVista(null)} onTutoEvent={tutoEvento}/></React.Suspense></div>}
+        {tab==="plan"&&<div data-tuto="plan-zona" style={{scrollMarginTop:56,paddingBottom:tutoPaso&&/^B[34]_/.test(tutoPaso)?200:0}}><React.Suspense fallback={<div style={{minHeight:240}}/>}><PlanTab bo={{equipados:boEquipados,color:boColor}} onSupl={()=>setSuplAbierta(true)} profile={profile} lang={lang} hoyKey={hoyKey} setProfile={setProfile} savedRecipes={savedRecipes} setSavedRecipes={setSavedRecipes} descartadas={descartadas} setDescartadas={setDescartadas} showT={showT} sfx={sfx} t={t} setTab={irA} onMealRegistered={onMealRegistered} vistaInicial={planVista} onVistaConsumida={()=>setPlanVista(null)} onTutoEvent={tutoEvento}/></React.Suspense></div>}
         {/* «Pregúntale a Bo» desde el bocadillo de Inicio (src/PreguntaBo.jsx). Las acciones
             solo abren pestañas que ya existen; la escritura va a bo_registro sin cola (sbDirect). */}
         {boInicio&&boActivo(profile)&&<PreguntaBo T={T} Sheep={Sheep} lang={lang} pid={profile?.id}

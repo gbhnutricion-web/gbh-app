@@ -25,7 +25,7 @@ import { RenovarObjetivo } from "./RenovarObjetivo.jsx";
 import { Atras, usarSitio, NIVEL_VISTA, NIVEL_DETALLE } from "./atras.js";
 import { claveVisto, sePuedePreguntar } from "./objetivoCaduco.js"; // objetivo de hace más de 3 meses, meta lograda o cambiada
 
-export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,setSavedRecipes,descartadas,setDescartadas,showT,sfx,t,setTab,onMealRegistered,vistaInicial,onVistaConsumida,onTutoEvent,onSupl}){
+export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,setSavedRecipes,descartadas,setDescartadas,showT,sfx,t,setTab,onMealRegistered,vistaInicial,onVistaConsumida,onTutoEvent,onSupl}){
   const isPremium=profile?.plan==='premium';
   const isStandard=profile?.plan==='standard';
   const tieneAcceso=isPremium||isStandard;
@@ -347,7 +347,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
     if(salir) setTab&&setTab('objetivo');
     seguir(salir?'salir':'no');
   }
-  const dialogoRenovar=renovar&&<RenovarObjetivo datos={renovar.datos} perfil={renovar.perfil} entSabido={entrenosSabidos(profile.id)} lang={lang}
+  const dialogoRenovar=renovar&&<RenovarObjetivo bo={bo} datos={renovar.datos} perfil={renovar.perfil} entSabido={entrenosSabidos(profile.id)} lang={lang}
     onListo={renovado} onNo={()=>noRenovar(false)} onCalculadora={()=>noRenovar(true)}/>;
   async function responderPeso(r){
     const {datos,seguir}=avisoPeso, ok=await responderAviso(datos,r);
@@ -1306,7 +1306,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
   // ── Pantalla de configuración del plan (paciente estándar) ──────────────────
   if(configView || (isStandard && !configCompleta)) {
     return (<>
-      {generando&&<OverlayGenerando lang={lang}/>}{dialogoRenovar}{avisoPeso&&<AvisoPeso aviso={avisoPeso.datos} lang={lang} onRespuesta={responderPeso}/>}
+      {generando&&<OverlayGenerando lang={lang}/>}{dialogoRenovar}{avisoPeso&&<AvisoPeso bo={bo} aviso={avisoPeso.datos} lang={lang} onRespuesta={responderPeso}/>}
       {!(isStandard&&!configCompleta)&&<Atras nivel={NIVEL_VISTA} cerrar={()=>setConfigView(false)}/>}
       <PlanConfig profile={profile} lang={lang} config={config} setConfig={setConfig}
              sfx={sfx} showT={showT}
@@ -1318,7 +1318,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
 
   if(!planes.length) return(
     <div style={{paddingBottom:16}}>
-      {generando&&<OverlayGenerando lang={lang}/>}{dialogoRenovar}{avisoPeso&&<AvisoPeso aviso={avisoPeso.datos} lang={lang} onRespuesta={responderPeso}/>}
+      {generando&&<OverlayGenerando lang={lang}/>}{dialogoRenovar}{avisoPeso&&<AvisoPeso bo={bo} aviso={avisoPeso.datos} lang={lang} onRespuesta={responderPeso}/>}
       <div style={{padding:'24px 16px 8px',textAlign:'center'}}>
         <div style={{fontSize:40,marginBottom:10}}>📆</div>
         <div style={{fontSize:16,fontWeight:900,color:T.t1,marginBottom:8}}>
@@ -1437,7 +1437,7 @@ export default function PlanTab({profile,lang,hoyKey,setProfile,savedRecipes,set
         <BannerSemanaNueva lang={lang} T={T} tienePlan={tienePlan} sfx={sfx} onGenerar={()=>setConfigView(true)}
           deDos={pareja&&planes[0]?.plan_json?.conjunta?.con===pareja.id ? (pareja.nombre||t("parejaTu")) : null} />
       )}
-      {dialogoRenovar}{avisoPeso&&<AvisoPeso aviso={avisoPeso.datos} lang={lang} onRespuesta={responderPeso}/>}
+      {dialogoRenovar}{avisoPeso&&<AvisoPeso bo={bo} aviso={avisoPeso.datos} lang={lang} onRespuesta={responderPeso}/>}
       <WeekNav/>
       {semanaDeDos&&(
         <button data-semana-dos onClick={()=>{sfx&&sfx('tap');setListaDeDos(null);setView('lista');}}

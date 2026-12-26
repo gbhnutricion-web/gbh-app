@@ -3,7 +3,7 @@
 // Si la lectura falla o tarda, no se pregunta: el aviso nunca impide preparar la semana.
 import React from "react";
 import { createPortal } from "react-dom";
-import { sbDirect, T, alpha } from "./App.jsx";
+import { Sheep, sbDirect, T, alpha } from "./App.jsx";
 import { avisoPeso, textoDesvio } from "./ajustePeso.js";
 import { objetivoCaduco } from "./objetivoCaduco.js";
 import { Atras } from "./atras.js";
@@ -80,7 +80,7 @@ const DM = "'DM Sans',sans-serif";
 const kg = (n, en) => { const s = n.toFixed(1); return `${en ? s : s.replace(".", ",")} kg`; };
 
 /** onRespuesta("si"|"no") → promesa de true si se ha guardado. Al terminar, quien lo pinta lo quita. */
-export function AvisoPeso({ aviso, lang, onRespuesta }) {
+export function AvisoPeso({ aviso, lang, bo, onRespuesta }) {
   const en = lang === "en", L = textosAviso(aviso, lang);
   const [guardando, setGuardando] = React.useState(null);
   const [error, setError] = React.useState(false);
@@ -97,7 +97,8 @@ export function AvisoPeso({ aviso, lang, onRespuesta }) {
     <div role="dialog" aria-modal="true" aria-labelledby="aviso-peso-titulo" style={{ position: "fixed", inset: 0, background: "rgba(6,20,9,0.93)", zIndex: 3000,
       overflowY: "auto", display: "flex", padding: "calc(env(safe-area-inset-top,0px) + 20px) 20px calc(env(safe-area-inset-bottom,0px) + 20px)" }}><Atras cerrar={() => pulsar("no")}/>
       <div style={{ margin: "auto", width: "100%", maxWidth: 360, textAlign: "center", color: T.wh }}>
-        <div aria-hidden="true" style={{ fontSize: 48, lineHeight: 1, marginBottom: 14 }}>{L.icono}</div>
+        {bo ? <div style={{ marginBottom: 12 }}><Sheep estado="feliz" equipados={bo.equipados} color={bo.color} size={124} gesto={aviso.tipo === "vuelta" ? "aplaude,baila" : "bascula"} /></div>
+          : <div aria-hidden="true" style={{ fontSize: 48, lineHeight: 1, marginBottom: 14 }}>{L.icono}</div>}
         <h2 id="aviso-peso-titulo" style={{ fontSize: 23, fontWeight: 900, lineHeight: 1.25, margin: "0 0 16px", fontFamily: "'Nunito',sans-serif", textWrap: "balance" }}>{L.titulo}</h2>
         {L.dato && (
           <div style={{ display: "flex", gap: 10, marginBottom: 18 }}>

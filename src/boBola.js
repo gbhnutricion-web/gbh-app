@@ -10,8 +10,10 @@ export const ESTADOS_BO = {
   dormida:{ ol:0,od:0,bw:6,bo:.18,bs:.3,el:-20,er:-20,sy:.93,sx:1.04,fy:7,lr:8,dr:8,ce:-1 } };
 const ARRIBA = { lr:140,dr:140,ly:-54,dy:-54,lx:-4,dx:-4 };
 const BARRA = { lr:174,dr:174,ly:-62,dy:-62,lx:0,dx:0 };
+const MANOS = { lx:27,dx:27,ly:40,dy:40,lr:-66,dr:-66 };          // las dos pezuñas sujetan algo delante
 const RISA = { bo:1,bw:23,bs:1,ce:6,bajo:.55,co:1 };
-/* p: [segundo, pose]; s: saltos [inicio, duración, altura]; c: confeti; t: total */
+/* p: [segundo, pose]; s: saltos [inicio, duración, altura]; c: confeti; t: total
+   v: vueltas [inicio, duración, cuántas]; sube: [qué, cada cuánto, colores]; lleva: objeto entre las pezuñas */
 export const GESTOS_BO = {
   saluda:{ t:2.1, p:[[0,{...RISA,r:-5,dr:120,dy:-52,dx:-6,er:-14,fx:3}],[.3,{dr:158}],[.55,{dr:112}],[.8,{dr:158}],[1.05,{dr:112}],[1.3,{dr:158}],[1.55,{dr:115}]] },
   celebra:{ t:2.7, c:[.35,1.2], s:[[.2,.62,58],[1.06,.62,66]], p:[[0,{sy:.8,sx:1.14,lr:0,dr:0,ol:.9,od:.9,el:-16,er:-16}],[.2,{...RISA,...ARRIBA,sy:1.12,sx:.92,el:40,er:40,plr:26,pdr:26}],[.82,{sy:.9,sx:1.08,el:-22,er:-22,plr:0,pdr:0,lr:70,dr:70}],[1.06,{...ARRIBA,sy:1.13,sx:.92,r:9,el:42,er:42,plr:34,pdr:10}],[1.68,{sy:.84,sx:1.12,r:0,el:-18,er:-18,plr:0,pdr:0}],[1.88,{sy:1,sx:1,el:8,er:8}]] },
@@ -22,8 +24,36 @@ export const GESTOS_BO = {
   sorpresa:{ t:1.5, s:[[.08,.4,22]], p:[[0,{sy:1.1,sx:.93,ol:1.18,od:1.18,pu:.72,ce:12,bw:9,bo:.75,bs:0,el:38,er:38,lr:96,dr:96}],[.8,{ol:1,od:1,pu:1,ce:3,bw:18,bo:.4,bs:1,el:4,er:4}]] },
   mareo:{ t:4, mareo:1, p:[[0,{ol:1.05,od:1.05,ce:5,ca:8,bw:15,bo:.5,bs:-.5,co:.25,el:-14,er:-14,lr:58,dr:58}],[3.25,{ol:0,od:0,bw:14,bo:0,bs:.4,ce:-2}],[3.5,{...RISA,ol:1,od:1}]] },
   tocado:{ t:1.1, p:[[0,{sy:.76,sx:1.17,ol:0,od:0,bw:21,bo:.7,bs:1,co:1,el:-30,er:-30,lr:80,dr:80}],[.16,{sy:1.08,sx:.95,el:26,er:26}],[.4,{sy:1,sx:1}]] },
+  brinco:{ t:2, s:[[.35,.42,26],[1,.36,16]], p:[[0,{sy:.86,sx:1.1,mx:0,my:5,ce:4,lr:10,dr:10}],[.35,{...RISA,sy:1.08,sx:.95,lr:92,dr:92,ly:-24,dy:-24,el:26,er:26}],[.8,{sy:.92,sx:1.06,el:-12,er:-12,lr:40,dr:40,ly:0,dy:0}],[1,{sy:1.05,sx:.97,lr:80,dr:80}],[1.4,{sy:1,sx:1,od:0,r:6}]] },
+  puno:{ t:2.3, s:[[.42,.4,24],[1.18,.4,30]], p:[[0,{ca:-13,ce:-2,bw:16,bo:.1,bs:.6,sy:.88,sx:1.08,dr:30,dy:18,r:-6}],[.42,{...RISA,ca:-9,ce:3,dr:162,dy:-62,dx:-2,lr:44,sy:1.09,sx:.94,r:7,el:28,er:28}],[.86,{dr:40,dy:14,sy:.9,sx:1.07,r:-6,bo:.2}],[1.18,{...RISA,dr:166,dy:-66,sy:1.1,sx:.93,r:9,co:1}],[1.75,{sy:1,sx:1,r:4}]] },
+  flexiona:{ t:3, p:[[0,{lr:112,dr:112,ly:-30,dy:-30,lx:-8,dx:-8,ca:-12,ce:0,bw:20,bo:.16,bs:1,sy:.95,sx:1.05}],[.4,{lr:150,dr:96,ly:-44,r:-8,sx:1.09}],[.85,{lr:96,dr:150,ly:-26,dy:-44,r:8}],[1.3,{lr:150,ly:-44,dr:96,dy:-26,r:-8}],[1.75,{lr:138,dr:138,ly:-42,dy:-42,r:0,sy:1.07,sx:1.02,od:0,...{bo:.6}}],[2.5,{od:1,co:1}]] },
+  corre:{ t:2.9, p:[...Array(12)].map((_,i)=>[i*.2, i%2?{...RISA,bw:18,bo:.5,ca:-7,r:4,fx:3,lr:84,ly:-20,dr:-6,dy:8,ply:-16,plr:16,pdy:0,pdr:0,y:-5,el:-26,er:-26}:{...RISA,bw:18,bo:.5,ca:-7,r:4,fx:3,lr:-6,ly:8,dr:84,dy:-20,ply:0,plr:0,pdy:-16,pdr:16,y:0,el:-14,er:-14}]).concat([[2.4,{...RISA,...ARRIBA,ply:0,pdy:0,plr:0,pdr:0,y:0,r:0}]]) },
+  voltereta:{ t:2.8, c:[1.25], s:[[.35,.95,70]], v:[[.35,.95,2]], p:[[0,{sy:.76,sx:1.17,ca:-8,bw:15,bo:.1,lr:0,dr:0,el:-20,er:-20}],[.35,{...RISA,sy:1.12,sx:.93,lr:100,dr:100,plr:24,pdr:24,el:34,er:34}],[1.3,{sy:.8,sx:1.15,lr:70,dr:70,plr:0,pdr:0,el:-26,er:-26}],[1.55,{...ARRIBA,sy:1.05,sx:.97,el:18,er:18}]] },
+  trofeo:{ t:3.6, lleva:"trofeo", c:[.95,2], sube:["e",.3,["#FFD23F","#FFF3B0"]], s:[[.9,.5,34],[1.95,.45,24]], p:[[0,{...MANOS,my:7,ol:1.12,od:1.12,ce:9,bw:10,bo:.6}],[.7,{sy:.82,sx:1.12}],[.9,{...RISA,...BARRA,sy:1.1,sx:.94,my:-4,el:30,er:30}],[1.45,{sy:.94,sx:1.05,r:-7}],[1.95,{sy:1.08,sx:.95,r:7}],[2.6,{sy:1,sx:1,r:0,ol:0,od:0}]] },
+  fuego:{ t:3.4, c:[1.5], sube:["f",.1,["#FF7A1A","#FFB52E","#FF4B2B"]], s:[[1.4,.6,56]], p:[[0,{ca:-19,ce:-5,sy:.86,sx:1.1,lr:30,dr:30,bw:19,bo:.12,bs:.2,el:-24,er:-24,my:3}],[.55,{r:-4,fx:-2}],[.75,{r:4,fx:2}],[.95,{r:-4,fx:-2}],[1.15,{r:0,fx:0,sy:.78,sx:1.17}],[1.4,{...RISA,ca:-14,ce:1,bajo:.2,...ARRIBA,sy:1.13,sx:.92,el:40,er:40}],[2.05,{sy:.88,sx:1.1,lr:112,dr:112,ly:-30,dy:-30}],[2.4,{sy:1,sx:1,ca:-9}]] },
+  apoteosis:{ t:4.6, lleva:"corona", c:[.4,1.35,2.3,3.2], v:[[.35,.9,2]], sube:["e",.14,["#FFD23F","#fff","#B98AE8","#4FA8F5"]], s:[[.35,.9,66],[1.55,.55,44],[2.3,.55,44]], p:[[0,{sy:.76,sx:1.16,lr:0,dr:0}],[.35,{...RISA,...BARRA,sy:1.12,sx:.93,plr:24,pdr:24}],[1.3,{sy:.84,sx:1.12,plr:0,pdr:0}],[1.55,{sy:1.1,sx:.94,r:9,el:36,er:36}],[2.15,{sy:.86,sx:1.1}],[2.3,{sy:1.1,sx:.94,r:-9}],[2.9,{sy:1,sx:1,r:0,ol:0,od:0}],[3.5,{ol:1,od:1,bajo:.3}]] },
+  piensa:{ t:3.2, p:[[0,{dx:50,dy:16,dr:-104,mx:6,my:-8,ce:7,ca:4,bw:9,bo:0,bs:-.2,r:6,er:-10,el:14}],[1.1,{mx:-7,r:-5}],[2,{mx:0,my:-3,ol:1.12,od:1.12,ce:11,bw:16,bo:.5,bs:1,dx:-4,dy:-50,dr:150,r:0,el:26,er:26}]] },
+  aplaude:{ t:2.6, p:[...Array(10)].map((_,i)=>[i*.2, i%2?{...RISA,lx:28,dx:28,ly:16,dy:16,lr:-46,dr:-46,sy:1}:{...RISA,lx:54,dx:54,ly:18,dy:18,lr:-74,dr:-74,sy:.97}]).concat([[2.1,{...RISA,lx:0,dx:0,ly:0,dy:0,lr:60,dr:60}]]) },
+  bascula:{ t:3.4, lleva:"bascula", p:[[0,{...MANOS,my:9,ce:5,bw:9,bo:0,bs:.3,fy:3}],[.7,{mx:-3,r:-3}],[1.2,{mx:3,r:3}],[1.8,{mx:0,my:0,r:0,fy:0,...RISA,bo:.5,bajo:.2,bw:19}],[2.4,{od:0}],[2.9,{od:1}]] },
+  bebe:{ t:3.2, lleva:"vaso", p:[[0,{...MANOS,my:7,ce:5}],[.6,{ly:-2,dy:-2,ol:0,od:0,r:-7,fy:-4,bw:8,bo:.2}],[1.05,{fy:-1}],[1.35,{fy:-4}],[1.65,{fy:-1}],[2,{...RISA,...MANOS,ol:1,od:1,r:0,fy:0,el:18,er:18}]] },
+  lee:{ t:3.4, lleva:"lista", p:[[0,{...MANOS,my:9,mx:-5,ce:3,bw:9,bo:0,bs:.4,fy:3}],[.45,{mx:5}],[.75,{mx:-5}],[1.2,{mx:5}],[1.5,{mx:-5}],[1.95,{mx:0,my:0,fy:0,...RISA,bw:19,bo:.55,el:16,er:16}]] },
+  foto:{ t:3, lleva:"movil", p:[[0,{...MANOS,ly:22,dy:22,my:7,od:0,ce:2,bw:10,bo:0,bs:.6,r:-4}],[1.1,{sy:.95}],[1.25,{od:1,ol:1.12,sy:1.03}],[1.6,{...RISA,...MANOS,r:4}]] },
+  abraza:{ t:2.8, sube:["♥",.36,["#FF6B81"]], p:[[0,{...RISA,lr:92,dr:92,ly:-18,dy:-18,lx:-14,dx:-14,sy:1.05,el:20,er:20}],[.8,{...MANOS,lx:46,dx:46,ly:10,dy:10,ol:0,od:0,bw:19,bo:.3,co:1,sy:.95,sx:1.05,r:-5}],[1.4,{r:5}],[2,{r:-5}]] },
+  espera:{ t:1.9, p:[...Array(9)].map((_,i)=>[i*.2,{lx:44,dx:44,ly:14,dy:14,lr:-104,dr:-104,ol:1.15,od:1.15,ce:9,ca:6,bw:7,bo:.3,bs:0,my:-9,r:i%2?2.5:-2.5,sy:.95,sx:1.03,el:22,er:22}]) },
   corazon:{ t:2.2, amor:1, p:[[0,{lx:44,ly:6,lr:-74,dx:44,dy:6,dr:-74,ol:0,od:0,bw:20,bo:.45,co:1,r:-5,el:12,er:12}],[.6,{r:5}],[1.2,{r:-5}],[1.8,{r:0}]] },
 };
+/* Lo que sujeta entre las pezuñas, centrado en 0,0 */
+// gorros que tapan la coronilla: el trofeo se levanta por encima
+const ALTOS = new Set(["gorro","gorrochef","gorrodormir","policia","soldado","corona","chistera","sombreromago","sombrerovaquero","tricornio","aureola","cofia"]);
+const LLEVA = {
+  trofeo:`<path d="M-17-16h-13c0 16 6 22 17 23M17-16h13c0 16-6 22-17 23" fill="none" stroke="#A87400" stroke-width="6"/><path d="M-20-24h40c0 24-4 34-15 38v8h10v8h-30v-8h10v-8c-11-4-15-14-15-38Z" fill="#FFD23F" stroke="#A87400" stroke-width="4" stroke-linejoin="round"/><path d="M-10-16c0 12 2 18 6 22" stroke="#FFF3B0" stroke-width="5" stroke-linecap="round" fill="none"/>`,
+  corona:`<path d="M-30 20L-36-14-17 1 0-24 17 1 36-14 30 20Z" fill="#FFD23F" stroke="#A87400" stroke-width="4" stroke-linejoin="round"/><circle cy="8" r="6" fill="#E5484D"/><circle cx="-18" cy="10" r="4" fill="#4FA8F5"/><circle cx="18" cy="10" r="4" fill="#4FA8F5"/>`,
+  bascula:`<rect x="-36" y="-17" width="72" height="36" rx="11" fill="#EAF2F6" stroke="#5B6E7A" stroke-width="4"/><path d="M-17 2a17 17 0 0 1 34 0Z" fill="#fff" stroke="#5B6E7A" stroke-width="3"/><path d="M0 1L7-9" stroke="#E5484D" stroke-width="4" stroke-linecap="round"/>`,
+  vaso:`<path d="M-17-24h34l-4 46h-26Z" fill="#EAF8FF" stroke="#5B8FB0" stroke-width="4" stroke-linejoin="round"/><path d="M-14-9q7-5 14 0t14 0l-3 28h-22Z" fill="#4FA8F5"/>`,
+  lista:`<rect x="-25" y="-27" width="50" height="54" rx="7" fill="#B07A45" stroke="#6B431F" stroke-width="4"/><rect x="-18" y="-18" width="36" height="39" rx="3" fill="#fff"/><rect x="-10" y="-31" width="20" height="10" rx="4" fill="#C7D0D8" stroke="#5B6E7A" stroke-width="3"/><path d="M-12-6l3 3 5-6M-12 8l3 3 5-6M2-5h10M2 9h10" stroke="#2D9B5A" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+  movil:`<rect x="-17" y="-28" width="34" height="56" rx="8" fill="#26323B" stroke="#10181E" stroke-width="4"/><circle cx="-6" cy="-17" r="5" fill="#8FD3FF"/><circle cx="6" cy="-17" r="2.5" fill="#FFF3B0"/>`,
+};
+const LLAMITA = "M0 12C-8 12-10 5-8 0-6-5-3-6-3-13 4-9 9-2 8 4 7 10 4 12 0 12Z", ESTRE = "M0-12L3.6-4 12-3.4 5.6 2.4 7.6 11 0 6.4-7.6 11-5.6 2.4-12-3.4-3.6-4Z";
 const lana = (cx,cy,rx,ry,n,b,g0=0) => { let d=""; for(let i=0;i<=n;i++){ const a=g0+i/n*6.28319,x=(cx+rx*Math.cos(a)).toFixed(1),y=(cy+ry*Math.sin(a)).toFixed(1); d+=i?`A${b} ${b} 0 0 1 ${x} ${y}`:`M${x} ${y}`; } return d+"Z"; };
 const mezcla=(a,b,k)=>"#"+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-k)+parseInt(b.slice(i,i+2),16)*k).toString(16).padStart(2,"0")).join("");
 const CUERPO = lana(130,132,80,74,13,21,-1.33);
@@ -190,7 +220,7 @@ ${ojo("l",104)}${ojo("d",156)}
 <g data-p="pesa" display="none"><path d="M-6 0H146" stroke="#C7D0D8" stroke-width="8"/><g fill="#39444E" stroke="#1B2229" stroke-width="4"><rect x="-30" y="-27" width="17" height="54" rx="7"/><rect x="-14" y="-20" width="12" height="40" rx="5"/><rect x="142" y="-20" width="12" height="40" rx="5"/><rect x="153" y="-27" width="17" height="54" rx="7"/></g></g>
 <g data-p="manos"><g data-p="ml">${mano}</g><g data-p="md"><g transform="scale(-1 1)">${mano}</g>
 <g data-p="comida" display="none" transform="translate(0 46)"><path d="M0-12C-12-22-22-10-18 4-14 18-6 18 0 14 6 18 14 18 18 4 22-10 12-22 0-12Z" fill="#E5484D" stroke="#8E2A2A" stroke-width="3.5"/><path d="M0-12q0-10 7-12" stroke="#5A3A22" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M3-19q12-8 15 1-9 6-15-1Z" fill="#5CBF6E"/></g></g></g>
-</g><g data-p="aros"></g></g>`;
+</g><g data-p="lleva" display="none"></g><g data-p="aros"></g></g>`;
   const q = {}; svg.querySelectorAll("[data-p]").forEach(e => q[e.dataset.p] = e);
   const ult = {}, pon = (k,a,v) => { const c = k+a; if (ult[c]!==v) { ult[c] = v; q[k].setAttribute(a,v); } };
   const v = {}, vel = {}; for (const k in BASE) { v[k] = BASE[k]; vel[k] = 0; }
@@ -204,12 +234,16 @@ ${ojo("l",104)}${ojo("d",156)}
         g.p.forEach(([s,p]) => { if (t >= s) Object.assign(o,p); });
         (g.s||[]).forEach(([s,d,h]) => { const k=(t-s)/d; if (k>0&&k<1) y = -4*h*k*(1-k); });
         (g.c||[]).forEach((s,i) => { if (t>=s && !g["c"+i]) { g["c"+i]=1; confeti(); } });
+        (g.v||[]).forEach(([s,d,c],i) => { if (t>=s && !g["v"+i] && !asido) { g["v"+i]=1; vt = { k:0, d, a:giro, b:(Math.round(giro/VUELTA)+c)*VUELTA }; } });
+        if (g.sube && t > g.am && t < g.t-.5) { const [k,cada,c] = g.sube; g.am += cada; chis.push({ k, x:130+Math.random()*190-95, y:k==="f"?225:130-Math.random()*90, vx:Math.random()*24-12, vy:k==="f"?-120-Math.random()*70:-40, v:1.2, c:c[Math.random()*c.length|0], r:k==="e"?Math.random()*60:0, w:k==="e"?90:0 }); }
         if (g.amor && t > g.am) { g.am += .32; chis.push({ k:"♥",x:130+Math.random()*90-45,y:60,vx:Math.random()*30-15,vy:-46,v:1.5,c:"#FF6B81",r:0,w:0 }); }
       } }
     return [o,y];
   }
   function confeti() { const c=["#FFD23F","#4DC97A","#4FA8F5","#FF6B81","#B98AE8","#fff"]; for(let i=0;i<16;i++){ const a=-Math.PI*(.12+.76*i/15); chis.push({k:"r",x:130,y:70,vx:Math.cos(a)*(150+Math.random()*90),vy:Math.sin(a)*(190+Math.random()*110),v:1.3,c:c[i%6],r:Math.random()*90,w:300*(Math.random()-.5)}); } }
+  let vt = null;
   function gira(h) {
+    if (vt && !asido) { vt.k = Math.min(1,vt.k+h/vt.d); giro = vt.a+(vt.b-vt.a)*(.5-Math.cos(vt.k*Math.PI)/2); if (vt.k===1) { giro = meta = vt.b; vg = 0; vt = null; } return; }
     if (!asido) {
       if (Math.abs(vg) > 3.6) { vg *= Math.exp(-1.15*h); meta = null; }
       else { if (meta===null) meta = Math.round((giro+vg*.22)/VUELTA)*VUELTA; vg += ((meta-giro)*46-vg*11.5)*h; }
@@ -264,17 +298,18 @@ ${ojo("l",104)}${ojo("d",156)}
     if (bo>.06) d+=`C${n(130+bw*.95)} ${n(yb+bo*24)} ${n(130-bw*.95)} ${n(yb+bo*24)} ${n(130-bw)} ${n(yb-bs*3)}Z`;
     pon("boca","d",d); pon("boca","fill",bo>.06?"#3A1010":"none"); pon("clb","d",d); pon("leng","cx",130); pon("leng","cy",n(yb+5+bo*17)); pon("leng","ry",bo>.2?9:0);
     q.pesa.style.display = g&&g.pesa?"inline":"none"; if (g&&g.pesa) { const a=v.lr*Math.PI/180; pon("pesa","transform",`translate(${n(60)} ${n(154+v.ly+34*Math.cos(a))})`); }
+    q.lleva.style.display = g&&g.lleva?"inline":"none"; if (g&&g.lleva) { const a=Math.cos((v.lr+v.dr)*Math.PI/360); pon("lleva","transform",`translate(130 ${n(146+(v.ly+v.dy)/2+34*a+(a<0?38*a-(puesto.some(k=>ALTOS.has(k))?46:0):0))}) scale(${n(1.3*Math.min(1,(reloj-t0)*5,Math.max(0,(g.t-reloj+t0)*6)))})`); }
     const com = g&&g.comida ? reloj-t0 : 9; q.comida.style.display = com<2.0?"inline":"none"; if (com<2) q.comida.setAttribute("transform",`translate(0 46) scale(${com<.7?1:com<1.8?.68:.3})`);
-    if (chis.length||q.chispas.firstChild) q.chispas.innerHTML = chis.map(c => c.k==="r" ? `<rect x="-5" y="-5" width="10" height="10" rx="2" fill="${c.c}" opacity="${n(Math.min(1,c.v*2))}" transform="translate(${n(c.x)} ${n(c.y)}) rotate(${n(c.r)})"/>` : `<text x="${n(c.x)}" y="${n(c.y)}" fill="${c.c}" opacity="${n(Math.min(1,c.v))}" font-size="${c.k==="z"?n(30-c.v*6):26}" font-weight="900" text-anchor="middle">${c.k}</text>`).join("");
+    if (chis.length||q.chispas.firstChild) q.chispas.innerHTML = chis.map(c => c.k==="f"||c.k==="e" ? `<path d="${c.k==="f"?LLAMITA:ESTRE}" fill="${c.c}" opacity="${n(Math.min(1,c.v*1.6))}" transform="translate(${n(c.x)} ${n(c.y)}) rotate(${n(c.r)}) scale(${n(c.k==="f"?.5+c.v:Math.min(1,(1.2-c.v)*5))})"/>` : c.k==="r" ? `<rect x="-5" y="-5" width="10" height="10" rx="2" fill="${c.c}" opacity="${n(Math.min(1,c.v*2))}" transform="translate(${n(c.x)} ${n(c.y)}) rotate(${n(c.r)})"/>` : `<text x="${n(c.x)}" y="${n(c.y)}" fill="${c.c}" opacity="${n(Math.min(1,c.v))}" font-size="${c.k==="z"?n(30-c.v*6):26}" font-weight="900" text-anchor="middle">${c.k}</text>`).join("");
   }
   function cuadro(t) { raf = 0; if (!vivo) return; if (!g && !asido && !vg && !chis.length && t-ant < 30) { raf = requestAnimationFrame(cuadro); return; } const dt = Math.min(.05,(t-ant)/1000||0); ant = t; acum += dt; let toca=false; while (acum>=1/120) { paso(1/120); acum-=1/120; toca=true; } if (toca) pinta(); raf = requestAnimationFrame(cuadro); }
-  let listo = false;
+  let listo = false, enMano = "";
   const api = {
     /* arrastre: agarra() · gira(radianes, segundos) · suelta(); impulso(v) lo lanza */
-    agarra() { asido = true; meta = null; vg = 0; if (g&&!g.mareo) g = null; },
+    agarra() { asido = true; vt = null; meta = null; vg = 0; if (g&&!g.mareo) g = null; },
     gira(a,s) { giro += a; if (quieto) return pinta(); vg += (a/Math.max(.008,s)-vg)*.4; }, suelta() { asido = false; if (quieto) { giro = 0; vg = 0; pinta(); } else vg = Math.max(-34,Math.min(34,vg)); },
-    impulso(x) { if (g) g = null; meta = null; if (!quieto) vg = Math.max(-34,Math.min(34,vg+x)); }, giro() { return giro; }, pose(a) { giro = a; meta = a; pinta(); },
-    estado(e) { estado = e; if (quieto) api.avanza(1.2); }, gesto(k) { if (!GESTOS_BO[k]) return; g = { ...GESTOS_BO[k], am:.3 }; t0 = reloj; },
+    impulso(x) { if (g) g = null; vt = null; meta = null; if (!quieto) vg = Math.max(-34,Math.min(34,vg+x)); }, giro() { return giro; }, pose(a) { giro = a; meta = a; pinta(); },
+    estado(e) { estado = e; if (quieto) api.avanza(1.2); }, gesto(k) { if (!GESTOS_BO[k]) return; g = { ...GESTOS_BO[k], am:.3 }; t0 = reloj; if (vt) { giro = 0; vg = 0; meta = 0; vt = null; } const l = LLEVA[g.lleva]||""; if (l!==enMano) { enMano = l; q.lleva.innerHTML = l; } },
     mira(x,y) { raton = x==null?null:[x,y]; },
     color(c) { const { W, w, patron, bandas } = c, fr = bandas||(patron==="arcoiris"?ARCO:null), abajo = fr?fr[fr.length-1]:W, osc = mezcla(w,"#1A120C",.52); pon("g0","stop-color",mezcla(W,"#ffffff",.42)); pon("g1","stop-color",W); pon("g2","stop-color",mezcla(w,"#5A4636",.12));
       if (fr) q.franjas.innerHTML = fr.map((x,i)=>`<stop offset="${i/fr.length}" stop-color="${x}"/><stop offset="${(i+1)/fr.length}" stop-color="${x}"/>`).join("");
