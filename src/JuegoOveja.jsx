@@ -1082,7 +1082,7 @@ export default function JuegoOveja({ color, equipados, nombre, onSalir, partidas
           rr(8, 6, W - 16, 40, 12); ctx.fill();
           rr(8, 512, W - 16, 42, 12); ctx.fill();
           ctx.fillStyle = T.cr; ctx.font = "bold 12px system-ui";
-          ctx.fillText("🐑 " + String(r0.usuario).slice(0, 10) + " · «" + String(r0.oveja).slice(0, 10) + "»", 14, 22);
+          ctx.fillText("🐑 " + String(r0.usuario).slice(0, 10) + " · " + (r0.bot ? tx("«entrenador»") : "«" + String(r0.oveja).slice(0, 10) + "»"), 14, 22);
           ctx.fillStyle = T.au1; ctx.font = "bold 10px system-ui";
           ctx.fillText("🏆 " + r0.pts, 14, 38);
           barraVida(96, 30, W - 200, d.psRiv);

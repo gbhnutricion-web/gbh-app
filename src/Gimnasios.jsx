@@ -151,7 +151,7 @@ export default function Gimnasios({ verificar, guardar }) {
     <div className="gy">
       <style>{CSS}</style>
       <header><div className="w">
-        <div className="marca"><img src="/icons/icon-96x96.png?v=20261226" alt="" width="48" height="48" /><span>{marca(en)}{en && <small className="lema">{LEMA_EN}</small>}</span><BotonIdioma en={en} setLang={setLang} /></div>
+        <div className="marca"><img src="/icons/icon-96x96.png?v=20260824" alt="" width="48" height="48" /><span>{marca(en)}{en && <small className="lema">{LEMA_EN}</small>}</span><BotonIdioma en={en} setLang={setLang} /></div>
         <h1>{t("Nutrición para tus socios, sin trabajo para ti", "Nutrition for your members, no work for you")}</h1>
         <p>{t(`Cada uno recibe su plan de comidas en el móvil. Tú ganas ${COMISION} € al mes por cada socio suscrito.`, `Each one gets a meal plan on their phone. You earn €${COMISION} a month for every subscribed member.`)}</p>
       </div></header>
@@ -249,7 +249,7 @@ export function SocioGimnasio({ codigo, verificar, guardar }) {
     <div className="gy">
       <style>{CSS}</style>
       <header><div className="w">
-        <div className="marca"><img src="/icons/icon-96x96.png?v=20261226" alt="" width="48" height="48" /><span>{marca(en)}{en && <small className="lema">{LEMA_EN}</small>}</span><BotonIdioma en={en} setLang={setLang} /></div>
+        <div className="marca"><img src="/icons/icon-96x96.png?v=20260824" alt="" width="48" height="48" /><span>{marca(en)}{en && <small className="lema">{LEMA_EN}</small>}</span><BotonIdioma en={en} setLang={setLang} /></div>
         <h1>{ok ? t(`${r.gimnasio} te invita a comer mejor`, `${r.gimnasio} invites you to eat better`) : t("Tu programación semanal de comidas", "Your weekly meal plan")}</h1>
         <p>{t("Tu plan de comidas de la semana, con tus calorías, en el móvil.", "Your meal plan for the week, with your calories, on your phone.")}</p>
       </div></header>

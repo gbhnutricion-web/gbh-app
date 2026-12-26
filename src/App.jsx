@@ -3304,6 +3304,16 @@ function AvatarDisplay({expr="idle", size=200}){
 // ─── Bo de marca: verde con cuernos, el mismo dibujo del icono y del avatar ───
 const BO_MARCA=["carnero"];
 const EXPR_A_ESTADO={idle:"normal",happy:"feliz",excited:"feliz",celebrating:"feliz",legend:"feliz",sad:"triste",sleeping:"dormida"};
+// ─── Logo de la app (el mismo del icono) con las siglas y el lema: carga, entrada y acceso ───
+function LogoEntrada({size=150}){
+  return(
+    <div style={{display:"flex",flexDirection:"column",alignItems:"center"}}>
+      <img src="/icons/logo-entrada.webp" alt="GBH" style={{display:"block",width:`min(${size}px,20vh)`,aspectRatio:"1",borderRadius:"23%",boxShadow:"0 10px 28px rgba(0,0,0,0.45)"}}/>
+      <div style={{fontSize:40,fontWeight:900,color:T.wh,lineHeight:1,marginTop:16,letterSpacing:"0.06em",textShadow:"0 2px 12px rgba(0,0,0,0.5)"}}>GBH</div>
+      <div style={{fontSize:16,fontWeight:800,color:T.au1,marginTop:7,letterSpacing:"0.03em",whiteSpace:"nowrap"}}>Growth - Builds - Habits</div>
+    </div>
+  );
+}
 function Mascot({expr="idle",size=200}){
   const glow=expr==="excited"||expr==="celebrating"||expr==="legend";
   return(
@@ -10659,7 +10669,7 @@ export function GBHApp(){
       margin:"0 auto",display:"flex",flexDirection:"column",alignItems:"center",
       justifyContent:"center",gap:20,color:T.t1}}>
       <style>{CSS}</style>
-      <Mascot expr="happy" size={120}/>
+      <LogoEntrada size={120}/>
       <div style={{fontSize:16,fontWeight:900,color:T.g1,letterSpacing:"0.05em"}}>{t("loading")}</div>
       <div style={{width:48,height:48,border:`4px solid ${alpha(T.g1,0.2)}`,
         borderTopColor:T.g1,borderRadius:"50%",animation:"spin 0.8s linear infinite"}}/>
@@ -10695,8 +10705,8 @@ export function GBHApp(){
       </div>
 
       {/* Mascota */}
-      <div onClick={tapSheep} style={{cursor:"pointer",marginBottom:8,animation:"bounceIn 0.6s cubic-bezier(0.34,1.56,0.64,1)"}}>
-        <Mascot expr="happy" size={160}/>
+      <div onClick={tapSheep} style={{cursor:"pointer",marginBottom:24,animation:"bounceIn 0.6s cubic-bezier(0.34,1.56,0.64,1)"}}>
+        <LogoEntrada size={150}/>
       </div>
 
       {/* Headline */}
@@ -10810,11 +10820,9 @@ export function GBHApp(){
         ))}
       </div>
       <div onClick={tapSheep} style={{cursor:"pointer",marginBottom:4}}>
-        <Mascot expr="happy" size={185}/>
+        <LogoEntrada size={150}/>
       </div>
-      <h1 style={{fontSize:32,fontWeight:900,color:T.wh,marginBottom:4,textAlign:"center",marginTop:8,textShadow:"0 2px 12px rgba(0,0,0,0.5)"}}>{marca(lang==="en")}</h1>
-      {lang==="en"&&<div style={{fontSize:15,fontWeight:800,color:T.au1,marginBottom:6,textAlign:"center",letterSpacing:"0.04em"}}>{LEMA_EN}</div>}
-      <p style={{fontSize:14,color:T.t2,marginBottom:32,textAlign:"center",fontFamily:"'DM Sans',sans-serif"}}>{t("tagline")}</p>
+      <p style={{fontSize:14,color:T.t2,marginTop:10,marginBottom:28,textAlign:"center",fontFamily:"'DM Sans',sans-serif"}}>{t("tagline")}</p>
       <Card style={{width:"100%",maxWidth:360,marginBottom:0}}>
 
         <div style={{fontSize:10,color:T.au1,textTransform:"uppercase",letterSpacing:"0.1em",fontWeight:900,marginBottom:8}}>{t("email")}</div>
@@ -11817,7 +11825,7 @@ export function GBHApp(){
         return(
           <div style={{background:"linear-gradient(135deg,#0D2E0D,#1A4A1A)",padding:"10px 14px",display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,borderBottom:`2px solid ${T.g3}`,animation:"slideDown 0.35s ease"}}>
             <div style={{display:"flex",alignItems:"center",gap:10,flex:1}}>
-              <img src="/icons/icon-96x96.png?v=20261226" alt="" width="38" height="38" style={{borderRadius:11,flexShrink:0,boxShadow:`0 3px 0 ${T.g3}`}}/>
+              <img src="/icons/icon-96x96.png?v=20260824" alt="" width="38" height="38" style={{borderRadius:11,flexShrink:0,boxShadow:`0 3px 0 ${T.g3}`}}/>
               <div>
                 <div style={{fontSize:12,fontWeight:900,color:T.wh,fontFamily:"'Nunito',sans-serif",lineHeight:1.3}}>
                   {lang==='en'?'Install GBH on your phone':'Instalar GBH en tu móvil'}
