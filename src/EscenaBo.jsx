@@ -42,12 +42,13 @@ export function Cuenta({ hasta, ya = true, dur = 650 }) {
   return v;
 }
 
-function Pantalla({ onFin, children, lang }) {
+/* `fija`: la escena tiene botones propios; ni se cierra al tocar ni lleva el pie. */
+function Pantalla({ onFin, children, lang, fija }) {
   const nace = useRef(Date.now());
   return (
-    <div className="centro-col" role="status" onClick={() => { if (Date.now() - nace.current > 500) onFin(); }}
+    <div className="centro-col" role={fija ? "dialog" : "status"} onClick={() => { if (!fija && Date.now() - nace.current > 500) onFin(); }}
       style={{ position: "fixed", inset: 0, zIndex: 10000, background: FONDO_ESCENA, display: "flex", flexDirection: "column", alignItems: "center",
-        justifyContent: "center", padding: "20px 22px", overflow: "hidden", cursor: "pointer", textAlign: "center", fontFamily: NUNITO,
+        justifyContent: "center", padding: "20px 22px", overflow: fija ? "hidden auto" : "hidden", cursor: fija ? "default" : "pointer", textAlign: "center", fontFamily: NUNITO,
         animation: REDUCED_MOTION() ? "none" : "escEntra 0.25s ease both" }}>
       <Atras cerrar={onFin} />
       <style>{`
@@ -58,9 +59,9 @@ function Pantalla({ onFin, children, lang }) {
         @keyframes escVive{from{transform:scale(1,1) skewX(-1.6deg)}to{transform:scale(0.97,1.05) skewX(1.6deg)}}
       `}</style>
       {children}
-      <div style={{ position: "absolute", bottom: "calc(" + (window.innerHeight < 620 ? 6 : 18) + "px + env(safe-area-inset-bottom, 0px))", fontSize: 12.5, fontWeight: 800, color: "rgba(255,255,255,0.42)" }}>
+      {!fija && <div style={{ position: "absolute", bottom: "calc(" + (window.innerHeight < 620 ? 6 : 18) + "px + env(safe-area-inset-bottom, 0px))", fontSize: 12.5, fontWeight: 800, color: "rgba(255,255,255,0.42)" }}>
         {lang === "en" ? "Tap to continue" : "Toca para seguir"}
-      </div>
+      </div>}
     </div>
   );
 }
@@ -154,6 +155,63 @@ export function MisionEscena({ bo, lang, onFin }) {
         {fase >= 2 && [["💎", 10, T.moneda], ["⚡", 20, T.xp]].map(([ic, v, c]) => (
           <span key={ic} style={{ color: c, animation: quieta ? "none" : "escSalta 0.5s ease both" }}>+<Cuenta hasta={v} /> {ic}</span>
         ))}
+      </div>
+    </Pantalla>
+  );
+}
+
+/* La semana pasada en un vistazo (lunes a miércoles, una vez). Bo celebra o acompaña, nunca riñe. */
+const TRAMOS = [
+  [90, "trofeo", "¡Semana redonda! {b} está que no cabe en su lana.", "What a week! {b} is bursting with pride."],
+  [75, "baila", "Muy buena semana. {b} lo celebra contigo.", "Great week. {b} is celebrating with you."],
+  [50, "puno", "Más de la mitad, y cada comida suma. ¡A por esta!", "More than half, and every meal counts. On to this one!"],
+  [0, "abraza", "Semana nueva, cuenta a cero. {b} va contigo.", "New week, fresh start. {b} is with you."],
+];
+export function SemanaEscena({ datos, bo, nombre, lang, onSeguir, onVer }) {
+  const [fase, quieta] = usarFases([0.5, 1.5, 2.1], 0, onSeguir);
+  const en = lang === "en", bajo = window.innerHeight < 620;
+  const [, gesto, es, ing] = TRAMOS.find((t) => datos.cumpl >= t[0]);
+  const lado = Math.round(Math.min(180, window.innerHeight * 0.24));
+  const ver = (f) => ({ opacity: fase >= f ? 1 : 0, animation: fase >= f && !quieta ? "escSube 0.4s ease both" : "none" });
+  const Toma = ({ ic, rotulo, d, color }) => (
+    <div style={{ flex: 1, minWidth: 0, padding: "10px 8px", borderRadius: 16, border: "2px solid rgba(255,255,255,0.13)", background: "rgba(4,16,9,0.45)" }}>
+      <div style={{ fontSize: 11.5, fontWeight: 900, color: "rgba(255,255,255,0.6)" }}>{ic} {rotulo}</div>
+      <div style={{ fontSize: 20, fontWeight: 900, color, marginTop: 2 }}>{d.p} %</div>
+      <div style={{ fontSize: 13, fontWeight: 800, color: T.t1, lineHeight: 1.25 }}>{en ? d.en : d.es}</div>
+    </div>
+  );
+  return (
+    <Pantalla onFin={onSeguir} lang={lang} fija>
+      <div style={{ margin: "auto", width: "100%", maxWidth: 340 }}>
+        <div style={{ fontSize: 19, fontWeight: 900, color: T.t1, marginBottom: gesto === "trofeo" ? lado * 0.24 : bajo ? 6 : 14 }}>{en ? "Your last week" : "Tu semana pasada"}</div>
+        <div style={{ display: "flex", justifyContent: "center" }}>
+          <Sheep estado="feliz" color={bo.color} equipados={bo.equipados} size={lado} gesto={`espera,${gesto}`} girable />
+        </div>
+        <div style={{ fontSize: bajo ? 46 : 62, fontWeight: 900, lineHeight: 1, marginTop: 10, color: T.moneda, textShadow: "0 5px 0 rgba(0,0,0,0.35)" }}>
+          <Cuenta hasta={datos.cumpl} ya={fase >= 1} dur={900} /> %
+        </div>
+        <div style={{ fontSize: 15.5, fontWeight: 900, color: T.moneda, marginTop: 4 }}>{en ? "of logged meals on plan" : "de las comidas apuntadas, según el plan"}</div>
+        <div role="img" aria-label={en ? `${datos.dias.filter(Boolean).length} of 7 days logged` : `${datos.dias.filter(Boolean).length} de 7 días registrados`}
+          style={{ display: "flex", gap: 6, marginTop: bajo ? 10 : 16 }}>
+          {datos.dias.map((hecho, i) => (
+            <div key={i} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 5 }}>
+              <span style={{ fontSize: 12, fontWeight: 900, color: "rgba(255,255,255,0.55)" }}>{(en ? "MTWTFSS" : "LMXJVSD")[i]}</span>
+              <div style={{ width: "100%", maxWidth: 32, aspectRatio: "1", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center",
+                background: hecho && fase >= 1 ? T.moneda : "rgba(255,255,255,0.09)", animation: hecho && fase >= 1 && !quieta ? `escSalta 0.45s ease ${i * 0.09}s both` : "none" }}>
+                {hecho && <svg viewBox="0 0 24 24" width="62%" aria-hidden="true"><path d="M5 12.6l4.6 4.6L19 7.6" fill="none" stroke="#10301b" strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+              </div>
+            </div>
+          ))}
+        </div>
+        {datos.mejor && <div style={{ display: "flex", gap: 8, marginTop: bajo ? 10 : 16, ...ver(2) }}>
+          <Toma ic="⭐" rotulo={en ? "Your best meal" : "Tu mejor toma"} d={datos.mejor} color={T.g2} />
+          {datos.margen && <Toma ic="🎯" rotulo={en ? "Room to grow" : "Con más margen"} d={datos.margen} color={T.t1} />}
+        </div>}
+        <div style={{ fontSize: 15.5, fontWeight: 800, color: T.t1, lineHeight: 1.35, margin: bajo ? "10px 0" : "16px 0", ...ver(3) }}>{(en ? ing : es).replace("{b}", nombre || "Bo")}</div>
+        <button onClick={onSeguir} style={{ width: "100%", padding: "14px 12px", borderRadius: 16, border: "none", background: T.g1, color: "#06140A", fontFamily: NUNITO,
+          fontSize: 17, fontWeight: 900, cursor: "pointer", boxShadow: "0 4px 0 rgba(0,0,0,0.35)" }}>{en ? "Continue" : "Seguir"}</button>
+        <button onClick={onVer} style={{ width: "100%", padding: "13px 12px", marginTop: 6, border: "none", background: "none", color: T.g2, fontFamily: NUNITO,
+          fontSize: 14.5, fontWeight: 900, cursor: "pointer" }}>{en ? "See my tracking" : "Ver mi seguimiento"}</button>
       </div>
     </Pantalla>
   );
