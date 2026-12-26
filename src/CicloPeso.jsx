@@ -10,6 +10,7 @@
 // aquí solo se dibuja. Como MedidasCorporales, todo lo de App.jsx llega por
 // props (sbReq, T, Card, sfx) y App.jsx solo cambia en tres líneas.
 import React, { useState, useEffect, useMemo, useRef } from "react";
+import { regional } from "./i18n/capa.js";
 import { EnlaceFuentes } from "./FuentesCientificas";   // fuentes con enlace (Apple 1.4.1, 7-nov-2026)
 import { ComposedChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine } from "recharts";
 import { parametros, esperado, ventana, guardarEleccion, fechaMas, RETENCION_DEFECTO, RETENCION_MAX } from "./motorCiclo";
@@ -74,7 +75,7 @@ const lsPoner = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } 
 export function CicloPeso({ profile, weights, lang, sbReq, T, Card, sfx }) {
   const en = lang === "en";
   const L = TXT[en ? "en" : "es"];
-  const kg = (v) => Number(v).toLocaleString(en ? "en-US" : "es-ES", { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+  const kg = (v) => Number(v).toLocaleString(regional(en), { minimumFractionDigits: 1, maximumFractionDigits: 2 });
   const clave = `gbh:ciclo:${profile?.id}`;
   const [cfg, setCfg] = useState(() => (profile?.id ? lsLeer(clave) : null));
   const [estado, setEstado] = useState("");          // "" | "guardando" | "guardado"

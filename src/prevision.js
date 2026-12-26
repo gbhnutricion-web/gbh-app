@@ -6,6 +6,7 @@
 // previsión a ese ritmo promete fechas imposibles. Nunca un mensaje negativo: si el peso no va hacia el
 // objetivo, o la llegada queda a más de MAX_DIAS, no hay previsión.
 
+import { regional } from "./i18n/capa.js";
 export const VENTANA_DIAS = 56;     // 8 semanas
 export const MIN_PESAJES = 3;
 export const MIN_SPAN_DIAS = 14;
@@ -66,5 +67,5 @@ export function fechaLarga(iso, lang = "es", hoy = new Date()) {
   const d = new Date(iso + "T12:00:00Z");
   const conAnio = d.getUTCFullYear() !== hoy.getFullYear();
   const opts = { day: "numeric", month: "long", timeZone: "UTC", ...(conAnio ? { year: "numeric" } : {}) };
-  return d.toLocaleDateString(lang === "en" ? "en-GB" : "es-ES", opts);
+  return d.toLocaleDateString(regional(lang === "en"), opts);
 }

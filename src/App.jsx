@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { LEMA_EN, marca } from "./marca.js";
+import { BANDERAS, cadena, elegirIdioma, encima, idiomaApp, regional } from "./i18n/capa.js"; // alemán encima del inglés (27-dic-2026)
 import { boLienzo, urlBo, pngBo } from "./boImagen.js";                                  // Bo dibujado una vez: rankings y juegos
 // Medidas corporales (silueta por zonas, perímetros y pliegues): módulo aparte,
 // recibe sbReq/T/Card por props para que este fichero solo cambie en 3 sitios.
@@ -1547,7 +1548,7 @@ const WLABELS=["L","M","X","J","V","S","D"];
 export const lsGet=(k,f)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):f;}catch{return f;}};
 export const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch{}};
 
-// ?lang=es|en en la URL fija el idioma al arrancar (el CV enlaza ?lang=en).
+// ?lang=es|en|de en la URL (el alemán lo pone i18n/capa.js) fija el idioma al arrancar (el CV enlaza ?lang=en).
 // Corre a nivel de módulo, ANTES de cualquier lsGet("gbh:lang"): el parámetro
 // GANA a localStorage y se guarda ahí para persistir en visitas posteriores.
 try{
@@ -2988,10 +2989,10 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
           <Atras nivel={NIVEL_VISTA} cerrar={atras}/>
           <button onClick={atras} aria-label={EN?'Back':'Volver'} style={{background:'none',border:'none',color:T.t2,fontSize:20,cursor:'pointer',padding:'8px 12px',margin:'-8px 0 -8px -8px',lineHeight:1}}>←</button>
           <div style={{flex:1,fontWeight:900,fontSize:14,color:T.g2}}>{EN?'Sign-up with Bo':'Tu alta con Bo'} 🐑</div>
-          {[{code:'es',flag:'🇪🇸'},{code:'en',flag:'🇬🇧'}].map(({code,flag})=>(
-            <button key={code} onClick={()=>{ lsSet('gbh:lang',code); setLang(code); }}
-              style={{fontSize:16,background:lang===code?'rgba(45,155,90,0.2)':'rgba(255,255,255,0.08)',
-                border:`2px solid ${lang===code?T.g1:'rgba(255,255,255,0.15)'}`,borderRadius:9,padding:'2px 6px',cursor:'pointer'}}>
+          {BANDERAS.map(({code,flag,nombre})=>(
+            <button key={code} aria-label={nombre} aria-pressed={idiomaApp()===code} onClick={()=>elegirIdioma(code,setLang)}
+              style={{fontSize:16,background:idiomaApp()===code?'rgba(45,155,90,0.2)':'rgba(255,255,255,0.08)',
+                border:`2px solid ${idiomaApp()===code?T.g1:'rgba(255,255,255,0.15)'}`,borderRadius:9,padding:'2px 6px',cursor:'pointer'}}>
               {flag}
             </button>
           ))}
@@ -4551,7 +4552,7 @@ export function calcularObjetivo({sex,height,age,ent,goal,currentW,plazo},lang){
       bmr:k.bmr,tdee:k.tdee,adj:k.adj,target:k.target,
       loseGain:k.goalW&&k.goalW!==Number(currentW)?(currentW>k.goalW?"deficit":"surplus"):null,at:now,
       inputs:{sex,height:String(height),age:String(edadIdx),act:String(actIdx),ent:String(ent),goal:String(goal??""),plazo:dias??""},plazo:dias,
-      goalW:k.goalW,currentW,date:new Date().toLocaleDateString(lang==="en"?"en-GB":"es-ES",{day:"2-digit",month:"short",year:"numeric"})
+      goalW:k.goalW,currentW,date:new Date().toLocaleDateString(regional(lang==="en"),{day:"2-digit",month:"short",year:"numeric"})
     },
     perfil:{sex,height_cm:h,age_range:AGE_LABELS[edadIdx],activity:ACT_LABELS[actIdx],
       target_kcal:k.target,calc_updated_at:now,goal_weight:k.goalW},
@@ -5273,7 +5274,7 @@ async function generarTarjetaProgreso({nombre, chartData, goalWeight, lang}){
   // ── Cabecera de marca ──
   x.textAlign="center";
   x.fillStyle="#c9a84c"; x.font=F(900,30);
-  x.fillText("🌱 G B H   N U T R I C I Ó N", W/2, 92);
+  x.fillText(encima()==="de"?"🌱 G B H   E R N Ä H R U N G":"🌱 G B H   N U T R I C I Ó N", W/2, 92);
   x.fillStyle="#fafdf6"; x.font=F(900,66);
   x.fillText(es?"MI PROGRESO":"MY PROGRESS", W/2, 178);
   x.fillStyle="rgba(250,253,246,0.75)"; x.font=F(700,32);
@@ -5389,7 +5390,7 @@ async function generarTarjetaHito({icono, cifra, etiqueta, sub, nombre, dorada, 
   // Marca
   x.textAlign="center";
   x.fillStyle="#c9a84c"; x.font=F(900,38);
-  x.fillText("🌱 G B H   N U T R I C I Ó N", W/2, 170);
+  x.fillText(encima()==="de"?"🌱 G B H   E R N Ä H R U N G":"🌱 G B H   N U T R I C I Ó N", W/2, 170);
   if(nombre){
     x.fillStyle="rgba(250,253,246,0.75)"; x.font=F(800,40);
     x.fillText(nombre, W/2, 246);
@@ -5411,7 +5412,7 @@ async function generarTarjetaHito({icono, cifra, etiqueta, sub, nombre, dorada, 
   // Subtítulo
   if(sub){
     x.fillStyle="rgba(250,253,246,0.7)"; x.font=F(700,42);
-    const palabras=sub.split(" "); let linea="", ly=1300;
+    const palabras=cadena(sub).split(" "); let linea="", ly=1300;
     for(const p of palabras){
       const test=linea?linea+" "+p:p;
       if(x.measureText(test).width>W-220){ x.fillText(linea,W/2,ly); linea=p; ly+=60; }
@@ -5439,7 +5440,7 @@ async function generarTarjetaHito({icono, cifra, etiqueta, sub, nombre, dorada, 
 function TarjetaMetabolismo({seg,lang}){
   if(!seg?.tdee) return null;
   const es=lang!=='en';
-  const nf=v=>Math.round(v).toLocaleString(es?'es-ES':'en-US');
+  const nf=v=>Math.round(v).toLocaleString(regional(!es));
   const d=seg.deficit;
   const esDef=d!=null&&d<0;
   const ret=seg.retencion_kg;
@@ -5903,12 +5904,12 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 0",borderBottom:"1px solid rgba(255,255,255,0.07)"}}>
             <div style={{fontSize:10,color:T.t2,textTransform:"uppercase",letterSpacing:"0.08em",fontFamily:"'DM Sans',sans-serif"}}>{t("langLabel")}</div>
             <div style={{display:"flex",gap:6}}>
-              {[{code:"es",flag:"🇪🇸"},{code:"en",flag:"🇬🇧"}].map(({code,flag})=>(
-                <button key={code} onClick={()=>setLang(code)}
-                  style={{fontSize:22,background:lang===code?alpha(T.g1,0.2):"rgba(255,255,255,0.06)",
-                    border:`2px solid ${lang===code?T.g1:"rgba(255,255,255,0.1)"}`,
+              {BANDERAS.map(({code,flag,nombre})=>(
+                <button key={code} aria-label={nombre} aria-pressed={idiomaApp()===code} onClick={()=>elegirIdioma(code,setLang)}
+                  style={{fontSize:22,background:idiomaApp()===code?alpha(T.g1,0.2):"rgba(255,255,255,0.06)",
+                    border:`2px solid ${idiomaApp()===code?T.g1:"rgba(255,255,255,0.1)"}`,
                     borderRadius:10,padding:"4px 8px",cursor:"pointer",
-                    boxShadow:lang===code?`0 2px 0 ${T.g3}`:"none",transition:"all 0.15s"}}>
+                    boxShadow:idiomaApp()===code?`0 2px 0 ${T.g3}`:"none",transition:"all 0.15s"}}>
                   {flag}
                 </button>
               ))}
@@ -6416,7 +6417,7 @@ export function GBHApp(){
   };
   const [lang,    setLang]    = useState(()=>lsGet("gbh:lang","es"));
   const [, setInglesListo] = useState(0);
-  useEffect(()=>{ document.documentElement.lang=lang==="en"?"en":"es"; },[lang]);   // lectores de pantalla y traductor del navegador
+  useEffect(()=>{ document.documentElement.lang=lang==="en"?(encima()||"en"):"es"; },[lang]);   // lectores de pantalla y traductor del navegador
   idiomaRecetas(lang, sbPinRpc);   // antes de pintar nada: menú, recetas y compra en el idioma elegido (src/recetasEn.js)
   useEffect(()=>alLlegarIngles(()=>setInglesListo(x=>x+1)),[]);
   useEffect(()=>{ if(lang==="en"&&!TRANS.en) cargarIngles().then(ok=>{ if(ok) setInglesListo(x=>x+1); }); },[lang]);
@@ -8133,9 +8134,9 @@ export function GBHApp(){
         if(!todasRecetasRef.current) setBusqLoading(true);
         const qEn = lang==="en" ? texto.trim().replace(/[^\p{L}\d -]/gu,"") : "";
         // Cada palabra por separado: «lentil soup» encuentra «Soup of Lentils».
-        const palabras = qEn.split(/\s+/).map(w=>w.length>3?w.replace(/(ies|s)$/,""):w).filter(w=>w.length>1).slice(0,5).map(w=>`nombre.ilike.*${w}*`).join(",");
+        const palabras = qEn.split(/\s+/).map(w=>encima()==="de"?(w.length>4?w.replace(/(en|n|e|s)$/,""):w):w.length>3?w.replace(/(ies|s)$/,""):w).filter(w=>w.length>1).slice(0,5).map(w=>`nombre.ilike.*${w}*`).join(",");
         const [todas, enIngles] = await Promise.all([cargarTodasRecetas(),
-          !palabras ? null : sbReq("GET",`recipes_i18n?lang=eq.en&and=${encodeURIComponent(`(${palabras})`)}&select=clave&limit=1000`).catch(()=>null)]);
+          !palabras ? null : sbReq("GET",`recipes_i18n?lang=eq.${encima()||"en"}&and=${encodeURIComponent(`(${palabras})`)}&select=clave&limit=1000`).catch(()=>null)]);
         if(seq !== busqSeqRef.current) return; // llegó tarde: descartar
         setBusqResults(filtrarPorIngrediente(todas, texto, new Set((enIngles||[]).map(x=>x.clave))));
       }catch(e){ if(seq === busqSeqRef.current) setBusqResults([]); }
@@ -10241,6 +10242,7 @@ export function GBHApp(){
       k === "gbh:userPhoto" ||
       k === "gbh:mute" ||
       k === "gbh:lang" ||
+      k === "gbh:idioma" ||
       k.startsWith("gbh:tlog:") ||
       k.startsWith("gbh:recipe:") ||
       k.startsWith("gbh:quiz:") ||
@@ -10600,12 +10602,12 @@ export function GBHApp(){
 
       {/* Selector de idioma — arriba derecha */}
       <div style={{position:"fixed",top:16,right:16,display:"flex",gap:6,zIndex:100}}>
-        {[{code:"es",flag:"🇪🇸"},{code:"en",flag:"🇬🇧"}].map(({code,flag})=>(
-          <button key={code} onClick={()=>{ lsSet("gbh:lang",code); setLang(code); }}
-            style={{fontSize:20,background:lang===code?alpha(T.g1,0.2):"rgba(255,255,255,0.08)",
-              border:`2px solid ${lang===code?T.g1:"rgba(255,255,255,0.15)"}`,
+        {BANDERAS.map(({code,flag,nombre})=>(
+          <button key={code} aria-label={nombre} aria-pressed={idiomaApp()===code} onClick={()=>elegirIdioma(code,setLang)}
+            style={{fontSize:20,background:idiomaApp()===code?alpha(T.g1,0.2):"rgba(255,255,255,0.08)",
+              border:`2px solid ${idiomaApp()===code?T.g1:"rgba(255,255,255,0.15)"}`,
               borderRadius:10,padding:"4px 8px",cursor:"pointer",
-              boxShadow:lang===code?`0 2px 0 ${T.g3}`:"none",transition:"all 0.15s"}}>
+              boxShadow:idiomaApp()===code?`0 2px 0 ${T.g3}`:"none",transition:"all 0.15s"}}>
             {flag}
           </button>
         ))}
@@ -10716,12 +10718,12 @@ export function GBHApp(){
       </button>
       {/* Selector de idioma — esquina superior derecha */}
       <div style={{position:"fixed",top:"calc(16px + env(safe-area-inset-top, 0px))",right:16,display:"flex",gap:6,zIndex:100}}>
-        {[{code:"es",flag:"🇪🇸"},{code:"en",flag:"🇬🇧"}].map(({code,flag})=>(
-          <button key={code} onClick={()=>{ lsSet("gbh:lang",code); setLang(code); }}
-            style={{fontSize:20,background:lang===code?alpha(T.g1,0.2):"rgba(255,255,255,0.08)",
-              border:`2px solid ${lang===code?T.g1:"rgba(255,255,255,0.15)"}`,
+        {BANDERAS.map(({code,flag,nombre})=>(
+          <button key={code} aria-label={nombre} aria-pressed={idiomaApp()===code} onClick={()=>elegirIdioma(code,setLang)}
+            style={{fontSize:20,background:idiomaApp()===code?alpha(T.g1,0.2):"rgba(255,255,255,0.08)",
+              border:`2px solid ${idiomaApp()===code?T.g1:"rgba(255,255,255,0.15)"}`,
               borderRadius:10,padding:"4px 8px",cursor:"pointer",
-              boxShadow:lang===code?`0 2px 0 ${T.g3}`:"none",transition:"all 0.15s"}}>
+              boxShadow:idiomaApp()===code?`0 2px 0 ${T.g3}`:"none",transition:"all 0.15s"}}>
             {flag}
           </button>
         ))}
@@ -12509,7 +12511,7 @@ export function GBHApp(){
                   <div>
                     <div style={{fontSize:11,color:T.au1,fontWeight:900,textTransform:"uppercase",letterSpacing:"0.1em",marginBottom:2}}>{t("recipeOfDay")}</div>
                     <div style={{fontSize:12,color:T.t2,fontFamily:"'DM Sans',sans-serif"}}>
-                      {new Date().toLocaleDateString(lang==="en"?"en-GB":"es-ES",{weekday:"long",day:"numeric",month:"long"})}
+                      {new Date().toLocaleDateString(regional(lang==="en"),{weekday:"long",day:"numeric",month:"long"})}
                     </div>
                   </div>
                   {(()=>{
@@ -13434,7 +13436,7 @@ function TuTab({profile,lang,sfx,T,lv,xp,streak,badges,userPhoto,onPerfil,avisos
       {seccion(EN?'Settings':'Ajustes')}
       {avisosOn&&fila("🔔",EN?'Notifications':'Avisos',EN?'Meals, water and weigh-in':'Comidas, agua y pesaje',onAvisos)}
       {fila(muted?"🔇":"🔊",EN?'Sounds':'Sonidos',muted?(EN?'Off · tap to turn on':'Apagados · toca para encender'):(EN?'On · tap to mute':'Encendidos · toca para silenciar'),onMute,muted?"○":"●")}
-      {fila("🌐",EN?'Language':'Idioma',EN?'English · tap for Spanish':'Español · toca para inglés',()=>switchLang(EN?'es':'en'),EN?"EN":"ES")}
+      {fila("🌐",EN?'Language':'Idioma',encima()?'English · tap for Spanish':EN?'English · tap for German':'Español · toca para inglés',()=>elegirIdioma(encima()?'es':EN?'de':'en',switchLang),encima()?"DE":EN?"EN":"ES")}
       {fila("🔐",EN?'PIN and account':'PIN y cuenta',EN?'Change PIN, edit your data, delete account':'Cambiar el PIN, editar tus datos, borrar la cuenta',onPerfil)}
     </div>
   );

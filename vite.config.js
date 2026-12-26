@@ -1,13 +1,23 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { fileURLToPath } from 'node:url'
 
 // Si quieres usar vite-plugin-pwa (recomendado, genera SW automáticamente):
 // npm install -D vite-plugin-pwa
 // import { VitePWA } from 'vite-plugin-pwa'
 
+// El JSX pasa por src/i18n/jsx-runtime.js, que pone el alemán encima del inglés (27-dic-2026)
+const i18n = (f) => fileURLToPath(new URL('./src/i18n/' + f, import.meta.url))
+
 export default defineConfig({
+  resolve: {
+    alias: [
+      { find: 'gbh-i18n/jsx-runtime', replacement: i18n('jsx-runtime.js') },
+      { find: 'gbh-i18n/jsx-dev-runtime', replacement: i18n('jsx-dev-runtime.js') },
+    ],
+  },
   plugins: [
-    react(),
+    react({ jsxImportSource: 'gbh-i18n' }),
 
     // ── Opción A: vite-plugin-pwa (automático, recomendado) ───────────────────
     // VitePWA({

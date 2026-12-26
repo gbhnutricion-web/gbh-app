@@ -4,7 +4,9 @@
 //   Tablas: recipes_i18n e ingredientes_i18n (RPC recetario_i18n). Las genera y las sube
 //   «04. Recetario/ingles/sube.py» en el Drive de GBH. La clave de un ingrediente es su texto con cada
 //   número cambiado por «#», así que vale para cualquier ración.
-const LS = "gbh:i18n:en:v1", DIAS = 14, TOPE = 600000;
+import { cadena, recetasEncima } from "./i18n/capa.js";   // alemán: las mismas tablas en i18n/recetasDe.js
+let LS = "gbh:i18n:en:v1", X = null;
+const DIAS = 14, TOPE = 600000;
 let activo = false, rpc = null, medidas = null, tabla = null, temporizador = null, enCurso = false, pausaHasta = 0;
 let mem = { t: 0, n: {}, p: {}, i: {} };
 const cola = { n: new Set(), p: new Set(), i: new Set() };
@@ -52,7 +54,7 @@ const vaciarCola = async () => {
   try {
     while (cola.n.size || cola.p.size || cola.i.size) {
       const n = coger(cola.n, 500), p = coger(cola.p, 40), i = coger(cola.i, 380);
-      const d = await rpc("recetario_i18n", { p_lang: "en", p_nombres: n, p_ins: p,
+      const d = await rpc("recetario_i18n", { p_lang: X ? X.p_lang : "en", p_nombres: n, p_ins: p,
         p_ing: [...new Set(i.flatMap((x) => [x, claveIng(x), "~" + raizIng(x)]))] });
       if (!d || !d.n) { pausaHasta = Date.now() + 20000; cola.n.clear(); cola.p.clear(); cola.i.clear(); return; }
       n.forEach((x) => { mem.n[x] = d.n[x] ?? null; });
@@ -76,12 +78,16 @@ export const idiomaRecetas = (lang, llamarRpc) => {
   const antes = activo;
   activo = lang === "en";
   if (activo && !antes) {
+    X = recetasEncima(); if (X) LS = X.LS;
     try {
       const g = JSON.parse(localStorage.getItem(LS) || "null");
       if (g && g.n && g.p && g.i && Date.now() - g.t < DIAS * 864e5) mem = g;
     } catch { /* caché ilegible: se vuelve a pedir */ }
     if (!tabla) Promise.all([import("./compraEn.js"), import("./alimentosEn.js")])
-      .then(([c, a]) => { tabla = { ...a.ALIMENTOS_EN, ...c.COMPRA_EN }; medidas = a.MEDIDAS_EN; avisar(); }).catch(() => {});
+      .then(([c, a]) => {
+        const l = (o) => (X ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, X.ALIMENTOS[v] || cadena(v)])) : o);
+        tabla = l({ ...a.ALIMENTOS_EN, ...c.COMPRA_EN }); medidas = l(a.MEDIDAS_EN); avisar();
+      }).catch(() => {});
   }
   return activo;
 };
@@ -93,6 +99,7 @@ const nomSimple = (n) => buscar("n", claveNombre(n));
 export const nomEn = (nombre) => {
   if (!activo || !nombre) return nombre;
   const turno = /^Cena (.+?) · En el turno (.+)$/.exec(nombre);
+  if (turno && X) return X.cena(nomEn(turno[1]), nomEn(turno[2]));
   if (turno) return `Dinner: ${nomEn(turno[1])} · On shift: ${nomEn(turno[2])}`;
   if (/ \+ /.test(nombre)) {
     const entero = mem.n[claveNombre(nombre)];
@@ -109,7 +116,7 @@ export const ingEn = (ing) => {
   const plant = v[1] && nums.length && valor(nums[0]) > 1 ? v[1] : v[0];
   if (!plant.includes("#")) return plant;
   let k = 0, falta = false;
-  const res = plant.replace(/#/g, () => { const x = nums[k++]; if (x === undefined) falta = true; return String(x).replace(/,/g, "."); });
+  const res = plant.replace(/#/g, () => { const x = nums[k++]; if (x === undefined) falta = true; return X ? String(x) : String(x).replace(/,/g, "."); });
   return falta ? ing : res;
 };
 const insSimple = (nombre, ins) => {
@@ -123,20 +130,21 @@ export const insEn = (nombre, ins) => {
   if (!activo || !ins) return ins;
   if (/^— (Plato|Guarnición|Cena|En el turno): /.test(ins)) return ins.split(/\n\n(?=— (?:Plato|Guarnición|Cena|En el turno): )/).map((b) => {
     const m = /^— (Plato|Guarnición|Cena|En el turno): (.+?) —\n([\s\S]*)$/.exec(b);
-    return m ? `— ${PARTE[m[1]]}: ${nomEn(m[2])} —\n${insSimple(m[2], m[3])}` : b;
+    return m ? `— ${(X || { PARTE }).PARTE[m[1]]}: ${nomEn(m[2])} —\n${insSimple(m[2], m[3])}` : b;
   }).join("\n\n");
   return insSimple(nombre, ins);
 };
 const TIPOS = { Carne: "Meat", Pescado: "Fish", Vegetariana: "Vegetarian", Vegana: "Vegan", Postre: "Dessert", Ensalada: "Salad", "Sopa/Crema": "Soup", Directo: "No recipe" };
 const TOMAS = { Desayuno: "Breakfast", Almuerzo: "Morning snack", Comida: "Lunch", Merienda: "Afternoon snack", Cena: "Dinner" };
-export const tomaEn = (t) => (activo && TOMAS[t]) || t;
-export const tipoEn = (t) => (activo && TIPOS[t]) || t;
+export const tomaEn = (t) => (activo && (X ? X.TOMAS : TOMAS)[t]) || t;
+export const tipoEn = (t) => (activo && (X ? X.TIPOS : TIPOS)[t]) || t;
 const RACION = { "media ración": "half portion", "2/3 de la receta": "2/3 of the recipe", "3/4 de la receta": "3/4 of the recipe",
   "ración y cuarto": "1¼ portions", "ración y media": "1½ portions", "casi ración doble": "almost a double portion", "ración doble": "double portion",
   "ración doble y cuarto": "2¼ portions", "ración doble y media": "2½ portions", "casi ración triple": "almost a triple portion", "ración triple": "triple portion" };
 export const racionEn = (r) => {
   if (!activo || !r) return r;
   const m = /^x\s*(\d+(?:[.,]\d+)?) de la receta$/.exec(r);
+  if (X) return m ? X.deLaReceta(m[1].replace(".", ",")) : X.RACION[r] || r;
   return m ? `×${m[1].replace(",", ".")} of the recipe` : RACION[r] || r;
 };
 // Cantidades de la lista de la compra: salen de _fmtCompra (App.jsx) y fmtParte (PlanTab.jsx)
@@ -149,6 +157,8 @@ const PAL = { "bandeja": "tray", "cuña": "wedge", "paquete": "packet", "paquete
   "o": "or", "y": "and", "de": "of", "para": "for", "veces": "times", "vez": "time" };
 export const compraEn = (c) => {
   if (!activo || !c) return c;
+  if (X) return String(c).replace(/al gusto/gi, X.alGusto).replace(/manojo o bote seco/g, X.manojoOBote).replace(/(\d)\.(\d)/g, "$1,$2").replace(/\b1 ud\b/g, X.ud1)
+    .replace(/[a-záéíóúñ]+/gi, (w) => X.PAL[w.toLowerCase()] ?? w).replace(/ {2,}/g, " ");
   return String(c).replace(/al gusto/gi, "to taste").replace(/manojo o bote seco/g, "bunch or dried jar")
     .replace(/(\d),(\d)/g, "$1.$2").replace(/\b1 ud\b/g, "1 pc")
     .replace(/[a-záéíóúñ]+/gi, (w) => PAL[w.toLowerCase()] || w);
@@ -166,12 +176,12 @@ export const artEn = (nombre) => {
 export const medidaEn = (u) => (activo && medidas && medidas[u]) || u;
 /** Para buscar en inglés: «spinach» → términos españoles con los que ya sabe buscar el recetario. */
 export const terminosEs = (q) => {
-  const b = claveNombre(q).replace(/(ies|es|s)$/, "");
+  const b = claveNombre(q).replace(X ? X.plural : /(ies|es|s)$/, "");
   if (!activo || !tabla || b.length < 3) return [];
-  return Object.entries(tabla).filter(([, en]) => (" " + claveNombre(en)).includes(" " + b)).map(([es]) => claveNombre(es));
+  return Object.entries(tabla).filter(([, en]) => (X ? claveNombre(en).includes(b) : (" " + claveNombre(en)).includes(" " + b))).map(([es]) => claveNombre(es));
 };
 // Dia de la semana (1 = lunes) para pintar; los datos siguen en espanol.
 const DIAS_EN = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-export const diaEn = (i, es, corto) => (activo && DIAS_EN[i] ? (corto ? DIAS_EN[i].slice(0, 3) : DIAS_EN[i]) : es);
+export const diaEn = (i, es, corto) => (activo && DIAS_EN[i] ? (X ? (corto ? X.DIAS[i].slice(0, X.cortos) : X.DIAS[i]) : corto ? DIAS_EN[i].slice(0, 3) : DIAS_EN[i]) : es);
 // Decimales con punto en ingles y con coma en espanol.
-export const decimal = (s) => (activo ? s : s.replace(".", ","));
+export const decimal = (s) => (activo && !X ? s : s.replace(".", ","));

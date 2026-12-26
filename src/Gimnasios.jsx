@@ -3,6 +3,7 @@ import { COMISION, MIN_PLAZAS, PRECIO_PLAZA, cuentasGimnasio, guardarPendiente, 
 import { precioEstandar } from "./precioEstandar.js";
 import { urlBo } from "./boImagen.js";
 import { LEMA_EN, marca } from "./marca.js";
+import { BANDERAS, elegirIdioma, encima, idiomaApp } from "./i18n/capa.js";
 
 // /gimnasios · landing para dueños de gimnasio (MAESTRO-2026-1944). Solo web.
 // Se llega con la invitación del correo (?c=GYM-…), que se comprueba sola y sin gastarse; se canjea al entrar
@@ -14,7 +15,8 @@ html,body{margin:0;background:#0b1a12}
 .gy .w{max-width:680px;margin:0 auto}
 .gy header{background:#0f4a2a;color:#fff;padding:22px 20px 44px}
 .gy .marca{display:flex;align-items:center;gap:12px;font-weight:600}
-.gy .idioma{margin-left:auto;font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border:1.5px solid #7fe89c;border-radius:10px;background:none;color:#e8faf0;cursor:pointer}
+.gy .idiomas{margin-left:auto;display:flex;gap:8px}
+.gy .idioma{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border:1.5px solid #7fe89c;border-radius:10px;background:none;color:#e8faf0;cursor:pointer}
 .gy .idioma:focus-visible{outline:3px solid #e0bd55;outline-offset:2px}
 .gy .marca .lema{display:block;font-size:13px;font-weight:500;line-height:1.3;opacity:.8}
 .gy .marca img{width:48px;height:48px;border-radius:12px}
@@ -79,11 +81,13 @@ function useIdioma() {
     try { const v = JSON.parse(localStorage.getItem(LANG) || "null"); if (v === "es" || v === "en") return v; } catch { /* sin guardar */ }
     try { return /^en\b/i.test(navigator.language || "") ? "en" : "es"; } catch { return "es"; }
   });
-  useEffect(() => { try { localStorage.setItem(LANG, JSON.stringify(lang)); document.documentElement.lang = lang; } catch { /* privado */ } }, [lang]);
+  useEffect(() => { try { localStorage.setItem(LANG, JSON.stringify(lang)); document.documentElement.lang = encima() || lang; } catch { /* privado */ } }, [lang]);
   return [lang === "en", setLang];
 }
 function BotonIdioma({ en, setLang }) {
-  return <button type="button" className="idioma" lang={en ? "es" : "en"} onClick={() => setLang(en ? "es" : "en")}>{en ? "Español" : "English"}</button>;
+  const ya = idiomaApp() === "es" && en ? "en" : idiomaApp();   // la primera visita aún no ha guardado nada
+  return <span className="idiomas">{BANDERAS.filter((b) => b.code !== ya).map((b) =>
+    <button key={b.code} type="button" className="idioma" lang={b.code} translate="no" onClick={() => elegirIdioma(b.code, setLang)}>{b.nombre}</button>)}</span>;
 }
 
 // El día de un socio, para tocarlo aquí mismo: se entiende la app en diez segundos y sin crear cuenta.
