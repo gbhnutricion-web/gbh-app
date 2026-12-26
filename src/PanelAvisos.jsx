@@ -23,7 +23,7 @@ const TXT = {
     tipos: {
       comidas: ["🍽️", "Comidas", "A la hora de cada comida, con el plato del día"],
       tomas: ["💊", "Suplementos y medicación", "A la hora de cada toma"],
-      registro: ["🐑", "Registro del día", "A las 20:00 si te queda algo por marcar, con tu racha si la tienes"],
+      registro: ["📝", "Registro del día", "A las 20:00 si te queda algo por marcar, con tu racha si la tienes"],
       pesaje: ["⚖️", "Pesaje", "Miércoles y fin de semana, si aún no te has pesado"],
       semana: ["🗓️", "Semana nueva", "Los lunes, cuando ya puedes generar tu semana"],
     },
@@ -48,7 +48,7 @@ const TXT = {
     tipos: {
       comidas: ["🍽️", "Meals", "At each meal time, with the dish of the day"],
       tomas: ["💊", "Supplements and medication", "At the time of each dose"],
-      registro: ["🐑", "Daily log", "At 20:00 if something is still to log, with your streak if you have one"],
+      registro: ["📝", "Daily log", "At 20:00 if something is still to log, with your streak if you have one"],
       pesaje: ["⚖️", "Weigh-in", "Wednesday and weekend, if you haven't weighed in yet"],
       semana: ["🗓️", "New week", "On Mondays, when you can generate your week"],
     },

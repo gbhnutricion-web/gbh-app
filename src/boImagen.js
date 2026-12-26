@@ -36,6 +36,31 @@ export function urlBo(color, ropa = [], estado = "feliz", encuadre = "caja") {
   return u;
 }
 
+// Bo de cara en PNG cuadrado (base64 sin cabecera), para los avisos del móvil: el sistema
+// no sabe pintar SVG. Si algo falla devuelve '' y el aviso sale sin avatar.
+export function pngBo(color, ropa = [], lado = 192) {
+  return new Promise((ok) => {
+    const fin = setTimeout(() => ok(""), 4000);
+    try {
+      const im = new Image();
+      im.onerror = () => { clearTimeout(fin); ok(""); };
+      im.onload = () => {
+        clearTimeout(fin);
+        try {
+          const c = document.createElement("canvas");
+          c.width = c.height = lado;
+          const x = c.getContext("2d");
+          x.fillStyle = "#0F4A2A"; x.fillRect(0, 0, lado, lado);
+          const m = lado * .05;
+          x.drawImage(im, m, m, lado - 2 * m, lado - 2 * m);
+          ok(c.toDataURL("image/png").split(",")[1] || "");
+        } catch { ok(""); }
+      };
+      im.src = urlBo(color, ropa, "feliz", "cara");
+    } catch { clearTimeout(fin); ok(""); }
+  });
+}
+
 // Un SVG pintado una sola vez en su propio lienzo, a la resolución del juego.
 // Hasta que está listo (unos ms) no pinta nada.
 export function lienzo(url, ancho, alto, escala) {
