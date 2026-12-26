@@ -176,9 +176,11 @@ export const artEn = (nombre) => {
 export const medidaEn = (u) => (activo && medidas && medidas[u]) || u;
 /** Para buscar en inglés: «spinach» → términos españoles con los que ya sabe buscar el recetario. */
 export const terminosEs = (q) => {
-  const b = claveNombre(q).replace(X ? X.plural : /(ies|es|s)$/, "");
-  if (!activo || !tabla || b.length < 3) return [];
-  return Object.entries(tabla).filter(([, en]) => (X ? claveNombre(en).includes(b) : (" " + claveNombre(en)).includes(" " + b))).map(([es]) => claveNombre(es));
+  const n = claveNombre(q), b = X ? (n.length > 4 ? n.replace(X.plural, "") : n) : n.replace(/(ies|es|s)$/, "");
+  // En alemán las palabras se componen («Kichererbsenmehl»), y las cortas van enteras: «Eier» también encuentra «Ei», y «Reis» no se queda en «rei».
+  const corta = X && ` ${n.replace(/er$/, "")} `;
+  if (!activo || !tabla || b.length < (X ? 2 : 3)) return [];
+  return Object.entries(tabla).filter(([, en]) => (X ? (b.length > 2 && claveNombre(en).includes(b)) || ` ${claveNombre(en)} `.includes(corta) : (" " + claveNombre(en)).includes(" " + b))).map(([es]) => claveNombre(es));
 };
 // Dia de la semana (1 = lunes) para pintar; los datos siguen en espanol.
 const DIAS_EN = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
