@@ -77,6 +77,7 @@ import { ConsejoBo } from "./ConsejoBo.jsx";
 import { leerObjetivo } from "./AvisoPeso.jsx";
 import { RenovarObjetivo, textosCaduco } from "./RenovarObjetivo.jsx";                // objetivo desfasado: se renueva en un minuto (24-dic-2026)
 import { EligePlazo } from "./EligePlazo.jsx";
+import { GiraBo, Cofre3D, Moneda3D } from "./Volumen.jsx";                    // volumen sin librerías (26-dic-2026)
 import { PLAZO_ANTIGUO, llegaEnPlazo, pidePlazo, plazoValido, textoKg, textoPlazo } from "./plazoObjetivo.js";
 import { claveVisto, metaNoVale, objetivoCaduco, pesoMinimoSano, sePuedePreguntar } from "./objetivoCaduco.js";
 import { PreguntaBo, BoMomento } from "./PreguntaBo";                     // «Pregúntale a Bo», fase 1 sin IA (2-oct-2026, BRIEF_pregunta_a_bo.md): interruptor profiles.bo_activo
@@ -2423,6 +2424,9 @@ function useParpadeo(estado, activo) {
   return cerrado ? estado + "_p" : estado;
 }
 
+// Solo se calcula al girarla (Volumen.jsx).
+const boSinRopa = (color) => tramosBo32(COLORES.find(c => c.id === color) || COLORES[0], []);
+
 export function Sheep({ estado, equipados, color, size = 200, mini = false }) {
   const col = COLORES.find(c => c.id === color) || COLORES[0];
   const eq = Array.isArray(equipados) ? equipados : [];
@@ -2438,7 +2442,7 @@ export function Sheep({ estado, equipados, color, size = 200, mini = false }) {
 
   return (
     <div style={{ position:"relative", width:size, height:size, margin:"0 auto" }}>
-      <svg viewBox="0 0 32 32" width={size} height={size}
+      <svg viewBox="0 0 32 32" shapeRendering="crispEdges" width={size} height={size}
         style={{ imageRendering:"pixelated", animation: mini ? "none" : `${anim} 2.2s ease-in-out infinite`, display:"block" }}>
         {tramos.map(([x,y,w,hex],i) =>
           <rect key={i} x={x} y={y} width={w} height={1} fill={hex} />)}
@@ -2636,7 +2640,7 @@ function PersonalizacionBo({ nombre, setNombre, color, setColor, equipados, setE
 
                 {/* Vista previa de la oveja en el modal */}
                 <div style={{ display:"flex", justifyContent:"center", padding:"14px 0 4px" }}>
-                  <Sheep estado="feliz" equipados={equipados} color={color} size={150} />
+                  <GiraBo size={150} sinRopa={()=>boSinRopa(color)} quieto={MOVIMIENTO_REDUCIDO()}><Sheep estado="feliz" equipados={equipados} color={color} size={150} /></GiraBo>
                 </div>
 
                 <div style={{ padding:"0 18px", flex:1 }}>
@@ -3005,7 +3009,7 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
     <div style={{fontFamily:"'Nunito',sans-serif",background:`radial-gradient(ellipse at top,#1A3A10,${T.bg})`,minHeight:'100vh',maxWidth:420,margin:'0 auto',display:'flex',flexDirection:'column',color:T.t1}}>
       <style>{css}</style>
       {/* Cabecera: volver + progreso + idioma */}
-      <div style={{position:'sticky',top:0,zIndex:20,background:'rgba(10,26,8,0.92)',backdropFilter:'blur(14px)',padding:'12px 14px 10px',borderBottom:'1px solid rgba(255,255,255,0.06)'}}>
+      <div style={{position:'sticky',top:0,zIndex:20,background:'rgba(10,26,8,0.95)',padding:'12px 14px 10px',borderBottom:'1px solid rgba(255,255,255,0.06)'}}>
         <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:9}}>
           <Atras nivel={NIVEL_VISTA} cerrar={atras}/>
           <button onClick={atras} aria-label={EN?'Back':'Volver'} style={{background:'none',border:'none',color:T.t2,fontSize:20,cursor:'pointer',padding:'8px 12px',margin:'-8px 0 -8px -8px',lineHeight:1}}>←</button>
@@ -3061,7 +3065,7 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
       </div>
       {/* Zona de respuesta inline (fija abajo) */}
       {!cuentaExiste&&(
-      <div ref={pieRef} style={{position:'fixed',bottom:0,left:'50%',transform:'translateX(-50%)',width:'100%',maxWidth:420,background:'rgba(8,18,8,0.97)',backdropFilter:'blur(24px)',borderTop:`2px solid ${T.bW}`,padding:'14px 14px calc(14px + env(safe-area-inset-bottom))',boxSizing:'border-box',zIndex:30}}>
+      <div ref={pieRef} style={{position:'fixed',bottom:0,left:'50%',transform:'translateX(-50%)',width:'100%',maxWidth:420,background:'rgba(8,18,8,0.97)',borderTop:`2px solid ${T.bW}`,padding:'14px 14px calc(14px + env(safe-area-inset-bottom))',boxSizing:'border-box',zIndex:30}}>
         {(p==='nombre'||p==='bo')&&(<>
           <input value={inputVal} onChange={e=>setInputVal(e.target.value)} maxLength={p==='bo'?12:60}
             onKeyDown={e=>e.key==='Enter'&&enviarTexto()} autoFocus
@@ -4442,12 +4446,10 @@ function LevelUpOverlay({active,level,reward,patientName,streak,lang,onClose}){
 
         {/* ── Icono principal ── */}
         <div style={{
-          fontSize:isMilestone?96:80,
-          animation:"scaleIn 0.6s cubic-bezier(0.34,1.56,0.64,1)",
           filter:isMilestone?"drop-shadow(0 0 24px rgba(255,215,0,0.6))":"none",
-          marginBottom:8,
+          marginBottom:14,
         }}>
-          {icon}
+          <Moneda3D size={isMilestone?148:124} quieta={REDUCED_MOTION()}>{icon}</Moneda3D>
         </div>
 
         {/* ── "NIVEL ALCANZADO" ── */}
@@ -5142,7 +5144,7 @@ function RuletaModal({onClose, onCollect, onGoHome}){
 
   return(
     <div className="centro-col" style={{position:"fixed",inset:0,zIndex:11000,
-      background:"rgba(0,0,0,0.88)",backdropFilter:"blur(6px)",
+      background:"rgba(0,0,0,0.9)",
       display:"flex",flexDirection:"column",alignItems:"center",
       justifyContent:"center",padding:20}}><Atras cerrar={()=>{ if(phase==="ready") onClose(); else if(phase==="result"&&prize){ onCollect(prize.xp,prize.gems); onClose(); } }}/>
 
@@ -5382,13 +5384,14 @@ function StreakChest({streak, onOpen, alreadyOpened}){
 function ChestOpenModal({streak, onClose, onCollect, onGoHome}){
   const [phase, setPhase] = useState("shake"); // shake | open | reward
   // Recompensa aleatoria basada en racha
-  const rewards = (()=>{
+  // Se sortea UNA vez: antes salía en cada pintado y lo enseñado podía no ser lo recogido.
+  const [rewards] = useState(()=>{
     const base = streak>=30?{xp:60,gems:25}:streak>=14?{xp:40,gems:15}:{xp:25,gems:10};
     const bonus = Math.random();
     if(bonus>0.85) return {...base,xp:base.xp*2,special:tx("⚡ ¡Doble XP!"),gems:base.gems+5};
     if(bonus>0.7)  return {...base,gems:base.gems*2,special:tx("💎 ¡Doble gemas!")};
     return base;
-  })();
+  });
 
   useEffect(()=>{
     const t1=setTimeout(()=>setPhase("open"),1000);
@@ -5396,19 +5399,16 @@ function ChestOpenModal({streak, onClose, onCollect, onGoHome}){
     return()=>{clearTimeout(t1);clearTimeout(t2);};
   },[]);
 
-  const chestColor = streak>=30?T.au1:streak>=14?"#C0C0C0":"#CD7F32";
+  const chestColor = streak>=30?"#F2B632":streak>=14?"#C0C0C0":"#CD7F32";
 
   return(
     <div className="centro-col" style={{position:"fixed",inset:0,zIndex:11000,background:"#000",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:24}}><Atras cerrar={()=>{ if(phase==="reward"){ onCollect(rewards.xp,rewards.gems); onClose(); } }}/>
-      {phase==="shake"&&(
+      {phase!=="reward"&&(
         <>
           <div style={{fontSize:13,color:"rgba(255,255,255,0.5)",textTransform:"uppercase",letterSpacing:"0.15em",marginBottom:24,fontFamily:"'DM Sans',sans-serif"}}>{tx(streak>=30?"Cofre de Oro":streak>=14?"Cofre de Plata":"Cofre de Bronce")}</div>
-          <div style={{fontSize:100,animation:"chestShake 0.4s ease-in-out infinite"}}>📦</div>
+          <div style={{animation:phase==="shake"?"chestShake 0.4s ease-in-out infinite":"none"}}><Cofre3D metal={chestColor} abierto={phase==="open"}/></div>
           <div style={{fontSize:14,color:"rgba(255,255,255,0.4)",marginTop:24,fontFamily:"'DM Sans',sans-serif"}}>{tx("Abriendo...")}</div>
         </>
-      )}
-      {phase==="open"&&(
-        <div style={{fontSize:120,animation:"scaleIn 0.5s cubic-bezier(0.34,1.56,0.64,1)"}}>🎁</div>
       )}
       {phase==="reward"&&(
         <div style={{textAlign:"center",animation:"scaleIn 0.6s cubic-bezier(0.34,1.56,0.64,1)"}}>
@@ -6003,7 +6003,7 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
   };
 
   return(
-    <div className="centro-fila" style={{position:"fixed",inset:0,zIndex:11000,background:"rgba(0,0,0,0.88)",backdropFilter:"blur(8px)",display:"flex",alignItems:"center",justifyContent:"center",padding:"calc(20px + env(safe-area-inset-top, 0px)) 20px 20px",overflowY:"auto"}} onClick={onClose}><Atras cerrar={onClose}/>
+    <div className="centro-fila" style={{position:"fixed",inset:0,zIndex:11000,background:"rgba(0,0,0,0.9)",display:"flex",alignItems:"center",justifyContent:"center",padding:"calc(20px + env(safe-area-inset-top, 0px)) 20px 20px",overflowY:"auto"}} onClick={onClose}><Atras cerrar={onClose}/>
       <div style={{background:`linear-gradient(180deg,#1E4A20,${T.bgWood} 55%)`,borderRadius:32,width:"100%",maxWidth:340,border:`2px solid ${T.bW}`,boxShadow:"0 24px 70px rgba(0,0,0,0.85)",animation:"popIn 0.35s cubic-bezier(0.34,1.56,0.64,1)",overflow:"hidden"}} onClick={e=>e.stopPropagation()}>
 
         {/* ── Cabecera ── */}
@@ -6013,7 +6013,7 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
 
           {/* Foto + botón 📷 */}
           <div style={{position:"relative",display:"inline-block",marginBottom:14}}>
-            <div role="button" tabIndex={0} style={{width:100,height:100,borderRadius:28,overflow:"hidden",border:`3px solid ${T.au1}`,boxShadow:`0 6px 0 ${T.au3}`,cursor:"pointer"}} onClick={()=>fileRef.current?.click()}>
+            <div role="button" tabIndex={0} className={MOVIMIENTO_REDUCIDO()?"":"foto-gira"} style={{width:100,height:100,borderRadius:28,overflow:"hidden",border:`3px solid ${T.au1}`,boxShadow:`0 6px 0 ${T.au3}`,cursor:"pointer"}} onClick={()=>fileRef.current?.click()}>
               {photo?(
                 <img src={photo} alt="avatar" style={{width:"100%",height:"100%",objectFit:"cover",objectPosition:"center top"}}/>
               ):(
@@ -10493,6 +10493,12 @@ export function GBHApp(){
     @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}} @keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}} @keyframes breatheSlow{0%,100%{transform:scale(1) rotate(-1deg)}50%{transform:scale(0.98) rotate(1deg)}} @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
     @keyframes slideDown{from{transform:translateY(-100%);opacity:0}to{transform:translateY(0);opacity:1}} @keyframes slideUp{from{transform:translateY(100%);opacity:0}to{transform:translateY(0);opacity:1}} @keyframes slideUp{from{transform:translateY(0);opacity:1}to{transform:translateY(-100%);opacity:0}}
     @keyframes rouletteSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+    @keyframes monedaGira{0%{transform:scale(0.3) rotateY(-540deg)}100%{transform:scale(1) rotateY(0deg)}}
+    .moneda-gira{animation:monedaGira 1.1s cubic-bezier(0.16,1,0.3,1)}
+    @keyframes fotoGira{0%{transform:perspective(500px) rotateY(-180deg)}100%{transform:perspective(500px) rotateY(0deg)}}
+    .foto-gira{animation:fotoGira 0.9s 0.15s cubic-bezier(0.16,1,0.3,1) backwards}
+    @keyframes cofreLuz{0%{opacity:0;transform:scale(0.3)}100%{opacity:1;transform:scale(1)}}
+    .cofre-luz{animation:cofreLuz 0.6s 0.12s ease-out forwards}
     @keyframes chestShake{0%,100%{transform:rotate(-8deg) scale(1.05)}50%{transform:rotate(8deg) scale(1.1)}}
     @keyframes floatUp{0%{transform:translateY(0);opacity:1}80%{opacity:1}100%{transform:translateY(-90px);opacity:0}}
     @keyframes sparkle0{0%,100%{opacity:1;transform:scale(1) rotate(0deg)}50%{opacity:0.5;transform:scale(1.3) rotate(20deg)}}
@@ -11207,7 +11213,7 @@ export function GBHApp(){
               );})}
             </div>
             <div style={{position:"fixed",bottom:0,left:"50%",transform:"translateX(-50%)",width:"100%",maxWidth:420,
-              background:"rgba(8,18,8,0.97)",backdropFilter:"blur(20px)",borderTop:`2px solid ${T.bW}`,
+              background:"rgba(8,18,8,0.97)",borderTop:`2px solid ${T.bW}`,
               padding:"14px 16px calc(14px + env(safe-area-inset-bottom))",boxSizing:"border-box"}}>
               <button disabled={nSel===0}
                 onClick={()=>lanzarProgramaciones(premiums.filter(p=>progSel[p.id]).map(p=>({id:p.id,nombre:p.name,email:p.email})))}
@@ -11781,7 +11787,7 @@ export function GBHApp(){
         return(
           <div style={{
             position:"fixed",inset:0,zIndex:12000,
-            background:"rgba(0,0,0,0.88)",backdropFilter:"blur(8px)",
+            background:"rgba(0,0,0,0.9)",
             display:"flex",alignItems:"flex-end",justifyContent:"center",
             animation:"fadeIn 0.3s ease",
           }} onClick={()=>setShowInstallModal(false)}><Atras cerrar={()=>setShowInstallModal(false)}/>
@@ -12160,7 +12166,7 @@ export function GBHApp(){
             <div style={{position:"relative",width:"100%"}}>
                             <div role="button" tabIndex={0} onClick={tocarBo} className={`sin-sel${boToque && !MOVIMIENTO_REDUCIDO() ? " bo-toque" : ""}`}
                    style={{cursor:"pointer",display:"flex",justifyContent:"center"}}>
-                <Sheep estado={boToque ? "feliz" : boEstado} equipados={boEquipados} color={boColor} size={200}/>
+                <GiraBo size={200} sinRopa={()=>boSinRopa(boColor)} saluda quieto={MOVIMIENTO_REDUCIDO()}><Sheep estado={boToque ? "feliz" : boEstado} equipados={boEquipados} color={boColor} size={200}/></GiraBo>
               </div>
               {/* Nombre de Bo en un chip y, al lado, 🎯 Retos y 🎮 Juegos (6-oct-2026, PEND-2026-353).
                   Sustituye a los cuatro botones sueltos que rodeaban a Bo; el 🔊 vive ahora en «Tú». */}
@@ -15181,8 +15187,8 @@ function RewardsModal({onClose, currentLevel}){
   }
   const lv=currentLevel||1;
   return(
-    <div style={{position:"fixed",inset:0,zIndex:12000,background:"rgba(0,0,0,0.88)",
-      backdropFilter:"blur(6px)",display:"flex",flexDirection:"column",
+    <div style={{position:"fixed",inset:0,zIndex:12000,background:"rgba(0,0,0,0.9)",
+      display:"flex",flexDirection:"column",
       alignItems:"center",justifyContent:"flex-start",overflowY:"auto",padding:"calc(20px + env(safe-area-inset-top, 0px)) 0 40px"}}><Atras cerrar={onClose}/>
       <div style={{width:"100%",maxWidth:420,padding:"0 16px"}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
