@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { LEMA_EN, marca } from "./marca.js";
-import { boLienzo, urlBo } from "./boImagen.js";                                  // Bo dibujado una vez: rankings y juegos
+import { boLienzo, urlBo, pngBo } from "./boImagen.js";                                  // Bo dibujado una vez: rankings y juegos
 // Medidas corporales (silueta por zonas, perímetros y pliegues): módulo aparte,
 // recibe sbReq/T/Card por props para que este fichero solo cambie en 3 sitios.
 import { SelectorMedidas, MedidasCorporales } from "./MedidasCorporales";
@@ -9267,6 +9267,7 @@ export function GBHApp(){
       return;
     }
     if(avisosPermiso!=='granted') return;
+    let vivo=true;
     const tmr=setTimeout(()=>{
       try{
         const lista=planificarAvisos({
@@ -9276,13 +9277,16 @@ export function GBHApp(){
           pesadoVentanaActual:!!pesajeEnVentana(weights),
           semana:{activa:profile?.plan==="standard" && !trialDiasRest, fechaGen:planFechaGen},
         });
-        sincronizarAvisos(lista).then(r=>{ if(r?.ok) lsSet(kProg, r.programados>0); });
+        // Cada aviso lleva la cara de la oveja del paciente, con su color y su ropa.
+        pngBo(COLORES.find(c=>c.id===boColor)||COLORES[0], boEquipados||[])
+          .then(av=>{ if(vivo) return sincronizarAvisos(lista, av); })
+          .then(r=>{ if(r?.ok) lsSet(kProg, r.programados>0); });
       }catch{}
     },1500);
-    return ()=>clearTimeout(tmr);
+    return ()=>{ vivo=false; clearTimeout(tmr); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[avisosOn, avisosPermiso, JSON.stringify(avisosCfg||null), planTomas, JSON.stringify(planNombresVis||null), mealsHoy, tLog.diet, streak, suplPlan, weights, hoyKey, lang, avisosTick, profile?.id,
-     profile?.plan, trialDiasRest, planFechaGen]);
+     boColor, (boEquipados||[]).join(), profile?.plan, trialDiasRest, planFechaGen]);
   // Tocar un aviso: abre su pestaña y deja constancia del toque (profiles.avisos.ultimoToque).
   // Es la prueba de que a ese paciente le llegan los avisos: el criterio para abrirlos a todos
   // (MAESTRO-2026-698). En frío el perfil aún no ha cargado: el toque espera en el móvil.

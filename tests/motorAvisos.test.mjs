@@ -59,7 +59,7 @@ export const CASOS = [
     const plan = { Desayuno: TODOS, Comida: TODOS, Cena: TODOS };
     const r = planificarAvisos({ ahora: F(28, 18), planTomas: plan, marcadasHoy: { Comida: 'seguida' }, racha: 5, prefs: { pesaje: false, tomas: false } });
     igual(r.map((a) => `${dia(a)} ${hhmm(a)} ${a.tipo}`), ['2026-09-28 20:00 registro', '2026-09-29 20:00 registro', '2026-09-30 20:00 registro']);
-    igual(r[0].titulo, '🐑 ¿Qué tal ha ido hoy?');
+    igual(r[0].titulo, '¿Qué tal ha ido hoy?');
     igual(r[0].cuerpo, 'Te quedan el desayuno y la cena por marcar. Tu racha de 5 días te espera.');
     igual(r[1].cuerpo, 'Marca lo que has comido: son diez segundos.', 'mañana no se sabe qué faltará');
     ok(!/fallad|no has|perder/i.test(r.map((a) => `${a.titulo} ${a.cuerpo}`).join(' ')), 'Bo no culpabiliza');
