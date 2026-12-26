@@ -6,6 +6,8 @@
 // `activity` se sigue guardando con las MISMAS cinco etiquetas, porque el servidor
 // (alta premium, estancamiento) las lee tal cual.
 
+import { ajusteConPlazo, plazoValido } from "./plazoObjetivo.js";
+
 export const AGE_LABELS = ["18-25", "26-35", "36-45", "46-55", "56-65", "65+"];
 export const ACT_LABELS = ["sedentary", "light", "moderate", "active", "very_active"];
 export const AGE_MIDS = [22, 30, 40, 50, 60, 70];
@@ -49,11 +51,12 @@ export function textoEntrenos({ ent, act }, lang) {
 }
 
 /**
- * Mifflin-St Jeor + factor de actividad + déficit o superávit a 90 días, con tope de
- * ±1.000 kcal y suelo de 1.500 (hombre) / 1.200 (mujer). La fórmula no ha cambiado:
- * es la que había dentro de CalcTab. Devuelve null si falta un dato.
+ * Mifflin-St Jeor + factor de actividad + déficit o superávit, con suelo de 1.500 (hombre) /
+ * 1.200 (mujer). Con `plazoDias`, al plazo que eligió y sin pasar del ritmo máximo sano
+ * (plazoObjetivo.js). Sin él, la fórmula de siempre: 90 días y tope de ±1.000 kcal.
+ * Devuelve null si falta un dato.
  */
-export function calcularKcal({ sexo, altura, peso, edadIdx, actIdx, objetivo }) {
+export function calcularKcal({ sexo, altura, peso, edadIdx, actIdx, objetivo, plazoDias }) {
   const w = parseFloat(String(peso ?? "").replace(",", "."));
   const h = parseFloat(String(altura ?? "").replace(",", "."));
   const age = AGE_MIDS[edadIdx];
@@ -63,8 +66,10 @@ export function calcularKcal({ sexo, altura, peso, edadIdx, actIdx, objetivo }) 
   const tdee = Math.round(bmr * mul);
   const g = parseFloat(String(objetivo ?? "").replace(",", "."));
   const goalW = g > 20 && g < 300 ? g : null;
-  const diff = goalW ? (w - goalW) * 7700 / 90 : 0;
-  const adj = Math.max(-1000, Math.min(1000, diff));
+  const plazo = plazoValido(plazoDias);
+  const adj = !goalW ? 0
+    : plazo ? ajusteConPlazo(w, goalW, plazo)
+    : Math.max(-1000, Math.min(1000, (w - goalW) * 7700 / 90));
   const target = Math.max(sexo === "M" ? 1500 : 1200, Math.round(tdee - adj));
   return { bmr: Math.round(bmr), tdee, adj: Math.round(adj), target, goalW };
 }

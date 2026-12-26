@@ -74,7 +74,7 @@ export function BarraPestanas({ tab, setTab, t, lang = "es", T, sfx, gimnasio = 
   );
   return (
     <div style={{ position: "fixed", bottom: 0, left: "50%", transform: "translateX(-50%)", width: "100%", maxWidth: 420,
-      background: "rgba(8,18,8,0.97)", backdropFilter: "blur(30px)", borderTop: `3px solid ${T.bW}`, zIndex: 100 }}>
+      background: "rgba(8,18,8,0.97)", borderTop: `3px solid ${T.bW}`, zIndex: 100 }}>
       <div ref={ref} className="nav-scroll" onScroll={medir}
         style={{ position: "relative", overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
         <div style={{ display: "flex", padding: gimnasio ? "10px 0" : "10px 4px 10px", minWidth: "min-content", width: "100%", boxSizing: "border-box" }}>

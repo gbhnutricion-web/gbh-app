@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
-import { tramosBo32 } from "./bo32_render";
-import { SPR, U, sprite, spriteCaja, bloque, suelo as dibujarSuelo, matas } from "./juego32";
+import { LEMA_EN, marca } from "./marca.js";
+import { boLienzo, urlBo } from "./boImagen.js";                                  // Bo dibujado una vez: rankings y juegos
 // Medidas corporales (silueta por zonas, perímetros y pliegues): módulo aparte,
 // recibe sbReq/T/Card por props para que este fichero solo cambie en 3 sitios.
 import { SelectorMedidas, MedidasCorporales } from "./MedidasCorporales";
@@ -75,6 +75,11 @@ import { hechos, elegirConsejo, unirVistos } from "./consejosBo";               
 import { ConsejoBo } from "./ConsejoBo.jsx";
 import { leerObjetivo } from "./AvisoPeso.jsx";
 import { RenovarObjetivo, textosCaduco } from "./RenovarObjetivo.jsx";                // objetivo desfasado: se renueva en un minuto (24-dic-2026)
+import { EligePlazo } from "./EligePlazo.jsx";
+import { BoVivo } from "./BoVivo.jsx";                                       // Bo articulado (26-dic-2026)
+import { Cuenta, FONDO_ESCENA, MisionEscena, RachaEscena } from "./EscenaBo.jsx"; // celebraciones con Bo (26-dic-2026)
+import { Cofre3D, Moneda3D } from "./Volumen.jsx";                            // volumen sin librerías (26-dic-2026)
+import { PLAZO_ANTIGUO, llegaEnPlazo, pidePlazo, plazoValido, textoKg, textoPlazo } from "./plazoObjetivo.js";
 import { claveVisto, metaNoVale, objetivoCaduco, pesoMinimoSano, sePuedePreguntar } from "./objetivoCaduco.js";
 import { PreguntaBo, BoMomento } from "./PreguntaBo";                     // «Pregúntale a Bo», fase 1 sin IA (2-oct-2026, BRIEF_pregunta_a_bo.md): interruptor profiles.bo_activo
 import { alLlegarIngles, claveNombre, idiomaRecetas, ingEn, insEn, nomEn, terminosEs, tipoEn, decimal } from "./recetasEn"; // recetario en inglés: se traduce solo al pintar
@@ -179,7 +184,7 @@ const TRANS = {
     weeklyXPDone:"🎉 ¡Meta semanal completada! Bonus: +20 XP",
     // Calculadora calórica
     calcTitle:"🔢 Calculadora Calórica",
-    calcSubtitle:"Calorías diarias para llegar a tu objetivo en 3 meses",
+    calcSubtitle:"Calorías diarias para llegar a tu objetivo",
     calcSex:"Sexo", calcMan:"♂ Hombre", calcWoman:"♀ Mujer",
     calcHeight:"Estatura (cm)", calcHeightPH:"Ej: 170",
     calcAge:"Rango de edad", calcActivity:"¿Cuántas veces entrenas a la semana?",
@@ -852,6 +857,38 @@ export const SFX = {
     this._tone(1319,"sine",0.14,0.20,0.16);
     this._tone(1568,"sine",0.10,0.18,0.26);
     this._noise(0.06,1600,0.15,0.10);
+  },
+  // Escena de racha: chispa, llama que prende, número que salta y día marcado.
+  // Los retrasos siguen las fases de RachaEscena (0,7 s y 1,5 s). Más racha, más notas.
+  racha(n=1){
+    this._tone(196,"triangle",0.16,0.10,0.12);
+    this._tone(233,"triangle",0.16,0.10,0.38);
+    this._noise(0.35,700,0.16,0.68);
+    const esc=n>=100?[523,659,784,988,1319]:n>=30?[523,659,784,1175]:n>=7?[523,659,880]:[523,784];
+    esc.forEach((f,i)=>this._tone(f,"triangle",0.16,0.17,0.72+i*0.09));
+    this._tone(esc[esc.length-1],"sine",0.55,0.18,0.72+esc.length*0.09);
+    this._tone(1047,"sine",0.09,0.16,1.52);
+    this._tone(1568,"sine",0.26,0.16,1.62);
+  },
+  // Escena del día perfecto: barra llena (0,5 s), cofre (1,6 s) y gemas contando.
+  misiones(){
+    [523,587,659,784].forEach((f,i)=>this._tone(f,"triangle",0.12,0.15,0.1+i*0.13));
+    this._noise(0.14,600,0.14,1.58);
+    [659,784,1047].forEach((f,i)=>this._tone(f,"triangle",0.22,0.17,1.62+i*0.1));
+    for(let i=0;i<6;i++) this._tone(1319+i*131,"sine",0.06,0.09,1.95+i*0.08);
+  },
+  // Cofre: tres sacudidas, tapa (1 s) y gemas contando (2 s).
+  cofre(){
+    [0.05,0.38,0.7].forEach(d=>this._noise(0.07,420,0.16,d));
+    this._noise(0.16,650,0.18,0.98);
+    [392,523,784].forEach((f,i)=>this._tone(f,"triangle",0.26,0.18,1.02+i*0.1));
+    for(let i=0;i<7;i++) this._tone(1175+i*131,"sine",0.06,0.09,2.05+i*0.08);
+    this._tone(1568,"sine",0.4,0.15,2.65);
+  },
+  // Burbuja corta: algo ha aparecido.
+  pop(){
+    this._tone(420,"sine",0.05,0.14,0);
+    this._tone(840,"sine",0.09,0.12,0.04);
   },
   // Celebración de racha — fanfare ascendente con acorde final
   streakCelebration(){
@@ -2396,57 +2433,11 @@ const ESTADOS = [
   { id:"dormida", label:"Dormida", emoji:"😴", desc:"Descansando: de noche, o esperándote sin juzgar", felicidad:80, anim:"breathe" },
 ];
 
-// ─── Bo parpadea ─────────────────────────────────────────────────────────────
-// Cada 4-7 s cierra los ojos 120 ms. Obedece a MOVIMIENTO_REDUCIDO() porque no
-// lleva información: apagarlo no le quita nada al paciente.
-function useParpadeo(estado, activo) {
-  const [cerrado, setCerrado] = React.useState(false);
-  React.useEffect(() => {
-    if (!activo || estado === "dormida" || MOVIMIENTO_REDUCIDO()) { setCerrado(false); return; }
-    let abrir, siguiente, vivo = true;
-    const ciclo = () => {
-      siguiente = setTimeout(() => {
-        if (!vivo) return;
-        if (!document.hidden) {              // en segundo plano no gasta nada
-          setCerrado(true);
-          abrir = setTimeout(() => { if (vivo) setCerrado(false); }, 120);
-        }
-        ciclo();
-      }, 4000 + Math.random() * 3000);       // al azar: dos Bo no parpadean a la vez
-    };
-    ciclo();
-    return () => { vivo = false; clearTimeout(abrir); clearTimeout(siguiente); };
-  }, [estado, activo]);
-  return cerrado ? estado + "_p" : estado;
-}
-
-export function Sheep({ estado, equipados, color, size = 200, mini = false }) {
-  const col = COLORES.find(c => c.id === color) || COLORES[0];
-  const eq = Array.isArray(equipados) ? equipados : [];
-  // `!mini` no basta: los avatares de 44-48 px (tutorial, listas) no pasan mini y
-  // parpadearían, contra lo que pide el brief. El umbral de tamaño lo cubre sin
-  // apagarles la animación de cuerpo, que es lo que haría marcarlos como mini.
-  const cara = useParpadeo(estado, !mini && size >= 90);
-  const tramos = useMemo(() => tramosBo32(col, eq, cara),
-                         [col.id, eq.join(","), cara]);
-  // El estado BASE, no `cara`: con "feliz_p" no encontraría nada en ESTADOS y
-  // el rebote se cortaría 120 ms en cada parpadeo.
-  const anim = ESTADOS.find(e => e.id === estado)?.anim || "idle";
-
-  return (
-    <div style={{ position:"relative", width:size, height:size, margin:"0 auto" }}>
-      <svg viewBox="0 0 32 32" width={size} height={size}
-        style={{ imageRendering:"pixelated", animation: mini ? "none" : `${anim} 2.2s ease-in-out infinite`, display:"block" }}>
-        {tramos.map(([x,y,w,hex],i) =>
-          <rect key={i} x={x} y={y} width={w} height={1} fill={hex} />)}
-      </svg>
-      {!mini && estado === "feliz" && <span className="float-fx" style={{ left:"8%", top:"6%" }}>💚</span>}
-      {!mini && estado === "feliz" && <span className="float-fx" style={{ right:"6%", top:"14%", animationDelay:".7s" }}>✨</span>}
-      {!mini && estado === "dormida" && <span className="float-fx" style={{ right:"4%", top:"2%" }}>💤</span>}
-      {!mini && estado === "hambrienta" && <span className="float-fx" style={{ right:"2%", top:"10%" }}>🥗</span>}
-      {!mini && estado === "triste" && <span className="float-fx" style={{ left:"10%", top:"4%" }}>🌧️</span>}
-    </div>
-  );
+// Bo en el resto de la app: la bolita de lana articulada (BoVivo.jsx).
+// `mini` = dibujo fijo. En las celebraciones (`gesto`) solo la para el ajuste de la app.
+export function Sheep({ estado, equipados, color, size = 200, mini = false, ...resto }) {
+  return <BoVivo {...resto} estado={estado} size={size} lana={COLORES.find(c => c.id === color) || COLORES[0]}
+    equipados={Array.isArray(equipados) ? equipados : []} quieto={mini || (resto.gesto ? REDUCED_MOTION() : MOVIMIENTO_REDUCIDO())} />;
 }
 
 // ─── jfx: audio local del Duelo de Ovejas ────────────────────────────────────
@@ -2499,32 +2490,15 @@ function AvatarRankBo({ color, equipados, nivel = 1, isMe = false, size = 38 }) 
       border: fr ? fr.border : `2px solid ${isMe ? T.au3 : T.bW}`,
       boxShadow: fr ? fr.boxShadow : "0 3px 0 rgba(0,0,0,0.4)",
     }}>
-      <Sheep estado="feliz" mini size={Math.round(size * 0.95)}
-        color={color || "blanca"}
-        equipados={Array.isArray(equipados) ? equipados : []} />
+      <img alt="" decoding="async" draggable={false} style={{ width:"100%", height:"100%", display:"block" }}
+        src={urlBo(COLORES.find(c => c.id === color) || COLORES[0], Array.isArray(equipados) ? equipados : [], "feliz", "cara")} />
     </div>
   );
 }
 
-// ─── Píxeles compuestos de la oveja (para el canvas del juego) ───────────────
-export function buildPixels(colorId, equipados) {
-  // Mismo motor que el componente Sheep: ya no puede divergir del canvas.
-  const col = COLORES.find(c => c.id === colorId) || COLORES[0];
-  return tramosBo32(col, equipados || [], "normal");
-}
-export function buildPixelsEstado(colorId, equipados, estado) {
-  // Reutiliza las caras que ya existen (feliz/triste) en vez de inventar tintes
-  const col = COLORES.find(c => c.id === colorId) || COLORES[0];
-  return tramosBo32(col, equipados || [], estado);
-}
-
-// ─── Corona del Rey Lobo ─────────────────────────────────────────────────────
-// Dibujada en la MISMA rejilla que el sprite del lobo (1 px = 4 px de canvas),
-// con contorno, luz arriba-izquierda, sombra abajo-derecha y tres gemas: el
-// zigzag vectorial de antes era plano y desentonaba con la cabeza de píxeles.
-// Formato [x, y, ancho, tono] igual que los tramos de bo32/juego32.
-export const CORONA_PAL = { O:"#4A3A08", L:"#E8C766", B:T.au1, S:T.au3, R:"#D9484F", V:"#3FA96A" };
-export const CORONA = [[1,0,1,"O"],[6,0,1,"O"],[11,0,1,"O"],[0,1,1,"O"],[1,1,1,"L"],[2,1,1,"O"],[5,1,1,"O"],[6,1,1,"L"],[7,1,1,"O"],[10,1,1,"O"],[11,1,1,"L"],[12,1,1,"O"],[0,2,1,"O"],[1,2,1,"L"],[2,2,1,"B"],[5,2,1,"O"],[6,2,1,"L"],[7,2,1,"B"],[10,2,1,"O"],[11,2,1,"L"],[12,2,1,"B"],[0,3,1,"O"],[1,3,1,"L"],[2,3,10,"B"],[12,3,1,"S"],[0,4,1,"O"],[1,4,1,"L"],[2,4,1,"B"],[3,4,1,"R"],[4,4,2,"B"],[6,4,1,"V"],[7,4,2,"B"],[9,4,1,"R"],[10,4,2,"B"],[12,4,1,"S"],[0,5,1,"O"],[1,5,1,"L"],[2,5,10,"B"],[12,5,1,"S"],[0,6,1,"O"],[1,6,11,"S"],[12,6,1,"O"]];
+// ─── Bo para los juegos: `lado` en unidades del juego, `escala` = resolución del lienzo ───
+export const boJuego = (colorId, equipados, estado, lado, escala) =>
+  boLienzo(COLORES.find(c => c.id === colorId) || COLORES[0], Array.isArray(equipados) ? equipados : [], estado, lado, escala);
 
 // El juego de la oveja vive en src/JuegoOveja.jsx desde el 10-nov (MAESTRO-2026-1234): se carga
 // aparte, al abrir la zona de juego, y no con la app.
@@ -2633,7 +2607,7 @@ function PersonalizacionBo({ nombre, setNombre, color, setColor, equipados, setE
 
                 {/* Vista previa de la oveja en el modal */}
                 <div style={{ display:"flex", justifyContent:"center", padding:"14px 0 4px" }}>
-                  <Sheep estado="feliz" equipados={equipados} color={color} size={150} />
+                  <Sheep estado="feliz" equipados={equipados} color={color} size={150} girable />
                 </div>
 
                 <div style={{ padding:"0 18px", flex:1 }}>
@@ -2847,20 +2821,20 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
   // Se mira una vez al abrir: si se leyera en cada pintada, guardar el código cambiaría los pasos a mitad del alta.
   const [socioPrevio]=React.useState(()=>!!leerPendiente(lsGet('gbh:socio',null),Date.now(),'SOC'));
   const PASOS=(gym||(ES_IOS_NATIVO&&socioPrevio))
-    ? ['nombre','email','ti','medidas','objetivo','entrenos','bo','cierre']
-    : ['nombre','email','ti','medidas','objetivo','entrenos','codigo','bo','cierre'];
+    ? ['nombre','email','ti','medidas','entrenos','objetivo','plazo','bo','cierre']
+    : ['nombre','email','ti','medidas','entrenos','objetivo','plazo','codigo','bo','cierre'];
   // 24-dic-2026: dos preguntas más (edad y entrenos) y una pantalla menos. Con ellas la cuenta nace
   // con sus calorías puestas y el tour no manda a nadie a rellenar otra vez lo que acaba de contestar.
   const [paso,setPaso]=React.useState(0);
   const [msgs,setMsgs]=React.useState([]);   // {de:'bo'|'yo', tx}
-  const [dato,setDato]=React.useState({nombre:'',email:(emailInicial||''),altura:170,peso:'',sexo:null,edad:null,ent:null,objetivo:'',codigo:'',bo:'',privacidad:false});
+  const [dato,setDato]=React.useState({nombre:'',email:(emailInicial||''),altura:170,peso:'',sexo:null,edad:null,ent:null,objetivo:'',plazo:'',codigo:'',bo:'',privacidad:false});
   const [inputVal,setInputVal]=React.useState(emailInicial||'');
   const [err,setErr]=React.useState('');
   const [ocupado,setOcupado]=React.useState(false);
   const [cuentaExiste,setCuentaExiste]=React.useState(null); // {nombre,email}
   const finRef=React.useRef(null);
   // Las calorías con lo ya contestado: se enseñan antes de crear la cuenta. null si falta algo.
-  const kcalDe=(d)=>calcularObjetivo({sex:d.sexo,height:String(d.altura),age:d.edad,ent:d.ent,goal:d.objetivo,currentW:parseFloat(d.peso)},lang)?.res.target||null;
+  const kcalDe=(d)=>calcularObjetivo({sex:d.sexo,height:String(d.altura),age:d.edad,ent:d.ent,goal:d.objetivo,currentW:parseFloat(d.peso),plazo:d.plazo},lang)?.res.target||null;
   const boDe=(p,d)=>{
     const n=(d.nombre||'').trim().split(' ')[0]||'';
     switch(p){
@@ -2873,6 +2847,8 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
       case 'medidas':  return EN?'Your height and today\u2019s weight?':'¿Tu estatura y tu peso de hoy?';
       case 'objetivo': return EN?'Is there a weight you\u2019d like to reach? If you\u2019re not sure, we can leave it for later.'
                                 :'¿Tienes un peso al que te gustaría llegar? Si no lo tienes claro, lo dejamos para luego.';
+      case 'plazo':    return EN?'And how long would you like to take? Tap one and I\u2019ll tell you the pace.'
+                                :'¿Y en cuánto tiempo te gustaría llegar? Toca uno y te digo el ritmo.';
       case 'entrenos': return EN?'How many times do you train per week?':'¿Cuántas veces entrenas a la semana?';
       case 'codigo':   return ES_IOS_NATIVO
         ? (EN?'Does your gym use GBH? If they gave you a code, drop it here. You enter it once and it can\u2019t be changed. If not, we just carry on.'
@@ -2920,11 +2896,12 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
     previos.current.push({paso,msgs,dato,inputVal,socio:socioAntes.current});
     socioAntes.current=lsGet('gbh:socio',null);
     const d={...dato,...patchDato}; setDato(d); setErr('');
-    const sig=PASOS[paso+1];
+    // Sin meta (o con la meta en su peso) no hay plazo que preguntar.
+    const n=paso+(PASOS[paso+1]==='plazo'&&!pidePlazo(d.peso,d.objetivo)?2:1), sig=PASOS[n];
     setMsgs(m=>[...m,
       ...(respuestaVisible!=null?[{de:'yo',tx:respuestaVisible}]:[]),
       ...(sig?[{de:'bo',tx:boDe(sig,d)}]:[])]);
-    setPaso(paso+1); setInputVal('');
+    setPaso(n); setInputVal('');
   };
   const enviarTexto=async()=>{
     const p=PASOS[paso]; const v=inputVal.trim();
@@ -2954,7 +2931,8 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
     if(p==='objetivo'){
       const g=parseFloat(v.replace(',','.'));
       if(isNaN(g)||g<20||g>300){ setErr(EN?'A weight in kg, or skip it':'Un peso en kg, o sáltalo'); return; }
-      avanza(`${g} kg`,{objetivo:String(g)}); return;
+      if(metaNoVale(g,{height_cm:dato.altura},parseFloat(dato.peso))==='bajo'){ const min=String(pesoMinimoSano(dato.altura)); setErr(EN?`For your height, a healthy weight starts at ${min} kg`:`Para tu altura, un peso sano empieza en ${min.replace('.',',')} kg`); return; }
+      avanza(`${String(g).replace('.',EN?'.':',')} kg`,{objetivo:String(g),plazo:''}); return;
     }
     if(p==='codigo'){
       const soc=normalizarCodigo(v,'SOC');
@@ -2998,7 +2976,7 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
     <div style={{fontFamily:"'Nunito',sans-serif",background:`radial-gradient(ellipse at top,#1A3A10,${T.bg})`,minHeight:'100vh',maxWidth:420,margin:'0 auto',display:'flex',flexDirection:'column',color:T.t1}}>
       <style>{css}</style>
       {/* Cabecera: volver + progreso + idioma */}
-      <div style={{position:'sticky',top:0,zIndex:20,background:'rgba(10,26,8,0.92)',backdropFilter:'blur(14px)',padding:'12px 14px 10px',borderBottom:'1px solid rgba(255,255,255,0.06)'}}>
+      <div style={{position:'sticky',top:0,zIndex:20,background:'rgba(10,26,8,0.95)',padding:'12px 14px 10px',borderBottom:'1px solid rgba(255,255,255,0.06)'}}>
         <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:9}}>
           <Atras nivel={NIVEL_VISTA} cerrar={atras}/>
           <button onClick={atras} aria-label={EN?'Back':'Volver'} style={{background:'none',border:'none',color:T.t2,fontSize:20,cursor:'pointer',padding:'8px 12px',margin:'-8px 0 -8px -8px',lineHeight:1}}>←</button>
@@ -3054,7 +3032,7 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
       </div>
       {/* Zona de respuesta inline (fija abajo) */}
       {!cuentaExiste&&(
-      <div ref={pieRef} style={{position:'fixed',bottom:0,left:'50%',transform:'translateX(-50%)',width:'100%',maxWidth:420,background:'rgba(8,18,8,0.97)',backdropFilter:'blur(24px)',borderTop:`2px solid ${T.bW}`,padding:'14px 14px calc(14px + env(safe-area-inset-bottom))',boxSizing:'border-box',zIndex:30}}>
+      <div ref={pieRef} style={{position:'fixed',bottom:0,left:'50%',transform:'translateX(-50%)',width:'100%',maxWidth:420,background:'rgba(8,18,8,0.97)',borderTop:`2px solid ${T.bW}`,padding:'14px 14px calc(14px + env(safe-area-inset-bottom))',boxSizing:'border-box',zIndex:30}}>
         {(p==='nombre'||p==='bo')&&(<>
           <input value={inputVal} onChange={e=>setInputVal(e.target.value)} maxLength={p==='bo'?12:60}
             onKeyDown={e=>e.key==='Enter'&&enviarTexto()} autoFocus
@@ -3111,9 +3089,16 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
             <span style={{color:T.t2,fontSize:15,fontWeight:700,flexShrink:0}}>kg</span>
           </div>
           <div style={{display:'flex',gap:8}}>
-            {p==='objetivo'&&<button onClick={()=>avanza(EN?'I\u2019ll decide later':'Lo decido luego',{objetivo:''})} style={btnSec}>{EN?'Later':'Para luego'}</button>}
+            {p==='objetivo'&&<button onClick={()=>avanza(EN?'I\u2019ll decide later':'Lo decido luego',{objetivo:'',plazo:''})} style={btnSec}>{EN?'Later':'Para luego'}</button>}
             <button onClick={enviarTexto} style={{...btnG,flex:1}}>{EN?'Continue':'Continuar'} →</button>
           </div>
+        </>)}
+        {p==='plazo'&&(<>
+          <EligePlazo peso={dato.peso} meta={dato.objetivo} dias={dato.plazo} sexo={dato.sexo} lang={lang}
+            tdee={calcularObjetivo({sex:dato.sexo,height:String(dato.altura),age:dato.edad,ent:dato.ent,goal:'',currentW:parseFloat(dato.peso)},lang)?.res.tdee}
+            onElegir={d=>{setDato(x=>({...x,plazo:d}));SFX.tap?.();}} onMeta={m=>setDato(x=>({...x,objetivo:String(m)}))}/>
+          <button disabled={!plazoValido(dato.plazo)} onClick={()=>avanza(`${textoKg(dato.objetivo,lang)} kg · ${textoPlazo(dato.plazo,lang)}`,{})}
+            style={{...btnG,marginTop:12,...(plazoValido(dato.plazo)?{}:{opacity:0.4,cursor:'not-allowed'})}}>{EN?'Continue →':'Continuar →'}</button>
         </>)}
         {p==='codigo'&&(<>
           <input value={inputVal} onChange={e=>setInputVal(e.target.value.toUpperCase())} maxLength={16}
@@ -3349,68 +3334,25 @@ function AvatarDisplay({expr="idle", size=200}){
 }
 
 
-// ─── Mascot vectorial de Bo (v2) — cuernos y orejas delante de la lana, ─────
-// ─── volumen por degradado, id único por instancia, 7 expresiones ──────────
+// ─── Bo de marca: verde con cuernos, el mismo dibujo del icono y del avatar ───
+const BO_MARCA=["carnero"];
+const EXPR_A_ESTADO={idle:"normal",happy:"feliz",excited:"feliz",celebrating:"feliz",legend:"feliz",sad:"triste",sleeping:"dormida"};
+// ─── Bo de marca con las siglas y el lema: carga, entrada y acceso ───
+function LogoEntrada({size=150}){
+  return(
+    <div style={{display:"flex",flexDirection:"column",alignItems:"center"}}>
+      <Mascot expr="happy" size={Math.round(Math.min(size,window.innerHeight*0.2))}/>
+      <div style={{fontSize:40,fontWeight:900,color:T.wh,lineHeight:1,marginTop:8,letterSpacing:"0.06em",textShadow:"0 2px 12px rgba(0,0,0,0.5)"}}>GBH</div>
+      <div style={{fontSize:16,fontWeight:800,color:T.au1,marginTop:7,letterSpacing:"0.03em",whiteSpace:"nowrap"}}>Growth - Builds - Habits</div>
+    </div>
+  );
+}
 function Mascot({expr="idle",size=200}){
-  // Un id único por instancia: si dos Mascot comparten los ids de los
-  // degradados, el segundo pisa al primero y uno de los dos sale plano.
-  const idRef=useRef(null);
-  if(!idRef.current) idRef.current="bo"+Math.random().toString(36).slice(2,7);
-  const u=idRef.current;
-  const aura={idle:false,happy:false,excited:true,celebrating:true,sad:false,sleeping:false,legend:true};
-  const glow=aura[expr];
-  const EY="#1A1414",SH="#FFFFFF",BL="#FF9999",TE="#64B5F6",MO="#4A2A18",GD="#FFD700",GD2="#FFA000";
-
-  const Defs=()=>(<>
-<radialGradient id={`lana${u}`} cx="34%" cy="26%" r="78%">
-<stop offset="0%" stopColor="#8ADC90"/><stop offset="55%" stopColor="#4CAF50"/>
-<stop offset="100%" stopColor="#2C7A33"/></radialGradient>
-<radialGradient id={`bulto${u}`} cx="34%" cy="28%" r="72%">
-<stop offset="0%" stopColor="#98E69E"/><stop offset="100%" stopColor="#54B958"/></radialGradient>
-<radialGradient id={`cara${u}`} cx="38%" cy="30%" r="74%">
-<stop offset="0%" stopColor="#BCEDB6"/><stop offset="65%" stopColor="#84CE88"/>
-<stop offset="100%" stopColor="#5CAA62"/></radialGradient>
-<radialGradient id={`hoc${u}`} cx="38%" cy="28%" r="80%">
-<stop offset="0%" stopColor="#EAF6D6"/><stop offset="100%" stopColor="#C2E3AB"/></radialGradient>
-<linearGradient id={`cuer${u}`} x1="0" y1="0" x2="0.9" y2="1">
-<stop offset="0%" stopColor="#DCBB84"/><stop offset="45%" stopColor="#A07848"/>
-<stop offset="100%" stopColor="#63421F"/></linearGradient>
-<radialGradient id={`orej${u}`} cx="40%" cy="25%" r="80%">
-<stop offset="0%" stopColor="#57BC5B"/><stop offset="100%" stopColor="#2E7D34"/></radialGradient>
-<linearGradient id={`nar${u}`} x1="0" y1="0" x2="0" y2="1">
-<stop offset="0%" stopColor="#A87A4C"/><stop offset="100%" stopColor="#6B4526"/></linearGradient>
-<linearGradient id={`oro${u}`} x1="0" y1="0" x2="0" y2="1">
-<stop offset="0%" stopColor="#FFE47A"/><stop offset="55%" stopColor="#FFD700"/>
-<stop offset="100%" stopColor="#FFA000"/></linearGradient>
-<linearGradient id={`gorro${u}`} x1="0" y1="0" x2="0.6" y2="1">
-<stop offset="0%" stopColor="#A9B6C4"/><stop offset="100%" stopColor="#5D6C7C"/></linearGradient>
-<filter id={`b1${u}`} x="-30%" y="-30%" width="160%" height="160%">
-<feGaussianBlur stdDeviation="1.1"/></filter>
-<filter id={`b2${u}`} x="-40%" y="-40%" width="180%" height="180%">
-<feGaussianBlur stdDeviation="2.1"/></filter>
-<clipPath id={`cc${u}`}><ellipse cx="24" cy="32.5" rx="13.4" ry="12.4"/></clipPath>
-</>);
-
-  const Body=()=>(<g><ellipse cx="24" cy="46.8" rx="14" ry="2.4" fill="#08240F" opacity=".25" filter={`url(#b1${u})`}/><circle cx="24" cy="31" r="19" fill={`url(#lana${u})`}/><circle cx="11" cy="19" r="8.4" fill={`url(#bulto${u})`}/><circle cx="24" cy="15.4" r="9.2" fill={`url(#bulto${u})`}/><circle cx="37" cy="19" r="8.4" fill={`url(#bulto${u})`}/><circle cx="5.8" cy="29" r="6.4" fill={`url(#bulto${u})`}/><circle cx="42.2" cy="29" r="6.4" fill={`url(#bulto${u})`}/><circle cx="12" cy="41.6" r="6.8" fill={`url(#bulto${u})`}/><circle cx="24" cy="44.6" r="7.6" fill={`url(#bulto${u})`}/><circle cx="36" cy="41.6" r="6.8" fill={`url(#bulto${u})`}/><ellipse cx="24" cy="45" rx="17" ry="6.5" fill="#26702C" opacity=".30" filter={`url(#b2${u})`}/><ellipse cx="14.5" cy="16.5" rx="7.5" ry="5" fill="#FFFFFF" opacity=".22" filter={`url(#b2${u})`}/><path d="M8 27.5 C6.2 24 8.6 20.4 11.6 21" stroke="#2A6B30" strokeWidth="1.4" fill="none" strokeLinecap="round" opacity=".7"/><path d="M40 27.5 C41.8 24 39.4 20.4 36.4 21" stroke="#2A6B30" strokeWidth="1.4" fill="none" strokeLinecap="round" opacity=".7"/><path d="M20 12.4 C20.6 8.8 25.4 8 27 11" stroke="#2A6B30" strokeWidth="1.6" fill="none" strokeLinecap="round" opacity=".55"/><ellipse cx="24" cy="32.5" rx="13.4" ry="12.4" fill={`url(#cara${u})`}/><g clipPath={`url(#cc${u})`}><ellipse cx="24" cy="19.5" rx="14.5" ry="7.5" fill="#3E8F45" opacity=".45" filter={`url(#b2${u})`}/></g><ellipse cx="24" cy="38.2" rx="8.4" ry="5.8" fill={`url(#hoc${u})`}/><path d="M20.6 34.2 h6.8 a2.4 2.4 0 0 1 2.3 2.5 c0 2 -2.5 3.4 -5.7 3.4 s-5.7 -1.4 -5.7 -3.4 a2.4 2.4 0 0 1 2.3 -2.5Z" fill={`url(#nar${u})`}/><ellipse cx="21.6" cy="37.1" rx="1" ry="1.3" fill="#3B2411" opacity=".65"/><ellipse cx="26.4" cy="37.1" rx="1" ry="1.3" fill="#3B2411" opacity=".65"/><ellipse cx="22.2" cy="35.2" rx="2" ry="1" fill="#FFFFFF" opacity=".30"/><g transform="rotate(-22 4.6 34)"><ellipse cx="4.6" cy="34" rx="4.2" ry="6.8" fill={`url(#orej${u})`}/><ellipse cx="4.6" cy="34.8" rx="2.1" ry="4.2" fill="#FF9999" opacity=".45"/></g><g transform="rotate(22 43.4 34)"><ellipse cx="43.4" cy="34" rx="4.2" ry="6.8" fill={`url(#orej${u})`}/><ellipse cx="43.4" cy="34.8" rx="2.1" ry="4.2" fill="#FF9999" opacity=".45"/></g><path d="M17.5 10.5 C9.5 5.5 1.8 10 2.2 18 C2.6 25.4 8.4 29.4 13.2 27.6 C9.2 26.2 6.2 22.4 6.4 18 C6.7 12.6 12 9.6 16.2 13Z" fill={`url(#cuer${u})`}/><path d="M16.6 11.6 C9.6 7.6 3.4 11.4 3.2 17.6" stroke="#E8CB9B" strokeWidth="1.1" fill="none" strokeLinecap="round" opacity=".75"/><path d="M6.8 13.6 C9.4 12 12.4 12.2 14.6 13.8" stroke="#5A3A18" strokeWidth=".8" fill="none" strokeLinecap="round" opacity=".55"/><path d="M4.2 18.6 C6.4 17.6 8.6 18.2 10 19.8" stroke="#5A3A18" strokeWidth=".8" fill="none" strokeLinecap="round" opacity=".55"/><path d="M5.6 23.4 C7.4 22.8 9.4 23.6 10.6 25" stroke="#5A3A18" strokeWidth=".8" fill="none" strokeLinecap="round" opacity=".5"/><g transform="translate(48,0) scale(-1,1)"><path d="M17.5 10.5 C9.5 5.5 1.8 10 2.2 18 C2.6 25.4 8.4 29.4 13.2 27.6 C9.2 26.2 6.2 22.4 6.4 18 C6.7 12.6 12 9.6 16.2 13Z" fill={`url(#cuer${u})`}/><path d="M16.6 11.6 C9.6 7.6 3.4 11.4 3.2 17.6" stroke="#E8CB9B" strokeWidth="1.1" fill="none" strokeLinecap="round" opacity=".75"/><path d="M6.8 13.6 C9.4 12 12.4 12.2 14.6 13.8" stroke="#5A3A18" strokeWidth=".8" fill="none" strokeLinecap="round" opacity=".55"/><path d="M4.2 18.6 C6.4 17.6 8.6 18.2 10 19.8" stroke="#5A3A18" strokeWidth=".8" fill="none" strokeLinecap="round" opacity=".55"/><path d="M5.6 23.4 C7.4 22.8 9.4 23.6 10.6 25" stroke="#5A3A18" strokeWidth=".8" fill="none" strokeLinecap="round" opacity=".5"/></g></g>);
-
-  const Expr={
-    idle:(<g><circle cx="18" cy="28.5" r="4.2" fill="#1A1414"/><circle cx="16.40" cy="26.82" r="1.68" fill="#FFFFFF"/><circle cx="19.43" cy="30.10" r="0.71" fill="#FFFFFF" opacity=".7"/><circle cx="30" cy="28.5" r="4.2" fill="#1A1414"/><circle cx="28.40" cy="26.82" r="1.68" fill="#FFFFFF"/><circle cx="31.43" cy="30.10" r="0.71" fill="#FFFFFF" opacity=".7"/><path d="M20 40.8 Q24 43.4 28 40.8" stroke="#4A2A18" strokeWidth="1.8" fill="none" strokeLinecap="round"/></g>),
-    happy:(<g><path d="M14 29.6 Q18 25 22 29.6" stroke="#1A1414" strokeWidth="3.2" fill="none" strokeLinecap="round"/><path d="M26 29.6 Q30 25 34 29.6" stroke="#1A1414" strokeWidth="3.2" fill="none" strokeLinecap="round"/><path d="M18.5 40.4 Q24 45 29.5 40.4" stroke="#4A2A18" strokeWidth="2.2" fill="none" strokeLinecap="round"/><ellipse cx="14.4" cy="34" rx="4" ry="2.8" fill="#FF9999" opacity="0.6"/><ellipse cx="33.6" cy="34" rx="4" ry="2.8" fill="#FF9999" opacity="0.6"/></g>),
-    excited:(<g><path d="M12.8 21.6 Q18 18 23 21.6" stroke="#1A1414" strokeWidth="2" fill="none" strokeLinecap="round"/><path d="M25 21.6 Q30 18 35.2 21.6" stroke="#1A1414" strokeWidth="2" fill="none" strokeLinecap="round"/><circle cx="18" cy="28.2" r="5" fill="#1A1414"/><circle cx="16.10" cy="26.20" r="2.00" fill="#FFFFFF"/><circle cx="19.70" cy="30.10" r="0.85" fill="#FFFFFF" opacity=".7"/><circle cx="30" cy="28.2" r="5" fill="#1A1414"/><circle cx="28.10" cy="26.20" r="2.00" fill="#FFFFFF"/><circle cx="31.70" cy="30.10" r="0.85" fill="#FFFFFF" opacity=".7"/><ellipse cx="24" cy="41.4" rx="4.6" ry="3.4" fill="#1A1414"/><ellipse cx="24" cy="42.4" rx="3" ry="2" fill="#EF5350"/><polygon points="3.50,11.80 4.29,13.91 6.54,14.01 4.78,15.42 5.38,17.59 3.50,16.34 1.62,17.59 2.22,15.42 0.46,14.01 2.71,13.91" fill="#FFD700" opacity="1.0"/><polygon points="44.50,11.80 45.29,13.91 47.54,14.01 45.78,15.42 46.38,17.59 44.50,16.34 42.62,17.59 43.22,15.42 41.46,14.01 43.71,13.91" fill="#FFD700" opacity="1.0"/><polygon points="1.50,23.90 2.02,25.29 3.50,25.35 2.34,26.27 2.73,27.70 1.50,26.88 0.27,27.70 0.66,26.27 -0.50,25.35 0.98,25.29" fill="#FFD700" opacity="0.85"/><polygon points="46.50,23.90 47.02,25.29 48.50,25.35 47.34,26.27 47.73,27.70 46.50,26.88 45.27,27.70 45.66,26.27 44.50,25.35 45.98,25.29" fill="#FFD700" opacity="0.85"/></g>),
-    celebrating:(<g><path d="M14 29 Q18 24.4 22 29" stroke="#1A1414" strokeWidth="3.2" fill="none" strokeLinecap="round"/><path d="M26 29 Q30 24.4 34 29" stroke="#1A1414" strokeWidth="3.2" fill="none" strokeLinecap="round"/><path d="M17.6 40 Q24 46.4 30.4 40Z" fill="#4A2A18"/><path d="M20.6 44.4 Q24 46.4 27.4 44.4Z" fill="#EF5350"/><ellipse cx="14.4" cy="34" rx="4" ry="2.8" fill="#FF9999" opacity="0.7"/><ellipse cx="33.6" cy="34" rx="4" ry="2.8" fill="#FF9999" opacity="0.7"/><polygon points="4.00,8.60 4.84,10.84 7.23,10.95 5.36,12.44 6.00,14.75 4.00,13.43 2.00,14.75 2.64,12.44 0.77,10.95 3.16,10.84" fill="#FFD700" opacity="1.0"/><polygon points="44.00,8.60 44.84,10.84 47.23,10.95 45.36,12.44 46.00,14.75 44.00,13.43 42.00,14.75 42.64,12.44 40.77,10.95 43.16,10.84" fill="#FFD700" opacity="1.0"/><polygon points="1.50,20.80 2.04,22.25 3.59,22.32 2.38,23.29 2.79,24.78 1.50,23.92 0.21,24.78 0.62,23.29 -0.59,22.32 0.96,22.25" fill="#FFE47A" opacity="1.0"/><polygon points="46.50,20.80 47.04,22.25 48.59,22.32 47.38,23.29 47.79,24.78 46.50,23.92 45.21,24.78 45.62,23.29 44.41,22.32 45.96,22.25" fill="#FFE47A" opacity="1.0"/><polygon points="9.00,2.00 9.49,3.32 10.90,3.38 9.80,4.26 10.18,5.62 9.00,4.84 7.82,5.62 8.20,4.26 7.10,3.38 8.51,3.32" fill="#FFD700" opacity="0.8"/><polygon points="39.00,2.00 39.49,3.32 40.90,3.38 39.80,4.26 40.18,5.62 39.00,4.84 37.82,5.62 38.20,4.26 37.10,3.38 38.51,3.32" fill="#FFD700" opacity="0.8"/></g>),
-    sad:(<g><path d="M13.6 23.4 Q18 26.4 22.4 24.4" stroke="#1A1414" strokeWidth="2" fill="none" strokeLinecap="round"/><path d="M34.4 23.4 Q30 26.4 25.6 24.4" stroke="#1A1414" strokeWidth="2" fill="none" strokeLinecap="round"/><circle cx="18" cy="29.4" r="4" fill="#1A1414"/><circle cx="16.48" cy="27.80" r="1.60" fill="#FFFFFF"/><circle cx="19.36" cy="30.92" r="0.68" fill="#FFFFFF" opacity=".7"/><circle cx="30" cy="29.4" r="4" fill="#1A1414"/><circle cx="28.48" cy="27.80" r="1.60" fill="#FFFFFF"/><circle cx="31.36" cy="30.92" r="0.68" fill="#FFFFFF" opacity=".7"/><path d="M15.8 32 Q14 37.4 15.2 41.4" stroke="#64B5F6" strokeWidth="2.4" fill="none" strokeLinecap="round" opacity=".85"/><circle cx="15.2" cy="42.6" r="2.6" fill="#64B5F6" opacity=".85"/><circle cx="14.4" cy="41.8" r=".9" fill="#FFFFFF" opacity=".7"/><path d="M32.2 32 Q34 37.4 32.8 41.4" stroke="#64B5F6" strokeWidth="2.4" fill="none" strokeLinecap="round" opacity=".85"/><circle cx="32.8" cy="42.6" r="2.6" fill="#64B5F6" opacity=".85"/><circle cx="32" cy="41.8" r=".9" fill="#FFFFFF" opacity=".7"/><path d="M20.4 42 Q24 39.4 27.6 42" stroke="#4A2A18" strokeWidth="1.8" fill="none" strokeLinecap="round"/></g>),
-    sleeping:(<g><path d="M11 22.5 C12.5 11 21 6 29 6.6 C34 7 38.6 9.2 40.2 12.4 C36 12 31.5 14 28 17 C24 20.4 17 22.8 11 22.5Z" fill={`url(#gorro${u})`}/><path d="M12.6 20.4 C14 11.4 21.6 7.4 28.6 7.8" fill="none" stroke="#C3D0DC" strokeWidth="1" strokeLinecap="round" opacity=".55"/><rect x="9.4" y="19.8" width="27.6" height="4.4" rx="2.2" fill="#E9EEF3"/><rect x="9.4" y="19.8" width="27.6" height="1.9" rx="1" fill="#FFFFFF" opacity=".6"/><circle cx="40.4" cy="13.2" r="3.4" fill="#E9EEF3"/><circle cx="39.3" cy="12.1" r="1.3" fill="#FFFFFF" opacity=".85"/><path d="M14 29.4 Q18 26 22 29.4" stroke="#1A1414" strokeWidth="2.6" fill="none" strokeLinecap="round"/><path d="M26 29.4 Q30 26 34 29.4" stroke="#1A1414" strokeWidth="2.6" fill="none" strokeLinecap="round"/><path d="M21 41 Q24 43.2 27 41" stroke="#4A2A18" strokeWidth="1.8" fill="none" strokeLinecap="round"/><text x="38.5" y="26" fontSize="6" fill="#8FA3B5" fontWeight="bold" fontFamily="Arial">z</text><text x="41" y="19.5" fontSize="7.5" fill="#A8BCCD" fontWeight="bold" fontFamily="Arial">Z</text><text x="43.5" y="11.5" fontSize="9" fill="#C3D4E1" fontWeight="bold" fontFamily="Arial">Z</text></g>),
-    legend:(<g><path d="M12.5 20 L12.5 9.5 L18 14.5 L24 6.5 L30 14.5 L35.5 9.5 L35.5 20 Z" fill={`url(#oro${u})`}/><rect x="12.5" y="17.4" width="23" height="3.4" rx="1.4" fill="#FFA000"/><path d="M12.5 9.5 L18 14.5 L24 6.5" fill="none" stroke="#FFF3B0" strokeWidth="1" strokeLinecap="round" opacity=".8"/><circle cx="12.5" cy="8.6" r="1.9" fill="#E91E63"/><circle cx="11.9" cy="8" r=".7" fill="#FFFFFF" opacity=".8"/><circle cx="24" cy="5.4" r="2.2" fill="#4CAF50"/><circle cx="23.3" cy="4.7" r=".8" fill="#FFFFFF" opacity=".8"/><circle cx="35.5" cy="8.6" r="1.9" fill="#2196F3"/><circle cx="34.9" cy="8" r=".7" fill="#FFFFFF" opacity=".8"/><circle cx="18" cy="19.1" r="1.2" fill="#9C27B0"/><circle cx="30" cy="19.1" r="1.2" fill="#FF5722"/><path d="M14 29.4 Q18 25.2 22 29.4" stroke="#1A1414" strokeWidth="3" fill="none" strokeLinecap="round"/><circle cx="30" cy="28.4" r="4.4" fill="#1A1414"/><circle cx="28.33" cy="26.64" r="1.76" fill="#FFFFFF"/><circle cx="31.50" cy="30.07" r="0.75" fill="#FFFFFF" opacity=".7"/><path d="M19 40.4 Q25.5 45.4 30.4 39.6" stroke="#4A2A18" strokeWidth="2.2" fill="none" strokeLinecap="round"/><polygon points="4.00,20.80 4.79,22.91 7.04,23.01 5.28,24.42 5.88,26.59 4.00,25.34 2.12,26.59 2.72,24.42 0.96,23.01 3.21,22.91" fill="#FFD700" opacity="1.0"/><polygon points="44.50,17.20 45.19,19.05 47.16,19.13 45.62,20.36 46.15,22.27 44.50,21.18 42.85,22.27 43.38,20.36 41.84,19.13 43.81,19.05" fill="#FFD700" opacity="1.0"/><polygon points="42.00,31.00 42.49,32.32 43.90,32.38 42.80,33.26 43.18,34.62 42.00,33.84 40.82,34.62 41.20,33.26 40.10,32.38 41.51,32.32" fill="#FFE47A" opacity="0.9"/></g>),
-  };
-
+  const glow=expr==="excited"||expr==="celebrating"||expr==="legend";
   return(
     <div style={{position:"relative",width:size,height:size,flexShrink:0}}>
-      {glow&&<div style={{position:"absolute",inset:-Math.round(size*0.12),borderRadius:"50%",background:`radial-gradient(circle,${expr==="legend"?alpha(T.au1,0.45):alpha(T.g1,0.35)} 0%,transparent 65%)`,animation:"aura 2.5s ease-in-out infinite",pointerEvents:"none"}}/>}
-      <svg viewBox="0 0 48 48" width={size} height={size} style={{display:"block",overflow:"visible"}}>
-        <defs><Defs/></defs>
-        <Body/>
-        {Expr[expr]||Expr.idle}
-      </svg>
+      {glow&&<div style={{position:"absolute",inset:-Math.round(size*0.12),borderRadius:"50%",background:"radial-gradient(circle,rgba(255,215,0,0.28),transparent 68%)",pointerEvents:"none"}}/>}
+      <Sheep estado={EXPR_A_ESTADO[expr]||"feliz"} color="verde" equipados={BO_MARCA} size={size}/>
     </div>
   );
 }
@@ -3861,171 +3803,23 @@ const CTip=({active,payload})=>{
 // bo_nombre del perfil). Es SU oveja la que celebra con él — no una genérica.
 // Cuando llegue el Bo riggeado de fase 2 (Rive), se cambia SOLO este
 // componente: los overlays no se tocan.
-function MascotaCelebracion({color, equipados, size=88, style={}}){
+function MascotaCelebracion({color, equipados, size=88, gesto="celebra", style={}}){
   return(
     <div style={{width:size,height:size,...style}}>
-      <Sheep estado="feliz" color={color||"blanca"}
+      <Sheep estado="feliz" gesto={gesto} color={color||"blanca"}
         equipados={Array.isArray(equipados)?equipados:[]} size={size}/>
     </div>
   );
 }
 
-function StreakOverlay({active, streak, boColor, boEquipados, boNombre}){
-  // Sin hooks en este componente (el useLang que había vivía TRAS el early
-  // return: 0→1 hooks al activarse, crash de React justo en la celebración,
-  // capturado por el ErrorBoundary → en el móvil el overlay nunca aparecía).
-  if(!active) return null;
-  const lang = lsGet("gbh:lang","es");
-
-  // Llama SVG animada
-  const Flame = ({size=80, glow=false})=>(
-    <svg width={size} height={size*1.3} viewBox="0 0 40 52" style={{
-      filter:glow?`drop-shadow(0 0 12px ${T.llama2}) drop-shadow(0 0 24px ${T.llama4})`:`drop-shadow(0 0 6px ${T.llama2})`,
-    }}>
-      <path d="M20 50 C8 50 4 40 4 32 C4 20 12 16 12 8 C12 8 14 14 16 16 C16 8 20 2 20 2 C20 2 24 12 26 14 C28 10 28 6 28 6 C28 6 36 16 36 28 C36 40 32 50 20 50 Z"
-        fill="url(#flameGrad)" style={{animation:"flameDance 0.4s ease-in-out infinite alternate"}}/>
-      {/* núcleo brillante */}
-      <path d="M20 46 C14 46 12 40 12 34 C12 28 16 24 18 20 C18 26 22 28 24 30 C26 26 25 22 25 22 C28 26 30 32 30 36 C30 42 26 46 20 46 Z"
-        fill="url(#innerGrad)" opacity="0.9"/>
-      <defs>
-        <radialGradient id="flameGrad" cx="50%" cy="80%">
-          <stop offset="0%"  stopColor={T.llama1}/>
-          <stop offset="40%" stopColor={T.llama2}/>
-          <stop offset="100%"stopColor={T.llama3}/>
-        </radialGradient>
-        <radialGradient id="innerGrad" cx="50%" cy="70%">
-          <stop offset="0%"  stopColor={T.wh} stopOpacity="0.9"/>
-          <stop offset="60%" stopColor={T.llama1} stopOpacity="0.7"/>
-          <stop offset="100%"stopColor={T.llama2} stopOpacity="0"/>
-        </radialGradient>
-      </defs>
-    </svg>
-  );
-
-  return(
-    <div style={{
-      position:"fixed",inset:0,zIndex:10000,
-      background:"radial-gradient(ellipse at 50% 60%, #1A0A00 0%, #000 100%)",
-      display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",
-      animation:"fadeInOut 5s ease forwards",pointerEvents:"none",
-      overflow:"hidden",
-    }}>
-      <style>{`
-        @keyframes sheepEntrance{
-          0%{transform:translateX(-140px);opacity:0}
-          30%{transform:translateX(0px);opacity:1}
-          60%{transform:translateX(0px)}
-          80%{transform:translateX(-8px)}
-          100%{transform:translateX(0px)}
-        }
-        @keyframes flameGrow{
-          0%{transform:scale(0.6);opacity:0.6}
-          40%{transform:scale(1.1);opacity:1}
-          70%{transform:scale(1.3);opacity:1}
-          100%{transform:scale(1.2);opacity:1}
-        }
-        @keyframes flameDance{
-          0%{d:path("M20 50 C8 50 4 40 4 32 C4 20 12 16 12 8 C12 8 14 14 16 16 C16 8 20 2 20 2 C20 2 24 12 26 14 C28 10 28 6 28 6 C28 6 36 16 36 28 C36 40 32 50 20 50 Z")}
-          100%{d:path("M20 50 C9 50 5 39 5 31 C5 21 13 15 11 7 C11 7 15 13 17 15 C15 9 21 1 21 1 C21 1 25 11 27 15 C29 9 27 7 27 7 C27 7 37 17 37 29 C37 41 31 50 20 50 Z")}
-        }
-        @keyframes streakNumPop{
-          0%{transform:scale(0);opacity:0}
-          60%{transform:scale(1.3);opacity:1}
-          80%{transform:scale(0.95)}
-          100%{transform:scale(1);opacity:1}
-        }
-        @keyframes sparklePop{
-          0%{transform:scale(0) rotate(0deg);opacity:0}
-          50%{transform:scale(1.2) rotate(180deg);opacity:1}
-          100%{transform:scale(0.8) rotate(360deg);opacity:0.7}
-        }
-      `}</style>
-
-      {/* Destellos de fondo */}
-      {[...Array(12)].map((_,i)=>(
-        <div key={i} style={{
-          position:"absolute",
-          left:`${10+i*7}%`,top:`${20+Math.sin(i)*30}%`,
-          fontSize:[14,18,12,20,16][i%5],
-          animation:`sparklePop ${0.6+i*0.15}s ${0.3+i*0.1}s ease both`,
-          pointerEvents:"none",
-        }}>
-          {["✨","⭐","🌟","💫","✨"][i%5]}
-        </div>
-      ))}
-
-      {/* Escena principal */}
-      <div style={{display:"flex",alignItems:"flex-end",justifyContent:"center",gap:16,marginBottom:20}}>
-
-        {/* La oveja DEL PACIENTE entra en escena. Tras la entrada, su propia
-            animación de estado "feliz" (bounce infinito de Sheep) toma el relevo
-            — el antiguo sheepBounce del wrapper sobraba y hacía doble rebote. */}
-        <div style={{
-          animation:"sheepEntrance 1.2s ease-out forwards",
-          transformOrigin:"bottom center",
-        }}>
-          <MascotaCelebracion color={boColor} equipados={boEquipados} size={88}/>
-        </div>
-
-        {/* Llama que crece */}
-        <div style={{
-          animation:"flameGrow 1.4s 0.6s cubic-bezier(0.34,1.56,0.64,1) both",
-          transformOrigin:"bottom center",
-        }}>
-          <Flame size={84} glow/>
-        </div>
-
-      </div>
-
-      {/* Número de racha */}
-      <div style={{
-        display:"flex",alignItems:"center",gap:12,
-        animation:"streakNumPop 0.6s 1.8s cubic-bezier(0.34,1.56,0.64,1) both",
-      }}>
-        <span style={{fontSize:90,lineHeight:1,filter:`drop-shadow(0 0 20px ${T.llamaGlow})`}}>🔥</span>
-        <div style={{fontFamily:"'Nunito',sans-serif"}}>
-          <div style={{fontSize:88,fontWeight:900,color:T.llamaGlow,lineHeight:1,
-            textShadow:"0 0 30px rgba(255,100,0,0.8), 0 4px 0 rgba(0,0,0,0.6)"}}>
-            {streak}
-          </div>
-        </div>
-      </div>
-
-      {/* Texto */}
-      <div style={{
-        marginTop:12,textAlign:"center",
-        animation:"scaleIn 0.5s 2.2s both",
-      }}>
-        <div style={{fontSize:22,fontWeight:900,color:T.t1,fontFamily:"'Nunito',sans-serif",
-          letterSpacing:"0.04em",marginBottom:4}}>
-          {lang==="en"
-            ? `${streak} day${streak!==1?"s":""} on fire!`
-            : `¡${streak} día${streak!==1?"s":""} de racha!`}
-        </div>
-        <div style={{fontSize:14,color:"rgba(255,180,100,0.8)",fontFamily:"'DM Sans',sans-serif"}}>
-          {lang==="en"
-            ? `${boNombre||"Your sheep"} is proud of you 🐑`
-            : `${boNombre||"Tu oveja"} está orgullosa de ti 🐑`}
-        </div>
-      </div>
-
-    </div>
-  );
+// Escenas a pantalla completa (EscenaBo.jsx). Sin hooks aquí: se montan enteras al
+// activarse, y así ningún hook queda detrás de un `return null`.
+function StreakOverlay({active, streak, logs, profile, lang, boColor, boEquipados, boNombre, onFin}){
+  return active?<RachaEscena n={streak} marcaHoy={active==="hoy"} logs={logs} profile={profile} lang={lang}
+    bo={{color:boColor||"blanca",equipados:boEquipados||[]}} nombre={boNombre} onFin={onFin}/>:null;
 }
-
-// ─── All-missions overlay ─────────────────────────────────────────────────────
-function MissionsOverlay({active}){
-  if(!active)return null;
-  return(
-    <div style={{position:"fixed",inset:0,zIndex:10000,background:"#000",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",animation:"fadeInOut 2.8s ease forwards",pointerEvents:"none"}}>
-      <div style={{fontSize:88,animation:"scaleIn 0.5s cubic-bezier(0.34,1.56,0.64,1)"}}>⭐</div>
-      <div style={{fontSize:32,fontWeight:900,color:T.au1,fontFamily:"'Nunito',sans-serif",marginTop:14,animation:"scaleIn 0.5s 0.15s cubic-bezier(0.34,1.56,0.64,1) both",textAlign:"center"}}>{tx("¡Día Perfecto!")}</div>
-      <div style={{fontSize:42,fontWeight:900,color:T.moneda,fontFamily:"'Nunito',sans-serif",marginTop:8,animation:"scaleIn 0.6s 0.35s cubic-bezier(0.34,1.56,0.64,1) both",display:"flex",alignItems:"center",gap:10}}>
-        <span>+10 💎</span>
-      </div>
-      <div style={{marginTop:16,fontSize:15,color:"rgba(255,255,255,0.55)",fontFamily:"'DM Sans',sans-serif",animation:"scaleIn 0.5s 0.55s ease both"}}>{tx("Todas las misiones completadas")}</div>
-    </div>
-  );
+function MissionsOverlay({active, lang, boColor, boEquipados, onFin}){
+  return active?<MisionEscena lang={lang} bo={{color:boColor||"blanca",equipados:boEquipados||[]}} onFin={onFin}/>:null;
 }
 
 // ─── Confetti ─────────────────────────────────────────────────────────────────
@@ -4129,12 +3923,12 @@ const pausasEnTrimestre = (hist,k)=> (Array.isArray(hist)?hist:[]).filter(p=>p&&
 // el escudo SE VE (🛡️, no es un fallo), la pausa SE VE (🏖️, tampoco), y el día
 // en curso sin registrar es un hueco NEUTRO — un día en curso no es un fallo, y
 // un día pasado sin registrar tampoco se pinta de rojo ni con aspa: hueco vacío.
-function FilaSemanaRacha({logs, profile, streak, lang, onElegirMeta}){
+// Los 7 días de esta semana, de lunes a domingo, con lo que pasó en cada uno.
+export const diasSemana=(logs, profile)=>{
   const hoy=new Date(); hoy.setHours(12,0,0,0);
   const lunes=new Date(hoy); lunes.setDate(hoy.getDate()-((hoy.getDay()+6)%7));
   const hoyKey=toKey();
-  const meta=profile?.meta_racha||0;
-  const dias=Array.from({length:7},(_,i)=>{
+  return Array.from({length:7},(_,i)=>{
     const d=new Date(lunes); d.setDate(lunes.getDate()+i);
     const k=toKey(d);
     const reg=!!(logs||[]).find(l=>l.date===k&&l.diet);
@@ -4142,6 +3936,10 @@ function FilaSemanaRacha({logs, profile, streak, lang, onElegirMeta}){
     const pausa=pausaCubre(profile,k);
     return {k,lbl:WLABELS[i],reg,escudo,pausa,esHoy:k===hoyKey,futuro:k>hoyKey};
   });
+};
+function FilaSemanaRacha({logs, profile, streak, lang, onElegirMeta}){
+  const meta=profile?.meta_racha||0;
+  const dias=diasSemana(logs,profile);
   return(
     <Card style={{padding:"12px 16px 11px",marginBottom:12}}>
       <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:9}}>
@@ -4193,13 +3991,13 @@ function FilaSemanaRacha({logs, profile, streak, lang, onElegirMeta}){
 // meta no pasa NADA (ni mensaje, ni penalización): el compromiso motiva por
 // haberlo declarado, no por el castigo.
 const METAS_RACHA=[7,14,30,50];
-function MetaRachaSelector({streak, metaActual, lang, onElegir, onCerrar}){
+function MetaRachaSelector({streak, metaActual, boColor, boEquipados, lang, onElegir, onCerrar}){
   return(
     <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.78)",zIndex:2500,display:"flex",alignItems:"flex-start",justifyContent:"center",overflowY:"auto",padding:"calc(14px + env(safe-area-inset-top, 0px)) 24px 24px"}}><Atras cerrar={onCerrar}/>
       <div style={{width:"100%",maxWidth:360,background:"linear-gradient(180deg,#1d3a14,#142a0e)",
         border:`2.5px solid ${T.au1}`,borderRadius:24,padding:"26px 22px 20px",textAlign:"center",
         boxShadow:"0 12px 44px rgba(0,0,0,0.6)",animation:REDUCED_MOTION()?"none":"popIn 0.25s ease"}}>
-        <div style={{fontSize:46,marginBottom:8}}>🎯</div>
+        <MascotaCelebracion gesto="piensa,puno" color={boColor} equipados={boEquipados} size={124} style={{margin:"0 auto 10px"}}/>
         <div style={{fontWeight:900,fontSize:18,color:T.au1,fontFamily:"'Nunito',sans-serif",marginBottom:8}}>
           {jt(lang,"metaPregunta")}
         </div>
@@ -4237,8 +4035,7 @@ function MetaLogradaOverlay({meta, boColor, boEquipados, lang, onElegir, onCerra
       <div style={{width:"100%",maxWidth:360,background:"linear-gradient(180deg,#1d3a14,#142a0e)",
         border:`2.5px solid ${T.au1}`,borderRadius:24,padding:"24px 22px 20px",textAlign:"center",
         boxShadow:"0 12px 44px rgba(0,0,0,0.6)",animation:REDUCED_MOTION()?"none":"popIn 0.3s cubic-bezier(0.34,1.56,0.64,1)"}}>
-        <MascotaCelebracion color={boColor} equipados={boEquipados} size={92} style={{margin:"0 auto 4px"}}/>
-        <div style={{fontSize:34,lineHeight:1,marginBottom:6}}>🏆</div>
+        <MascotaCelebracion gesto="trofeo,baila" color={boColor} equipados={boEquipados} size={150} style={{margin:"0 auto 10px"}}/>
         <div style={{fontWeight:900,fontSize:19,color:T.au1,fontFamily:"'Nunito',sans-serif",marginBottom:6}}>
           {jt(lang,"metaLograda",{n:meta})}
         </div>
@@ -4366,7 +4163,7 @@ function getNextReward(currentLevel){
 }
 
 // ─── LevelUpOverlay — pop-up animado al subir de nivel ───────────────────────
-function LevelUpOverlay({active,level,reward,patientName,streak,lang,onClose}){
+function LevelUpOverlay({active,level,reward,patientName,streak,lang,boColor,boEquipados,onClose}){
   // ⚠️ Hooks ANTES de cualquier return: con el useLang tras el `return null`,
   // el primer nivel subido pasaba el componente de 0 a 1 hooks y React
   // reventaba el render justo en el instante de la celebración.
@@ -4428,12 +4225,11 @@ function LevelUpOverlay({active,level,reward,patientName,streak,lang,onClose}){
 
         {/* ── Icono principal ── */}
         <div style={{
-          fontSize:isMilestone?96:80,
-          animation:"scaleIn 0.6s cubic-bezier(0.34,1.56,0.64,1)",
           filter:isMilestone?"drop-shadow(0 0 24px rgba(255,215,0,0.6))":"none",
-          marginBottom:8,
+          marginBottom:14,display:"flex",flexDirection:"column",alignItems:"center",
         }}>
-          {icon}
+          <MascotaCelebracion gesto={level===500||isMilestone?"apoteosis":"flexiona"} color={boColor} equipados={boEquipados} size={window.innerHeight<620?116:170} style={{margin:window.innerHeight<620?"14px auto 4px":"0 auto 6px"}}/>
+          <Moneda3D size={isMilestone?104:84} quieta={REDUCED_MOTION()}>{icon}</Moneda3D>
         </div>
 
         {/* ── "NIVEL ALCANZADO" ── */}
@@ -4724,11 +4520,12 @@ function HydrationWidget({done,onToggle}){
 
 // ─── Objetivo de calorías: un solo cálculo para la calculadora y para el alta ──
 /** Devuelve { res, perfil } o null si falta un dato. No escribe nada. */
-export function calcularObjetivo({sex,height,age,ent,goal,currentW},lang){
+export function calcularObjetivo({sex,height,age,ent,goal,currentW,plazo},lang){
   const actIdx=entrenosACategoria(ent);
   const edadIdx=(age===""||age==null)?null:parseInt(age,10);
-  const k=calcularKcal({sexo:sex,altura:height,peso:currentW,edadIdx,actIdx,objetivo:goal});
+  const k=calcularKcal({sexo:sex,altura:height,peso:currentW,edadIdx,actIdx,objetivo:goal,plazoDias:plazo});
   if(!k) return null;
+  const dias=pidePlazo(currentW,k.goalW)?plazoValido(plazo):null;   // null = el plazo de siempre, 90 días
   const now=new Date().toISOString();
   const h=Math.round(parseFloat(String(height).replace(",",".")));
   return {
@@ -4737,7 +4534,7 @@ export function calcularObjetivo({sex,height,age,ent,goal,currentW},lang){
       // no sirve para comparar cuál de dos resultados es el más reciente.
       bmr:k.bmr,tdee:k.tdee,adj:k.adj,target:k.target,
       loseGain:k.goalW&&k.goalW!==Number(currentW)?(currentW>k.goalW?"deficit":"surplus"):null,at:now,
-      inputs:{sex,height:String(height),age:String(edadIdx),act:String(actIdx),ent:String(ent),goal:String(goal??"")},
+      inputs:{sex,height:String(height),age:String(edadIdx),act:String(actIdx),ent:String(ent),goal:String(goal??""),plazo:dias??""},plazo:dias,
       goalW:k.goalW,currentW,date:new Date().toLocaleDateString(lang==="en"?"en-GB":"es-ES",{day:"2-digit",month:"short",year:"numeric"})
     },
     perfil:{sex,height_cm:h,age_range:AGE_LABELS[edadIdx],activity:ACT_LABELS[actIdx],
@@ -4759,7 +4556,7 @@ export function guardarObjetivo(profile,{res,perfil}){
   const historial=sbReq("POST","calorie_targets",{
     profile_id:id,sex:perfil.sex,height_cm:perfil.height_cm,
     age_range:perfil.age_range,activity:perfil.activity,current_weight:res.currentW,
-    goal_weight:res.goalW||null,bmr:res.bmr,tdee:res.tdee,
+    goal_weight:res.goalW||null,plazo_dias:res.plazo||null,bmr:res.bmr,tdee:res.tdee,
     adjustment:res.adj,target_kcal:res.target,
     lose_gain:res.loseGain,calculated_at:res.at,
   });
@@ -4858,10 +4655,11 @@ function CalcTab({weights,profile,setProfile,lang}){
   // Entrenos a la semana (0-8). La categoría de actividad se deduce por dentro.
   const [cEnt,    setCent]   = useState(saved?.inputs?.ent    ?? "");
   const [cGoal,   setCgoal]  = useState(metaSabida);
+  const [cPlazo,  setCplazo] = useState(saved?.inputs?.plazo  ?? "");   // días; "" = sin elegir
 
   const ageOpts =t("calcAgeRanges");
   const compute=async()=>{
-    const r=calcularObjetivo({sex:cSex,height:cHeight,age:cAge,ent:cEnt,goal:cGoal,currentW},lang);
+    const r=calcularObjetivo({sex:cSex,height:cHeight,age:cAge,ent:cEnt,goal:cGoal,currentW,plazo:cPlazo},lang);
     if(!r) return;
     setSaved(r.res);
     setEditing(false);
@@ -4874,8 +4672,10 @@ function CalcTab({weights,profile,setProfile,lang}){
   // ¿Se ha quedado viejo? Aquí se ve siempre, aunque al aviso le dijera «ahora no».
   const [renovando,setRenovando]=useState(false);
   const caduco=saved?.target?objetivoCaduco({perfil:profile,pesajes:weights,calculo:{calculated_at:saved.at||profile?.calc_updated_at,
-    target_kcal:saved.target,tdee:saved.tdee,current_weight:saved.currentW,goal_weight:saved.goalW}}):null;
-  const canCompute=!!currentW&&parseFloat(cHeight)>=100&&parseFloat(cHeight)<=250&&cAge!==""&&cEnt!=="";
+    target_kcal:saved.target,tdee:saved.tdee,current_weight:saved.currentW,goal_weight:saved.goalW,plazo_dias:saved.plazo}}):null;
+  const conPlazo=pidePlazo(currentW,cGoal);
+  const metaBaja=conPlazo&&metaNoVale(cGoal,{height_cm:cHeight},currentW)==="bajo";
+  const canCompute=!!currentW&&parseFloat(cHeight)>=100&&parseFloat(cHeight)<=250&&cAge!==""&&cEnt!==""&&!metaBaja&&(!conPlazo||!!plazoValido(cPlazo));
   const startEdit=()=>{
     if(saved?.inputs){
       setCsex(saved.inputs.sex||"M");
@@ -4883,6 +4683,7 @@ function CalcTab({weights,profile,setProfile,lang}){
       setCage(saved.inputs.age ?? "");
       setCent(saved.inputs.ent ?? "");
       setCgoal(metaSabida());
+      setCplazo(saved.inputs.plazo ?? "");
     }
     setEditing(true);
   };
@@ -4908,7 +4709,11 @@ function CalcTab({weights,profile,setProfile,lang}){
       {/* Número grande */}
       <div style={{background:"linear-gradient(135deg,#1A3A10,#0F2408)",border:`2.5px solid ${T.g3}`,borderRadius:24,padding:"24px 20px",marginBottom:12,textAlign:"center",boxShadow:`0 8px 0 ${T.g3}`}}>
         <div style={{fontSize:11,color:T.g2,textTransform:"uppercase",letterSpacing:"0.12em",fontWeight:900,marginBottom:4}}>{t("calcResultTitle")}</div>
-        {saved.goalW&&<div style={{fontSize:11,color:T.t2,fontFamily:"'DM Sans',sans-serif",marginBottom:12}}>{lang==="en"?`to reach ${saved.goalW} kg in 3 months`:`para llegar a ${saved.goalW} kg en 3 meses`}</div>}
+        {saved.goalW&&<div style={{fontSize:11,color:T.t2,fontFamily:"'DM Sans',sans-serif",marginBottom:12}}>{(()=>{
+          const EN=lang==="en", kg=textoKg(saved.goalW,lang), pl=textoPlazo(saved.plazo,lang);
+          if(!saved.loseGain) return EN?`to stay at ${kg} kg`:`para mantenerte en ${kg} kg`;
+          return llegaEnPlazo({peso:saved.currentW,meta:saved.goalW,tdee:saved.tdee,target:saved.base||saved.target,dias:saved.plazo})
+            ? (EN?`to reach ${kg} kg in ${pl}`:`para llegar a ${kg} kg en ${pl}`) : (EN?`on your way to ${kg} kg`:`camino de ${kg} kg`); })()}</div>}
         <div style={{display:"flex",alignItems:"baseline",justifyContent:"center",gap:6}}>
           <span style={{fontSize:64,fontWeight:900,color:T.g2,lineHeight:1,textShadow:`0 0 30px ${T.g1}80`}}>{saved.target.toLocaleString()}</span>
           <span style={{fontSize:18,color:T.t2,fontWeight:700}}>{t("calcKcal")}</span>
@@ -4918,6 +4723,11 @@ function CalcTab({weights,profile,setProfile,lang}){
             <span style={{fontSize:13,fontWeight:900,color:saved.loseGain==="deficit"?"#FF8080":T.g2}}>
               {saved.loseGain==="deficit"?"▼":"▲"} {Math.abs(saved.adj)} kcal {t(`calc${saved.loseGain.charAt(0).toUpperCase()+saved.loseGain.slice(1)}`)}
             </span>
+          </div>
+        )}
+        {saved.goalW&&saved.loseGain&&(!saved.base||saved.base===saved.target)&&Math.abs(saved.tdee-saved.target)>=50&&(
+          <div data-ritmo-semana="" style={{marginTop:10,fontSize:14,color:T.t2,fontFamily:"'DM Sans',sans-serif"}}>
+            {saved.target<saved.tdee?(lang==="en"?"Lose":"Bajar"):(lang==="en"?"Gain":"Subir")} {textoKg(Math.abs(saved.tdee-saved.target)*7/7700,lang)} {lang==="en"?"kg a week":"kg por semana"}
           </div>
         )}
         {saved.base&&saved.base!==saved.target&&(
@@ -4990,18 +4800,6 @@ function CalcTab({weights,profile,setProfile,lang}){
         </div>
       </Card>
       <Card style={{marginBottom:12}}>
-        <div style={{fontSize:10,color:T.au1,textTransform:"uppercase",letterSpacing:"0.1em",fontWeight:900,marginBottom:12}}>{t("goalWeight")}</div>
-        <div style={{display:"flex",alignItems:"center",gap:10}}>
-          <input type="number" value={cGoal} onChange={e=>setCgoal(e.target.value)} placeholder="70.0" step="0.1" min={20} max={300} style={{flex:1,background:"rgba(255,255,255,0.07)",border:`2px solid ${T.bW}`,borderRadius:14,padding:"15px 16px",color:T.cr,fontSize:24,fontWeight:900,fontFamily:"'DM Sans',sans-serif",textAlign:"center",outline:"none"}}/>
-          <span style={{fontSize:17,color:T.t2,fontWeight:700,flexShrink:0}}>kg</span>
-        </div>
-        <div style={{fontSize:11,color:T.t2,fontFamily:"'DM Sans',sans-serif",marginTop:8,lineHeight:1.5}}>
-          {lang==='en'
-            ?'Sets the direction of your calorie adjustment (deficit or surplus). Leave empty for maintenance.'
-            :'Marca la dirección del ajuste calórico (déficit o superávit). Déjalo vacío para mantenimiento.'}
-        </div>
-      </Card>
-      <Card style={{marginBottom:12}}>
         <div style={{fontSize:10,color:T.au1,textTransform:"uppercase",letterSpacing:"0.1em",fontWeight:900,marginBottom:12}}>{t("calcAge")}</div>
         <select className="gbh-select" value={cAge} onChange={e=>setCage(e.target.value)}>
           {cAge===""&&<option value="" disabled>{lang==="en"?"Choose…":"Elige…"}</option>}
@@ -5012,6 +4810,24 @@ function CalcTab({weights,profile,setProfile,lang}){
         <div style={{fontSize:10,color:T.au1,textTransform:"uppercase",letterSpacing:"0.1em",fontWeight:900,marginBottom:12}}>{t("calcActivity")}</div>
         <BotonesEntrenos valor={cEnt} onElegir={setCent} lang={lang}/>
       </Card>
+      <Card style={{marginBottom:12}}>
+        <div style={{fontSize:10,color:T.au1,textTransform:"uppercase",letterSpacing:"0.1em",fontWeight:900,marginBottom:12}}>{t("goalWeight")}</div>
+        <div style={{display:"flex",alignItems:"center",gap:10}}>
+          <input type="number" value={cGoal} onChange={e=>setCgoal(e.target.value)} placeholder="70.0" step="0.1" min={20} max={300} style={{flex:1,background:"rgba(255,255,255,0.07)",border:`2px solid ${T.bW}`,borderRadius:14,padding:"15px 16px",color:T.cr,fontSize:24,fontWeight:900,fontFamily:"'DM Sans',sans-serif",textAlign:"center",outline:"none"}}/>
+          <span style={{fontSize:17,color:T.t2,fontWeight:700,flexShrink:0}}>kg</span>
+        </div>
+        <div style={{fontSize:11,color:T.t2,fontFamily:"'DM Sans',sans-serif",marginTop:8,lineHeight:1.5}}>
+          {lang==='en'
+            ?'Sets the direction of your calorie adjustment (deficit or surplus). Leave empty for maintenance.'
+            :'Marca la dirección del ajuste calórico (déficit o superávit). Déjalo vacío para mantenimiento.'}
+        </div>
+        {metaBaja&&<div role="alert" style={{fontSize:13.5,color:"#FFB4A8",fontFamily:"'DM Sans',sans-serif",marginTop:8,lineHeight:1.5}}>{lang==="en"?`For your height, a healthy weight starts at ${pesoMinimoSano(cHeight)} kg`:`Para tu altura, un peso sano empieza en ${String(pesoMinimoSano(cHeight)).replace(".",",")} kg`}</div>}
+      </Card>
+      {conPlazo&&!metaBaja&&<Card style={{marginBottom:12}}>
+        <div style={{fontSize:10,color:T.au1,textTransform:"uppercase",letterSpacing:"0.1em",fontWeight:900,marginBottom:12}}>{lang==="en"?"How long do you want to take?":"¿En cuánto tiempo?"}</div>
+        <EligePlazo peso={currentW} meta={cGoal} dias={cPlazo} sexo={cSex} lang={lang} onElegir={setCplazo} onMeta={m=>setCgoal(String(m))}
+          tdee={calcularObjetivo({sex:cSex,height:cHeight,age:cAge,ent:cEnt,goal:"",currentW},lang)?.res.tdee}/>
+      </Card>}
       <button onClick={compute} disabled={!canCompute} style={{width:"100%",padding:"18px 0",borderRadius:20,border:`3px solid ${canCompute?T.g3:"rgba(255,255,255,0.08)"}`,background:canCompute?`linear-gradient(135deg,${T.g1},${T.g2})`:"rgba(255,255,255,0.08)",color:canCompute?T.t1:T.t3,fontSize:17,fontWeight:900,cursor:canCompute?"pointer":"not-allowed",fontFamily:"'Nunito',sans-serif",boxShadow:canCompute?`0 6px 0 ${T.g3}`:"none",transition:"all 0.18s",marginBottom:saved?12:0}}>
         {t("calcBtn")}
       </button>
@@ -5108,7 +4924,7 @@ function RuletaModal({onClose, onCollect, onGoHome}){
 
   return(
     <div className="centro-col" style={{position:"fixed",inset:0,zIndex:11000,
-      background:"rgba(0,0,0,0.88)",backdropFilter:"blur(6px)",
+      background:"rgba(0,0,0,0.9)",
       display:"flex",flexDirection:"column",alignItems:"center",
       justifyContent:"center",padding:20}}><Atras cerrar={()=>{ if(phase==="ready") onClose(); else if(phase==="result"&&prize){ onCollect(prize.xp,prize.gems); onClose(); } }}/>
 
@@ -5345,16 +5161,17 @@ function StreakChest({streak, onOpen, alreadyOpened}){
 }
 
 // ─── ChestOpenModal — animación de apertura del cofre ────────────────────────
-function ChestOpenModal({streak, onClose, onCollect, onGoHome}){
+function ChestOpenModal({streak, bo, onClose, onCollect, onGoHome}){
   const [phase, setPhase] = useState("shake"); // shake | open | reward
   // Recompensa aleatoria basada en racha
-  const rewards = (()=>{
+  // Se sortea UNA vez: antes salía en cada pintado y lo enseñado podía no ser lo recogido.
+  const [rewards] = useState(()=>{
     const base = streak>=30?{xp:60,gems:25}:streak>=14?{xp:40,gems:15}:{xp:25,gems:10};
     const bonus = Math.random();
     if(bonus>0.85) return {...base,xp:base.xp*2,special:tx("⚡ ¡Doble XP!"),gems:base.gems+5};
     if(bonus>0.7)  return {...base,gems:base.gems*2,special:tx("💎 ¡Doble gemas!")};
     return base;
-  })();
+  });
 
   useEffect(()=>{
     const t1=setTimeout(()=>setPhase("open"),1000);
@@ -5362,19 +5179,17 @@ function ChestOpenModal({streak, onClose, onCollect, onGoHome}){
     return()=>{clearTimeout(t1);clearTimeout(t2);};
   },[]);
 
-  const chestColor = streak>=30?T.au1:streak>=14?"#C0C0C0":"#CD7F32";
+  const chestColor = streak>=30?"#F2B632":streak>=14?"#C0C0C0":"#CD7F32";
 
   return(
-    <div className="centro-col" style={{position:"fixed",inset:0,zIndex:11000,background:"#000",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:24}}><Atras cerrar={()=>{ if(phase==="reward"){ onCollect(rewards.xp,rewards.gems); onClose(); } }}/>
-      {phase==="shake"&&(
+    <div className="centro-col" style={{position:"fixed",inset:0,zIndex:11000,background:FONDO_ESCENA,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:24}}><Atras cerrar={()=>{ if(phase==="reward"){ onCollect(rewards.xp,rewards.gems); onClose(); } }}/>
+      <div style={{marginBottom:18}}><MascotaCelebracion gesto={phase==="shake"?"espera":phase==="open"?"sorpresa":"celebra,baila"} color={bo?.color} equipados={bo?.equipados} size={136}/></div>
+      {phase!=="reward"&&(
         <>
           <div style={{fontSize:13,color:"rgba(255,255,255,0.5)",textTransform:"uppercase",letterSpacing:"0.15em",marginBottom:24,fontFamily:"'DM Sans',sans-serif"}}>{tx(streak>=30?"Cofre de Oro":streak>=14?"Cofre de Plata":"Cofre de Bronce")}</div>
-          <div style={{fontSize:100,animation:"chestShake 0.4s ease-in-out infinite"}}>📦</div>
+          <div style={{animation:phase==="shake"?"chestShake 0.4s ease-in-out infinite":"none"}}><Cofre3D metal={chestColor} abierto={phase==="open"}/></div>
           <div style={{fontSize:14,color:"rgba(255,255,255,0.4)",marginTop:24,fontFamily:"'DM Sans',sans-serif"}}>{tx("Abriendo...")}</div>
         </>
-      )}
-      {phase==="open"&&(
-        <div style={{fontSize:120,animation:"scaleIn 0.5s cubic-bezier(0.34,1.56,0.64,1)"}}>🎁</div>
       )}
       {phase==="reward"&&(
         <div style={{textAlign:"center",animation:"scaleIn 0.6s cubic-bezier(0.34,1.56,0.64,1)"}}>
@@ -5384,12 +5199,12 @@ function ChestOpenModal({streak, onClose, onCollect, onGoHome}){
           )}
           <div style={{display:"flex",justifyContent:"center",gap:20,marginBottom:32}}>
             <div style={{textAlign:"center"}}>
-              <div style={{fontSize:56,fontWeight:900,color:T.xp,lineHeight:1}}>+{rewards.xp}</div>
+              <div style={{fontSize:56,fontWeight:900,color:T.xp,lineHeight:1}}>+<Cuenta hasta={rewards.xp}/></div>
               <div style={{fontSize:14,color:"rgba(255,255,255,0.5)",fontFamily:"'DM Sans',sans-serif"}}>XP ⚡</div>
             </div>
             <div style={{width:2,background:"rgba(255,255,255,0.1)",borderRadius:2}}/>
             <div style={{textAlign:"center"}}>
-              <div style={{fontSize:56,fontWeight:900,color:T.au1,lineHeight:1}}>+{rewards.gems}</div>
+              <div style={{fontSize:56,fontWeight:900,color:T.au1,lineHeight:1}}>+<Cuenta hasta={rewards.gems}/></div>
               <div style={{fontSize:14,color:"rgba(255,255,255,0.5)",fontFamily:"'DM Sans',sans-serif"}}>{tx("Gemas 💎")}</div>
             </div>
           </div>
@@ -5969,7 +5784,7 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
   };
 
   return(
-    <div className="centro-fila" style={{position:"fixed",inset:0,zIndex:11000,background:"rgba(0,0,0,0.88)",backdropFilter:"blur(8px)",display:"flex",alignItems:"center",justifyContent:"center",padding:"calc(20px + env(safe-area-inset-top, 0px)) 20px 20px",overflowY:"auto"}} onClick={onClose}><Atras cerrar={onClose}/>
+    <div className="centro-fila" style={{position:"fixed",inset:0,zIndex:11000,background:"rgba(0,0,0,0.9)",display:"flex",alignItems:"center",justifyContent:"center",padding:"calc(20px + env(safe-area-inset-top, 0px)) 20px 20px",overflowY:"auto"}} onClick={onClose}><Atras cerrar={onClose}/>
       <div style={{background:`linear-gradient(180deg,#1E4A20,${T.bgWood} 55%)`,borderRadius:32,width:"100%",maxWidth:340,border:`2px solid ${T.bW}`,boxShadow:"0 24px 70px rgba(0,0,0,0.85)",animation:"popIn 0.35s cubic-bezier(0.34,1.56,0.64,1)",overflow:"hidden"}} onClick={e=>e.stopPropagation()}>
 
         {/* ── Cabecera ── */}
@@ -5979,7 +5794,7 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
 
           {/* Foto + botón 📷 */}
           <div style={{position:"relative",display:"inline-block",marginBottom:14}}>
-            <div role="button" tabIndex={0} style={{width:100,height:100,borderRadius:28,overflow:"hidden",border:`3px solid ${T.au1}`,boxShadow:`0 6px 0 ${T.au3}`,cursor:"pointer"}} onClick={()=>fileRef.current?.click()}>
+            <div role="button" tabIndex={0} className={MOVIMIENTO_REDUCIDO()?"":"foto-gira"} style={{width:100,height:100,borderRadius:28,overflow:"hidden",border:`3px solid ${T.au1}`,boxShadow:`0 6px 0 ${T.au3}`,cursor:"pointer"}} onClick={()=>fileRef.current?.click()}>
               {photo?(
                 <img src={photo} alt="avatar" style={{width:"100%",height:"100%",objectFit:"cover",objectPosition:"center top"}}/>
               ):(
@@ -6793,10 +6608,17 @@ export function GBHApp(){
   const [streakAnimN, setStreakAnimN]  = useState(null);    // nº que muestra la celebración
   const chipTapsRef=useRef({n:0,t:null});                   // triple toque del chip 🔥
   const [missionsAnim,setMissionsAnim] = useState(false);
+  const perfectoTrasRacha=useRef(false);                    // día perfecto en espera de que acabe la racha
   const [floatItems,  setFloatItems]   = useState([]);
   const [levelUpAnim, setLevelUpAnim]  = useState(false);
   const [levelUpNum,  setLevelUpNum]   = useState(1);
   const [levelUpRew,  setLevelUpRew]   = useState(null);
+  const verNivel=levelUpAnim&&!streakAnim&&!missionsAnim;   // el nivel espera a que acaben las otras escenas
+  useEffect(()=>{
+    if(!verNivel) return;
+    const id=setTimeout(()=>setLevelUpAnim(false),3600);
+    return ()=>clearTimeout(id);
+  },[verNivel]);
   const [rewardsOpen, setRewardsOpen]  = useState(false);
   const prevLvRef = useRef(null);
   const tapRef=useRef(null);
@@ -7504,7 +7326,7 @@ export function GBHApp(){
           const k=`gbh:hitovisto:${profile.id}:peso:${bloque}`;
           if(!lsGet(k,false)) hito={k,icono:perdiendo?"🪶":"💪🏼",cifra:`−${num(bloque)} kg`.replace("−",perdiendo?"−":"+"),dorada:false,
             etiqueta:es?(perdiendo?"perdidos":"ganados"):(perdiendo?"lost":"gained"),
-            sub:es?"Paso a paso, semana a semana, con mi plan de GBH Nutrición":"Step by step, week by week, with my GBH Nutrición plan",
+            sub:es?"Paso a paso, semana a semana, con mi plan de GBH Nutrición":"Step by step, week by week, with my GBH Nutrition plan",
             titulo:es?`¡${num(bloque)} kg ${perdiendo?"menos":"más"}!`:`${num(bloque)} kg ${perdiendo?"down":"up"}!`};
         }
       }
@@ -7517,7 +7339,7 @@ export function GBHApp(){
           const k=`gbh:hitovisto:${profile.id}:racha:${h}`;
           if(!lsGet(k,false)) hito={k,icono:"🔥",cifra:String(h),dorada:h>=100,gemas:COFRE[h],
             etiqueta:es?"días de racha":"day streak",
-            sub:es?"Ni un solo día sin registrar mi plan. Constancia con GBH Nutrición":"Not a single day unlogged. Consistency with GBH Nutrición",
+            sub:es?"Ni un solo día sin registrar mi plan. Constancia con GBH Nutrición":"Not a single day unlogged. Consistency with GBH Nutrition",
             titulo:es?`¡Racha de ${h} días!`:`${h}-day streak!`};
         }
       }
@@ -8888,7 +8710,7 @@ export function GBHApp(){
       if(!fp.bo_nombre) fp={...fp,bo_nombre:np.bo_nombre};
       // Sus calorías quedan puestas con lo que acaba de contestar (24-dic-2026). Si algo falla, la
       // cuenta se crea igual y el tour le lleva a la calculadora (B2_objetivo).
-      const calc=calcularObjetivo({sex:d.sexo,height:String(d.altura),age:d.edad,ent:d.ent,goal:d.objetivo,currentW:w0},lang);
+      const calc=calcularObjetivo({sex:d.sexo,height:String(d.altura),age:d.edad,ent:d.ent,goal:d.objetivo,currentW:w0,plazo:d.plazo},lang);
       if(calc){
         try{ await guardarObjetivo(fp,calc); }catch(e){ console.warn("[alta] objetivo sin guardar:",e); }
         fp={...fp,...calc.perfil};
@@ -9131,7 +8953,6 @@ export function GBHApp(){
       const cruzaDecena = Math.floor(newLv.l/10) > Math.floor(oldLv.l/10);
       if(cruzaDecena){
         setLevelUpNum(newLv.l); setLevelUpRew(rew); setLevelUpAnim(true);
-        setTimeout(()=>setLevelUpAnim(false),3600);
       } else {
         showT({icon:"⚡",
                title:lang==="en"?`Level ${newLv.l}`:`Nivel ${newLv.l}`,
@@ -9221,7 +9042,6 @@ export function GBHApp(){
     // el toque no puede quedar mudo (parecía que "las animaciones no cargan").
     if(was){ sfx("tap"); haptic("toma"); return; }
     const nl={...base,[key]:true};setTLog(nl);
-    if(key==="diet") sfx("complete"); else sfx("missionDone");
     // Háptica proporcional al hito (Tarea A): la dieta dispara la celebración
     // de racha → patrón largo; el resto de misiones, doble pulso. Estamos
     // dentro del gesto del usuario (tap en la misión o en la última toma), y
@@ -9236,13 +9056,13 @@ export function GBHApp(){
     // toca la red) y no al cerrar el registro de tomas. Ahora el overlay se
     // enciende dentro del gesto y la persistencia ocurre después, sin poder
     // cancelarlo.
-    if(key==="diet"){sfx("streakCelebration");setStreakAnimN(streak+1);setStreakAnim(true);setTimeout(()=>setStreakAnim(false),5000);}
+    if(key==="diet"){sfx("racha",streak+1);setStreakAnimN(streak+1);setStreakAnim("hoy");}
     const wasAllDone=base.diet&&base.steps&&base.hydration&&base.sleep;
     const todoHecho=nl.diet&&nl.steps&&nl.hydration&&nl.sleep&&!wasAllDone;
     if(todoHecho){
-      sfx("confetti");
-      setTimeout(()=>{setMissionsAnim(true);setTimeout(()=>setMissionsAnim(false),2800);},key==="diet"?2700:0);
-    }
+      if(key==="diet") perfectoTrasRacha.current=true;       // una escena detrás de otra, nunca a la vez
+      else {sfx("misiones");setMissionsAnim(true);}
+    } else if(key!=="diet") sfx("missionDone");
     // Persistencia y recompensas: van detrás y en try/catch, para que un fallo
     // de red no pueda volver a tumbar la parte visible. El día ya está en
     // localStorage y las escrituras fallidas quedan en la cola offline.
@@ -9873,7 +9693,7 @@ export function GBHApp(){
     setProfile(nuevo);
     guardarObjetivo(profile,r);
     showT({icon:"🎯",title:lang==="en"?"Goal up to date!":"¡Objetivo al día!",
-      sub:nuevo.plan==="standard"?(lang==="en"?"Your next plan will use these calories.":"Tu próxima programación saldrá con estas calorías."):(lang==="en"?"We'll go over it in 3 months.":"En 3 meses lo repasamos.")});
+      sub:nuevo.plan==="standard"?(lang==="en"?"Your next plan will use these calories.":"Tu próxima programación saldrá con estas calorías."):(r.res.loseGain?((x)=>lang==="en"?`We'll go over it in ${x}.`:`En ${x} lo repasamos.`)(textoPlazo(Math.min(r.res.plazo||PLAZO_ANTIGUO,PLAZO_ANTIGUO),lang)):(lang==="en"?"We'll go over it when it's time.":"Cuando toque, lo repasamos."))});
   };
   useEffect(()=>{
     if(!profile?.id||screen!=="main"||tab!=="home"||consejo||caducoInicio) return;
@@ -10443,12 +10263,10 @@ export function GBHApp(){
     @keyframes popIn{0%{transform:scale(0.65);opacity:0}100%{transform:scale(1);opacity:1}}
     @keyframes tomaBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
     @keyframes slideUp{from{transform:translateY(80px);opacity:0}to{transform:translateY(0);opacity:1}}
-    @keyframes boToque{0%{transform:scale(1,1)}25%{transform:scale(1.12,0.88)}55%{transform:scale(0.94,1.08)}80%{transform:scale(1.03,0.97)}100%{transform:scale(1,1)}}
-    .bo-toque{animation:boToque 0.62s cubic-bezier(0.34,1.56,0.64,1);transform-origin:50% 100%}
     @keyframes bounceIn{0%{transform:scale(0.5);opacity:0}60%{transform:scale(1.15)}80%{transform:scale(0.95)}100%{transform:scale(1);opacity:1}}
     @keyframes slideInLeft{from{transform:translateX(-24px);opacity:0}to{transform:translateX(0);opacity:1}}
     @keyframes confettiFall{0%{transform:translateY(-20px) rotate(0deg);opacity:1}100%{transform:translateY(100vh) rotate(720deg);opacity:0}}
-    @keyframes pulse{0%,100%{box-shadow:0 0 0 0 ${alpha(T.au1,0.55)}}50%{box-shadow:0 0 0 10px ${alpha(T.au1,0)}}}
+    @keyframes pulse{0%,100%{animation-timing-function:steps(8);box-shadow:0 0 0 0 ${alpha(T.au1,0.55)}}50%{animation-timing-function:steps(8);box-shadow:0 0 0 10px ${alpha(T.au1,0)}}}
     @keyframes confettiFall{to{transform:translateY(110vh) rotate(800deg);opacity:0}}
     @keyframes glow{0%,100%{box-shadow:0 6px 0 ${T.g3},0 0 18px ${alpha(T.g1,0.35)}}50%{box-shadow:0 6px 0 ${T.g3},0 0 38px ${alpha(T.g1,0.8)}}}
     @keyframes wobble{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}
@@ -10459,6 +10277,12 @@ export function GBHApp(){
     @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}} @keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}} @keyframes breatheSlow{0%,100%{transform:scale(1) rotate(-1deg)}50%{transform:scale(0.98) rotate(1deg)}} @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
     @keyframes slideDown{from{transform:translateY(-100%);opacity:0}to{transform:translateY(0);opacity:1}} @keyframes slideUp{from{transform:translateY(100%);opacity:0}to{transform:translateY(0);opacity:1}} @keyframes slideUp{from{transform:translateY(0);opacity:1}to{transform:translateY(-100%);opacity:0}}
     @keyframes rouletteSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+    @keyframes monedaGira{0%{transform:scale(0.3) rotateY(-540deg)}100%{transform:scale(1) rotateY(0deg)}}
+    .moneda-gira{animation:monedaGira 1.1s cubic-bezier(0.16,1,0.3,1)}
+    @keyframes fotoGira{0%{transform:perspective(500px) rotateY(-180deg)}100%{transform:perspective(500px) rotateY(0deg)}}
+    .foto-gira{animation:fotoGira 0.9s 0.15s cubic-bezier(0.16,1,0.3,1) backwards}
+    @keyframes cofreLuz{0%{opacity:0;transform:scale(0.3)}100%{opacity:1;transform:scale(1)}}
+    .cofre-luz{animation:cofreLuz 0.6s 0.12s ease-out forwards}
     @keyframes chestShake{0%,100%{transform:rotate(-8deg) scale(1.05)}50%{transform:rotate(8deg) scale(1.1)}}
     @keyframes floatUp{0%{transform:translateY(0);opacity:1}80%{opacity:1}100%{transform:translateY(-90px);opacity:0}}
     @keyframes sparkle0{0%,100%{opacity:1;transform:scale(1) rotate(0deg)}50%{opacity:0.5;transform:scale(1.3) rotate(20deg)}}
@@ -10740,7 +10564,7 @@ export function GBHApp(){
       margin:"0 auto",display:"flex",flexDirection:"column",alignItems:"center",
       justifyContent:"center",gap:20,color:T.t1}}>
       <style>{CSS}</style>
-      <Mascot expr="happy" size={120}/>
+      <LogoEntrada size={120}/>
       <div style={{fontSize:16,fontWeight:900,color:T.g1,letterSpacing:"0.05em"}}>{t("loading")}</div>
       <div style={{width:48,height:48,border:`4px solid ${alpha(T.g1,0.2)}`,
         borderTopColor:T.g1,borderRadius:"50%",animation:"spin 0.8s linear infinite"}}/>
@@ -10776,8 +10600,8 @@ export function GBHApp(){
       </div>
 
       {/* Mascota */}
-      <div onClick={tapSheep} style={{cursor:"pointer",marginBottom:8,animation:"bounceIn 0.6s cubic-bezier(0.34,1.56,0.64,1)"}}>
-        <Mascot expr="happy" size={160}/>
+      <div onClick={tapSheep} style={{cursor:"pointer",marginBottom:24,animation:"bounceIn 0.6s cubic-bezier(0.34,1.56,0.64,1)"}}>
+        <LogoEntrada size={160}/>
       </div>
 
       {/* Headline */}
@@ -10797,7 +10621,7 @@ export function GBHApp(){
         {t("landingTagline")}
       </p>
 
-      {/* ── Puerta de entrada (§1 del tutorial): dos botones y nada más ── */}
+      {/* ── Puerta de entrada (§1 del tutorial): dos botones y, en la web, un enlace discreto a la explicación del servicio ── */}
       <button
         onClick={()=>{setAltaEmailInicial("");setScreen("altaBo");}}
         style={{
@@ -10826,14 +10650,33 @@ export function GBHApp(){
           width:"100%",maxWidth:360,
           padding:"15px 24px",
           borderRadius:18,
-          border:"2px solid rgba(255,255,255,0.18)",
-          background:"rgba(255,255,255,0.06)",
-          color:T.t1,fontSize:15,fontWeight:800,
+          border:`2px solid ${T.g1}`,
+          background:"#1a6b3c",
+          color:"#fff",fontSize:15,fontWeight:800,
           cursor:"pointer",
           fontFamily:"'Nunito',sans-serif",
         }}>
         {lang==="en"?"I already have an account":"Ya tengo cuenta"}
       </button>
+      {/* Solo en el navegador: esa web enseña precios y pago por Stripe, y Apple y Google
+          no admiten que la app instalada lleve a un pago fuera de su tienda. */}
+      {!ES_NATIVO&&(
+        <a
+          href={`https://gbhnutricion.es/?lang=${lang==="en"?"en":"es"}`}
+          target="_blank" rel="noopener"
+          style={{
+            width:"100%",maxWidth:360,boxSizing:"border-box",
+            marginTop:14,padding:"15px 8px",textAlign:"center",
+            borderRadius:18,
+            border:"2px solid #4fa3d1",
+            background:"#1f6f9b",
+            color:"#fff",fontSize:"min(15px,4.3vw)",fontWeight:800,
+            textDecoration:"none",
+            fontFamily:"'Nunito',sans-serif",
+          }}>
+          {lang==="en"?"What is GBH and what does it cost?":"¿Qué es GBH y cuánto cuesta?"}
+        </a>
+      )}
     </div>
     </LangCtx.Provider>
   );
@@ -10872,10 +10715,9 @@ export function GBHApp(){
         ))}
       </div>
       <div onClick={tapSheep} style={{cursor:"pointer",marginBottom:4}}>
-        <Mascot expr="happy" size={185}/>
+        <LogoEntrada size={160}/>
       </div>
-      <h1 style={{fontSize:32,fontWeight:900,color:T.wh,marginBottom:4,textAlign:"center",marginTop:8,textShadow:"0 2px 12px rgba(0,0,0,0.5)"}}>GBH Nutrición</h1>
-      <p style={{fontSize:14,color:T.t2,marginBottom:32,textAlign:"center",fontFamily:"'DM Sans',sans-serif"}}>{t("tagline")}</p>
+      <p style={{fontSize:14,color:T.t2,marginTop:10,marginBottom:28,textAlign:"center",fontFamily:"'DM Sans',sans-serif"}}>{t("tagline")}</p>
       <Card style={{width:"100%",maxWidth:360,marginBottom:0}}>
 
         <div style={{fontSize:10,color:T.au1,textTransform:"uppercase",letterSpacing:"0.1em",fontWeight:900,marginBottom:8}}>{t("email")}</div>
@@ -11153,7 +10995,7 @@ export function GBHApp(){
               );})}
             </div>
             <div style={{position:"fixed",bottom:0,left:"50%",transform:"translateX(-50%)",width:"100%",maxWidth:420,
-              background:"rgba(8,18,8,0.97)",backdropFilter:"blur(20px)",borderTop:`2px solid ${T.bW}`,
+              background:"rgba(8,18,8,0.97)",borderTop:`2px solid ${T.bW}`,
               padding:"14px 16px calc(14px + env(safe-area-inset-bottom))",boxSizing:"border-box"}}>
               <button disabled={nSel===0}
                 onClick={()=>lanzarProgramaciones(premiums.filter(p=>progSel[p.id]).map(p=>({id:p.id,nombre:p.name,email:p.email})))}
@@ -11385,10 +11227,11 @@ export function GBHApp(){
       {tab==="receta"&&recipeView!=="menu"&&<Atras nivel={NIVEL_VISTA} cerrar={volverEnRecetas}/>}
       {tab==="receta"&&recipeView==="completo"&&(completoCat||busqResults!==null)&&<Atras nivel={NIVEL_DETALLE} cerrar={volverEnRecetas}/>}
       {tutoPaso&&<Atras cerrar={()=>{}}/>}
-      <StreakOverlay active={streakAnim} streak={streakAnimN??(streak+1)} boColor={boColor} boEquipados={boEquipados} boNombre={boNombre}/>
-      <MissionsOverlay active={missionsAnim}/>
+      <StreakOverlay active={streakAnim} streak={streakAnimN??(streak+1)} logs={logs} profile={profile} lang={lang} boColor={boColor} boEquipados={boEquipados} boNombre={boNombre}
+        onFin={()=>{setStreakAnim(false);if(perfectoTrasRacha.current){perfectoTrasRacha.current=false;sfx("misiones");setMissionsAnim(true);}}}/>
+      <MissionsOverlay active={missionsAnim} lang={lang} boColor={boColor} boEquipados={boEquipados} onFin={()=>setMissionsAnim(false)}/>
       {floatItems.length>0&&<FloatReward items={floatItems}/>}
-      <LevelUpOverlay active={levelUpAnim} level={levelUpNum} reward={levelUpRew} patientName={profile?.name||""} streak={streak} lang={lang} onClose={()=>setLevelUpAnim(false)}/>
+      <LevelUpOverlay active={verNivel} level={levelUpNum} reward={levelUpRew} patientName={profile?.name||""} streak={streak} lang={lang} boColor={boColor} boEquipados={boEquipados} onClose={()=>setLevelUpAnim(false)}/>
       {rewardsOpen&&<RewardsModal onClose={()=>setRewardsOpen(false)} currentLevel={lv.l}/>}
       {/* ── Burbuja flotante desafíos ────────────────────────────────────── */}
       {/* ── Modal Desafíos Semanales ─────────────────────────────────────── */}
@@ -11495,7 +11338,7 @@ export function GBHApp(){
       })()}
 
       {showQuiz&&<React.Suspense fallback={null}><QuizModal onClose={()=>setShowQuiz(false)} onComplete={onQuizComplete} todayKey={toKey()} lang={lang} onGoHome={()=>{setShowQuiz(false);setTab("home");}}/></React.Suspense>}
-      {showChest&&<ChestOpenModal streak={streak} onClose={()=>setShowChest(false)} onCollect={onChestCollect} onGoHome={()=>{setShowChest(false);setTab("home");}}/>}
+      {showChest&&<ChestOpenModal streak={streak} bo={{color:boColor,equipados:boEquipados}} onClose={()=>setShowChest(false)} onCollect={onChestCollect} onGoHome={()=>{setShowChest(false);setTab("home");}}/>}
       {/* ── 🐑 Zona de juego + Personalización de Bo ── */}
       {/* ── Tour guiado con Bo (Fase B): spotlight sobre acciones reales ── */}
       {tutoPaso&&tutoPaso!=='B9_cierre'&&(()=>{
@@ -11666,7 +11509,7 @@ export function GBHApp(){
           </Card>
         </div>
       )}
-      {showWeekChest&&<ChestOpenModal streak={7} onClose={()=>setShowWeekChest(false)} onCollect={onWeekChestCollect} onGoHome={()=>{setShowWeekChest(false);setTab("home");}}/>}
+      {showWeekChest&&<ChestOpenModal streak={7} bo={{color:boColor,equipados:boEquipados}} onClose={()=>setShowWeekChest(false)} onCollect={onWeekChestCollect} onGoHome={()=>{setShowWeekChest(false);setTab("home");}}/>}
       {showRuleta&&<RuletaModal
         onClose={()=>{
           const todayKey=toKey();
@@ -11727,7 +11570,7 @@ export function GBHApp(){
         return(
           <div style={{
             position:"fixed",inset:0,zIndex:12000,
-            background:"rgba(0,0,0,0.88)",backdropFilter:"blur(8px)",
+            background:"rgba(0,0,0,0.9)",
             display:"flex",alignItems:"flex-end",justifyContent:"center",
             animation:"fadeIn 0.3s ease",
           }} onClick={()=>setShowInstallModal(false)}><Atras cerrar={()=>setShowInstallModal(false)}/>
@@ -11878,7 +11721,7 @@ export function GBHApp(){
         return(
           <div style={{background:"linear-gradient(135deg,#0D2E0D,#1A4A1A)",padding:"10px 14px",display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,borderBottom:`2px solid ${T.g3}`,animation:"slideDown 0.35s ease"}}>
             <div style={{display:"flex",alignItems:"center",gap:10,flex:1}}>
-              <div style={{width:38,height:38,borderRadius:11,background:`linear-gradient(135deg,${T.g1},${T.g2})`,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,fontSize:20,boxShadow:`0 3px 0 ${T.g3}`}}>🐑</div>
+              <img src="/icons/icon-96x96.png?v=20260824" alt="" width="38" height="38" style={{borderRadius:11,flexShrink:0,boxShadow:`0 3px 0 ${T.g3}`}}/>
               <div>
                 <div style={{fontSize:12,fontWeight:900,color:T.wh,fontFamily:"'Nunito',sans-serif",lineHeight:1.3}}>
                   {lang==='en'?'Install GBH on your phone':'Instalar GBH en tu móvil'}
@@ -11979,9 +11822,8 @@ export function GBHApp(){
                 r.t=setTimeout(()=>{
                   const n=r.n; r.n=0; r.t=null;
                   if(n>=3){ // triple toque: presume de racha (y sirve para VER la celebración)
-                    sfx("streakCelebration"); haptic("celebracion");
-                    setStreakAnimN(Math.max(1,streak)); setStreakAnim(true);
-                    setTimeout(()=>setStreakAnim(false),5000);
+                    sfx("racha",Math.max(1,streak)); haptic("celebracion");
+                    setStreakAnimN(Math.max(1,streak)); setStreakAnim("ver");
                   } else { sfx("tap"); setMetaAsk(true); }
                 },350);
               }} style={{cursor:"pointer"}}
@@ -12104,9 +11946,9 @@ export function GBHApp(){
            es decisión de la app (clave gbh:reducemotion), no del sistema. */
       `}</style>
             <div style={{position:"relative",width:"100%"}}>
-                            <div role="button" tabIndex={0} onClick={tocarBo} className={`sin-sel${boToque && !MOVIMIENTO_REDUCIDO() ? " bo-toque" : ""}`}
+                            <div role="button" tabIndex={0} onClick={tocarBo} className="sin-sel"
                    style={{cursor:"pointer",display:"flex",justifyContent:"center"}}>
-                <Sheep estado={boToque ? "feliz" : boEstado} equipados={boEquipados} color={boColor} size={200}/>
+                <Sheep estado={boToque ? "feliz" : boEstado} equipados={boEquipados} color={boColor} size={200} girable saluda toque={boToque}/>
               </div>
               {/* Nombre de Bo en un chip y, al lado, 🎯 Retos y 🎮 Juegos (6-oct-2026, PEND-2026-353).
                   Sustituye a los cuatro botones sueltos que rodeaban a Bo; el 🔊 vive ahora en «Tú». */}
@@ -12137,7 +11979,7 @@ export function GBHApp(){
           </div>
 
           <WeeklyXPGoal logs={logs} xp={xp}/>
-          <WeekPath logs={logs} onOpenChest={()=>{ sfx("chest"); setShowWeekChest(true); }}/>
+          <WeekPath logs={logs} onOpenChest={()=>{ sfx("cofre"); setShowWeekChest(true); }}/>
           {/* Tarjeta del lunes (espejo semanal): resumen lunes-domingo anterior.
               Se auto-oculta si no toca, si se descartó esta semana o si la
               semana pasada quedó en silencio. */}
@@ -13222,7 +13064,7 @@ export function GBHApp(){
           </div>
         )}
         {metaAsk&&!avisoNuevoPlan&&!avisoRegistro&&!avisoSupl&&!avisoTrial&&!hitoCard&&!avisoVictoria&&!avisoRacha&&(
-          <MetaRachaSelector streak={streak} metaActual={profile?.meta_racha||0} lang={lang}
+          <MetaRachaSelector streak={streak} metaActual={profile?.meta_racha||0} boColor={boColor} boEquipados={boEquipados} lang={lang}
             onElegir={elegirMeta} onCerrar={()=>{sfx("tap");setMetaAsk(false);}}/>
         )}
         {metaLograda&&!metaAsk&&!avisoNuevoPlan&&!avisoRegistro&&!avisoSupl&&!avisoTrial&&!hitoCard&&!avisoVictoria&&!avisoRacha&&(
@@ -13237,7 +13079,7 @@ export function GBHApp(){
         {caducoInicio&&!consejo&&<RenovarObjetivo datos={caducoInicio.datos} perfil={caducoInicio.perfil} entSabido={entrenosSabidos(profile.id)} lang={lang} bo={{equipados:boEquipados,color:boColor}}
           onListo={renovarCaduco} onNo={cerrarCaduco} onCalculadora={()=>{ cerrarCaduco(); setMedidasVista("peso"); irA("objetivo"); }}/>}
         {consejo&&<ConsejoBo consejo={consejo} lang={lang} bo={{equipados:boEquipados,color:boColor}} onIr={irDesdeConsejo} onCerrar={cerrarConsejo}/>}
-        {tab==="plan"&&<div data-tuto="plan-zona" style={{scrollMarginTop:56,paddingBottom:tutoPaso&&/^B[34]_/.test(tutoPaso)?200:0}}><React.Suspense fallback={<div style={{minHeight:240}}/>}><PlanTab onSupl={()=>setSuplAbierta(true)} profile={profile} lang={lang} hoyKey={hoyKey} setProfile={setProfile} savedRecipes={savedRecipes} setSavedRecipes={setSavedRecipes} descartadas={descartadas} setDescartadas={setDescartadas} showT={showT} sfx={sfx} t={t} setTab={irA} onMealRegistered={onMealRegistered} vistaInicial={planVista} onVistaConsumida={()=>setPlanVista(null)} onTutoEvent={tutoEvento}/></React.Suspense></div>}
+        {tab==="plan"&&<div data-tuto="plan-zona" style={{scrollMarginTop:56,paddingBottom:tutoPaso&&/^B[34]_/.test(tutoPaso)?200:0}}><React.Suspense fallback={<div style={{minHeight:240}}/>}><PlanTab bo={{equipados:boEquipados,color:boColor}} onSupl={()=>setSuplAbierta(true)} profile={profile} lang={lang} hoyKey={hoyKey} setProfile={setProfile} savedRecipes={savedRecipes} setSavedRecipes={setSavedRecipes} descartadas={descartadas} setDescartadas={setDescartadas} showT={showT} sfx={sfx} t={t} setTab={irA} onMealRegistered={onMealRegistered} vistaInicial={planVista} onVistaConsumida={()=>setPlanVista(null)} onTutoEvent={tutoEvento}/></React.Suspense></div>}
         {/* «Pregúntale a Bo» desde el bocadillo de Inicio (src/PreguntaBo.jsx). Las acciones
             solo abren pestañas que ya existen; la escritura va a bo_registro sin cola (sbDirect). */}
         {boInicio&&boActivo(profile)&&<PreguntaBo T={T} Sheep={Sheep} lang={lang} pid={profile?.id}
@@ -13476,7 +13318,7 @@ function TarjetaInvitarAmigo({profile,lang,sfx}){
   const [msgEd,setMsgEd]=React.useState(null);
   if(!profile?.referral_code) return null;
   const msgBase = lang==='en'
-    ? `I'm following my nutrition plan with GBH Nutrición 🌱 Sign up with my code ${profile.referral_code} and your first month of Premium is half price (€17.50): https://app.gbhnutricion.es/?from=ref`
+    ? `I'm following my nutrition plan with GBH Nutrition (Growth Builds Habits) 🌱 Sign up with my code ${profile.referral_code} and your first month of Premium is half price (€17.50): https://app.gbhnutricion.es/?from=ref`
     : `Estoy siguiendo mi plan de nutrición con GBH Nutrición 🌱 Regístrate con mi código ${profile.referral_code} y tu primer mes de Premium te sale a mitad de precio (17,50 €): https://app.gbhnutricion.es/?from=ref`;
   const compartir=async()=>{
     sfx&&sfx("tap");
@@ -13621,7 +13463,7 @@ function ConsultaTab({profile,lang,sfx,enTu=false}){
       </div>
       <div style={{fontSize:13.5,color:T.t2,lineHeight:1.7,maxWidth:300,fontFamily:"'DM Sans',sans-serif"}}>
         {lang==='en'
-          ? 'Direct consultation is part of GBH Nutrición’s one-to-one nutrition service, arranged directly with your nutritionist outside the app.'
+          ? 'Direct consultation is part of GBH Nutrition’s one-to-one nutrition service, arranged directly with your nutritionist outside the app.'
           : 'La consulta directa forma parte del servicio de nutrición 1:1 de GBH Nutrición, que se acuerda directamente con tu nutricionista, fuera de la app.'}
       </div>
       </>):(<>
@@ -15127,8 +14969,8 @@ function RewardsModal({onClose, currentLevel}){
   }
   const lv=currentLevel||1;
   return(
-    <div style={{position:"fixed",inset:0,zIndex:12000,background:"rgba(0,0,0,0.88)",
-      backdropFilter:"blur(6px)",display:"flex",flexDirection:"column",
+    <div style={{position:"fixed",inset:0,zIndex:12000,background:"rgba(0,0,0,0.9)",
+      display:"flex",flexDirection:"column",
       alignItems:"center",justifyContent:"flex-start",overflowY:"auto",padding:"calc(20px + env(safe-area-inset-top, 0px)) 0 40px"}}><Atras cerrar={onClose}/>
       <div style={{width:"100%",maxWidth:420,padding:"0 16px"}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
@@ -15257,7 +15099,7 @@ export function BotonCompartirReceta({rec,lang,sfx,style}){
     sfx&&sfx("tap");
     const url=`https://app.gbhnutricion.es/recetas/${rec.slug}`;
     const msg=lang==='en'
-      ?`${emojiPlato(rec.nombre,rec.tipo)} ${nomEn(rec.nombre)} — ${Math.round(rec.calorias)} kcal, ${Math.round(rec.proteinas_g)} g protein. Full recipe from my GBH Nutrición plan: ${url}`
+      ?`${emojiPlato(rec.nombre,rec.tipo)} ${nomEn(rec.nombre)} — ${Math.round(rec.calorias)} kcal, ${Math.round(rec.proteinas_g)} g protein. Full recipe from my GBH Nutrition plan: ${url}`
       :`${emojiPlato(rec.nombre,rec.tipo)} ${rec.nombre} — ${Math.round(rec.calorias)} kcal y ${Math.round(rec.proteinas_g)} g de proteína. Receta completa de mi plan de GBH Nutrición: ${url}`;
     try{ if(navigator.share){ await navigator.share({text:msg}); return; } }
     catch(e){ if(e?.name==="AbortError") return; }

@@ -1,7 +1,7 @@
 // ═══ SEMÁFORO DE DENSIDAD CALÓRICA · Bo de policía ═══════════════════════════
 // Pantalla que abre «Configura tu plan» (paciente estándar) para elegir la
 // densidad calórica de las recetas de su programación. Bo, vestido de policía
-// (accesorio `policia` de bo32.js, con el color del paciente), está junto a un
+// (accesorio `policia` de boBola.js, con el color del paciente), está junto a un
 // semáforo en píxel art con tres luces que son botones. Al tocar una, Bo
 // explica qué platos tendrá la programación; el botón de abajo la confirma y
 // devuelve al organizador con la elección hecha.

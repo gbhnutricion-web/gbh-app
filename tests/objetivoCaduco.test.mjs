@@ -80,3 +80,24 @@ test('no se acepta una meta por debajo de un peso sano', () => {
   assert.equal(metaNoVale(700, perf(), 70), 'rango');
   assert.ok(haLlegado(78, 85, 78)); assert.ok(!haLlegado(85, 85, 85)); assert.ok(haLlegado(60, 55, 60));
 });
+test('con plazo elegido se respeta su fecha, con un repaso cada 90 días', () => {
+  const c = { plazo_dias: 270 };
+  assert.equal(m(60, { c }), null);
+  assert.equal(m(89, { c }), null);
+  const r = m(90, { c });                       // sin pesaje reciente: repaso
+  assert.equal(r.motivo, 'plazo'); assert.equal(r.plazo, 270); assert.equal(r.resto, 180);
+  const fin = m(270, { c });
+  assert.equal(fin.motivo, 'plazo'); assert.equal(fin.resto, null);
+  assert.equal(m(30, { c: { plazo_dias: 30 } }).motivo, 'plazo');
+  assert.equal(m(29, { c: { plazo_dias: 30 } }), null);
+});
+test('repaso a los 90 días con su peso movido: se conserva lo que le queda', () => {
+  const r = m(95, { c: { plazo_dias: 270 }, w: pes([1, 81], [4, 81], [8, 81.2]) });
+  assert.equal(r.motivo, 'peso_movido'); assert.equal(r.resto, 175);
+});
+test('se pregunta el plazo solo si hace falta', () => {
+  const b = { perfil: perf(), peso: 85, meta: 78, ent: 3, desde: 85 };
+  assert.equal(pasoSiguiente({ ...b, plazo: '' }), 'plazo');
+  assert.notEqual(pasoSiguiente({ ...b, plazo: 180 }), 'plazo');
+  assert.notEqual(pasoSiguiente({ ...b, meta: 85, plazo: '' }), 'plazo');
+});

@@ -57,7 +57,7 @@ const TEXTOS = {
   // Misiones, ruleta y cofres
   "¡Día Perfecto!": "Perfect day!", "Todas las misiones completadas": "All missions completed",
   "🎰 Ruleta diaria": "🎰 Daily wheel", "🎰 ¡Girar ya!": "🎰 Spin now!", "⏳ Girando…": "⏳ Spinning…", "¡Has ganado!": "You won!", "¡Recoger!": "Collect!",
-  "GBH NUTRICIÓN · RULETA DIARIA": "GBH NUTRICIÓN · DAILY WHEEL",
+  "GBH NUTRICIÓN · RULETA DIARIA": "GBH NUTRITION · DAILY WHEEL",
   "Cofre de Oro": "Gold chest", "Cofre de Plata": "Silver chest", "Cofre de Bronce": "Bronze chest",
   "¡{c} listo!": "{c} ready!", "¡Ábrelo! 🎉": "Open it! 🎉", "# día para abrirlo": "# day to go", "# días para abrirlo": "# days to go",
   "Racha #/# días": "Streak #/# days", "🎁 ¡Abrir {c}!": "🎁 Open {c}!", "⚡ ¡Doble XP!": "⚡ Double XP!", "💎 ¡Doble gemas!": "💎 Double gems!",

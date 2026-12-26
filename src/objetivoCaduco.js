@@ -1,19 +1,21 @@
 // ─── ¿Se ha quedado viejo su objetivo? (24-dic-2026, por orden de Alejandro) ───
-// Un objetivo se calcula para llegar a la meta en 90 días. Después, o si algo cambia por el camino, las
+// Un objetivo se calcula para llegar a la meta en un plazo (el que eligió; 90 días si es antiguo). Después, o si algo cambia por el camino, las
 // calorías ya no son las suyas y nadie se lo decía. Aquí solo se decide SI toca, POR QUÉ y qué kcal salen;
 // sin React y sin red (tests/objetivoCaduco.test.mjs). La pantalla está en RenovarObjetivo.jsx.
 //
 //   meta_cambiada  cambió la meta en su perfil y las calorías siguen hechas para la antigua
 //   meta_lograda   ha llegado: toca mantenerse o ponerse otra meta
-//   plazo          han pasado los 3 meses para los que se calculó
+//   plazo          ha pasado el tiempo para el que se calculó
 //   peso_movido    (solo gratis) su peso se ha ido lejos de lo previsto; el Estándar ya tiene AvisoPeso
 //
 // Nunca al premium (sus calorías las pone Alejandro) ni a quien las tiene cambiadas a mano.
 import { diasEntre } from "./motorCiclo.js";
 import { ANTIGUEDAD_DIAS, IMC_MIN, MEDIA_DIAS, PASO, fechaLocal, lineaObjetivo, pesoEsperado } from "./ajustePeso.js";
 import { ACT_LABELS, AGE_LABELS, calcularKcal } from "./calculoKcal.js";
+import { PLAZO_ANTIGUO, pidePlazo, plazoValido } from "./plazoObjetivo.js";
 
-export const PLAZO_DIAS = 90;            // el mismo plazo que usa calcularKcal
+export const PLAZO_DIAS = PLAZO_ANTIGUO; // el de los cálculos sin plazo elegido
+export const RESTO_MIN_DIAS = 30;        // al rehacerlo a mitad, lo mínimo que se deja por delante
 export const PLAZO_MANTENER_DIAS = 180;  // en mantenimiento, si el peso no se ha movido
 export const MOVIDO_KG = 2;
 export const MOVIDO_PCT = 2.5;
@@ -52,7 +54,7 @@ export const faltaDato = (perfil) =>
 /**
  *   perfil   {plan, target_kcal, goal_weight, sex, height_cm, age_range, activity, ciclo_retencion}
  *   calculo  la última fila de calorie_targets · ajustes: sus filas de ajustes_kcal_estandar
- * null si no toca nada, o {motivo, clave, dias, metaPerfil, metaCalculo, pesoCalculo, peso, mantiene, kcal, base}
+ * null si no toca nada, o {motivo, clave, dias, metaPerfil, metaCalculo, pesoCalculo, peso, mantiene, kcal, base, plazo, resto}
  *   peso = el de ahora, o null si el último pesaje es viejo (entonces hay que preguntarlo)
  */
 export function objetivoCaduco({ perfil, calculo, pesajes, ajustes }, ahora = new Date()) {
@@ -74,17 +76,25 @@ export function objetivoCaduco({ perfil, calculo, pesajes, ajustes }, ahora = ne
   const real = rec.length ? rec.reduce((s, p) => s + p.kg, 0) / rec.length : null;
   const peso = reciente ? ult.kg : dias <= ANTIGUEDAD_DIAS ? pesoCalc : null;
   const mantiene = metaC == null || Math.abs(metaC - pesoCalc) <= 0.1;
-  const dar = (motivo) => ({ motivo, clave: inicio, dias, metaPerfil: metaP, metaCalculo: metaC, pesoCalculo: pesoCalc, peso, mantiene, kcal, base });
+  // El plazo que eligió (null en los cálculos antiguos) y lo que le queda de él.
+  const plazo = mantiene ? null : plazoValido(calculo.plazo_dias), resto = plazo && dias < plazo ? Math.max(RESTO_MIN_DIAS, plazo - dias) : null;
+  const dar = (motivo) => ({ motivo, clave: inicio, dias, metaPerfil: metaP, metaCalculo: metaC, pesoCalculo: pesoCalc, peso, mantiene, kcal, base, plazo, resto });
 
   if (metaP != null && (metaC == null ? Math.abs(metaP - pesoCalc) > 0.5 : Math.abs(metaP - metaC) > 0.5)) return dar("meta_cambiada");
   // Con el último pesaje Y la media de los últimos días: un día suelto no es haber llegado.
   if (!mantiene && Math.abs(base - tdee) > PASO && real != null && haLlegado(real, pesoCalc, metaC) && haLlegado(ult.kg, pesoCalc, metaC)) return dar("meta_lograda");
-  if (dias >= PLAZO_MANTENER_DIAS || (dias >= PLAZO_DIAS && (!mantiene || (real != null && Math.abs(real - pesoCalc) >= MOVIDO_KG)))) return dar("plazo");
+  if (plazo) {
+    if (dias >= plazo) return dar("plazo");
+    // Un plan de 9 meses también se repasa cada 3: con otro peso, las calorías ya son otras.
+    if (dias >= PLAZO_DIAS && real == null) return dar("plazo");
+    if (dias >= PLAZO_DIAS && Math.abs(real - pesoCalc) >= MOVIDO_KG) return dar("peso_movido");
+  }
+  else if (dias >= PLAZO_MANTENER_DIAS || (dias >= PLAZO_DIAS && (!mantiene || (real != null && Math.abs(real - pesoCalc) >= MOVIDO_KG)))) return dar("plazo");
   if (perfil.plan !== "standard" && dias >= MOVIDO_DESDE_DIAS && real != null) {
     const linea = lineaObjetivo(calculo, perfil);
     if (linea) {
       const esp = pesoEsperado(linea, ult.f);
-      const nuevo = calcularKcal({ sexo: perfil.sex, altura: perfil.height_cm, peso: real, edadIdx: AGE_LABELS.indexOf(perfil.age_range), actIdx: ACT_LABELS.indexOf(perfil.activity), objetivo: metaP });
+      const nuevo = calcularKcal({ sexo: perfil.sex, altura: perfil.height_cm, peso: real, edadIdx: AGE_LABELS.indexOf(perfil.age_range), actIdx: ACT_LABELS.indexOf(perfil.activity), objetivo: metaP, plazoDias: resto });
       if (Math.abs(real - esp) >= Math.max(MOVIDO_KG, (esp * MOVIDO_PCT) / 100) && nuevo && Math.abs(nuevo.target - kcal) >= MOVIDO_KCAL) return dar("peso_movido");
     }
   }
@@ -109,13 +119,14 @@ export function claveVisto(d, vistos) {
   return pre + (Object.keys(vistos || {}).filter((k) => k.startsWith(pre)).length + 1);
 }
 
-/** Primer paso que falta: "calculadora" | "peso" | "meta" | "ent" | "resultado". */
-export function pasoSiguiente({ perfil, peso, meta, ent, desde }) {
+/** Primer paso que falta: "calculadora" | "peso" | "meta" | "ent" | "plazo" | "resultado". Sin `plazo` (undefined) no se pregunta. */
+export function pasoSiguiente({ perfil, peso, meta, ent, desde, plazo }) {
   if (faltaDato(perfil)) return "calculadora";
   if (!(peso > 0)) return "peso";
   const min = pesoMinimoSano(perfil.height_cm);
   if (!(meta > 0) || (min && meta < min && meta < peso) || (desde != null && haLlegado(peso, desde, meta))) return "meta";
   if (ent === "" || ent == null) return "ent";
+  if (plazo !== undefined && !plazoValido(plazo) && pidePlazo(peso, meta)) return "plazo";
   return "resultado";
 }
 

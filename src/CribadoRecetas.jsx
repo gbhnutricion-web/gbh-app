@@ -97,7 +97,7 @@ export function CribadoRecetas({ recetas, cat, lang, T, renderCard, conToma = fa
       {panelFuera && (
         <button data-cr="mini" onClick={volverAlPanel} style={{
           position: "absolute", left: 0, right: 0, top: 0, padding: "9px 14px", borderRadius: 14,
-          background: "rgba(11,26,17,0.92)", backdropFilter: "blur(6px)", border: `1.5px solid ${rgba(color, 0.6)}`,
+          background: "rgba(11,26,17,0.95)", border: `1.5px solid ${rgba(color, 0.6)}`,
           color: T.wh, fontSize: 12, fontWeight: 800, fontFamily: "'Nunito',sans-serif", cursor: "pointer",
           display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, boxShadow: "0 6px 18px rgba(0,0,0,0.35)" }}>
           <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>🎯 {resumen} · <b style={{ color }}>{lista.length}</b></span>

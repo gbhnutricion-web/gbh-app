@@ -2,9 +2,11 @@
 // Sacado de App.jsx el 10-nov-2026 (MAESTRO-2026-1234) TAL CUAL, para cargarlo aparte: App.jsx lo
 // importa con React.lazy y lo precarga tras pintar. Lo que usaba del módulo de App llega por import.
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { SPR, U, sprite, bloque, suelo as dibujarSuelo, matas } from "./juego32";
+import { cargaDibujos, creaFondos, ficha, pon, redondo } from "./juegoVec.js";
+import { pintaBo } from "./boImagen.js";
+import { pausaBos } from "./BoVivo.jsx";
 import { tx } from "./textosJuegoEn";
-import { CORONA, CORONA_PAL, T, alpha, buildPixels, buildPixelsEstado, jfx, sbReq } from "./App.jsx";
+import { T, alpha, boJuego, jfx, sbReq } from "./App.jsx";
 
 export default function JuegoOveja({ color, equipados, nombre, onSalir, partidasProp, onPagarYJugar, arrancarRef,
   puntosHoy = 0, puntosSemana = 0, onFinPartida, perfilId = null,
@@ -74,12 +76,13 @@ export default function JuegoOveja({ color, equipados, nombre, onSalir, partidas
       cv.height = Math.max(1, Math.round((r.height || H) * dpr));
     };
     ajustarBuffer();
-    const px = buildPixels(color, equipados);
-    const pxFeliz = buildPixelsEstado(color, equipados, "feliz");
-    const pxTriste = buildPixelsEstado(color, equipados, "triste");
-    // pintarBo del brief: tramos [x, y, ancho, hex] a cualquier escala y posición
-    const pintarTramos = (tr, x, y, esc) => tr.forEach(([tx2, ty2, tw, c]) =>
-      { ctx.fillStyle = c; ctx.fillRect(x + tx2 * esc, y + ty2 * esc, tw * esc + 0.5, esc + 0.5); });
+    // Todo se dibuja una vez, a la resolución de este lienzo, y en cada cuadro solo se copia
+    const ESC = cv.width / W;
+    const D = cargaDibujos(ESC);
+    const fondo = creaFondos(W, H, suelo);
+    const bo = {};
+    ["corre1", "corre2", "salta", "caida"].forEach(k => { bo[k] = boJuego(color, equipados, k === "caida" ? "triste" : k, SH, ESC); });
+    ["feliz", "triste"].forEach(k => { bo[k] = boJuego(color, equipados, k, 64, ESC); });
 
     // ── Temas de juego: el consumible transforma el modo completo ──
     const TEMAS = {
@@ -249,7 +252,7 @@ export default function JuegoOveja({ color, equipados, nombre, onSalir, partidas
     // puntos a nadie. El botín de partida sí cuenta, así que se sigue jugando
     // por puntos y nadie se queda encerrado en el tapete tras gastar el diamante.
     const RIVAL_BOT = { id: null, bot: true, usuario: "Bo", oveja: "entrenador", pts: 0,
-      px: buildPixels("verde", []), pxTriste: buildPixelsEstado("verde", [], "triste") };
+      px: boJuego("verde", [], "feliz", 64, ESC), pxTriste: boJuego("verde", [], "triste", 64, ESC) };
     // ── Duelo: rivales reales del ranking semanal (top 1, top 2 y el rebaño) ──
     // Plazo para las lecturas del tapete: si la red se queda colgada (móvil con
     // cobertura a medias), el duelo no puede quedarse en «Buscando al rebaño…»
@@ -268,8 +271,8 @@ export default function JuegoOveja({ color, equipados, nombre, onSalir, partidas
           const p = pMap[r.profile_id]; if (!p) return null;
           return { id: p.id, usuario: (p.name || "Paciente").split(" ")[0], oveja: p.bo_nombre || "Bo",
             pts: r.puntos_semana || 0,
-            px: buildPixels(p.bo_color, p.bo_equipados),
-            pxTriste: buildPixelsEstado(p.bo_color, p.bo_equipados, "triste") };
+            px: boJuego(p.bo_color, p.bo_equipados, "feliz", 64, ESC),
+            pxTriste: boJuego(p.bo_color, p.bo_equipados, "triste", 64, ESC) };
         }).filter(Boolean);
         if (st.duelo) { st.duelo.rivales = rivales; st.duelo.cargando = false; }
       } catch { if (st.duelo) { st.duelo.rivales = []; st.duelo.cargando = false; } }
@@ -842,137 +845,89 @@ export default function JuegoOveja({ color, equipados, nombre, onSalir, partidas
       // ── dibujo del fondo ──
       if (tema.familia === "plataformas") {
         // Interior de banco: pared de piedra + relieves de billetes 💶
-        ctx.fillStyle = "#4A4E58"; ctx.fillRect(0, 0, W, H);
-        // sillería de piedra (ladrillos grandes desfasados) con scroll lento
-        const off = (performance.now() / 22) % 96;
-        ctx.strokeStyle = "rgba(0,0,0,0.22)"; ctx.lineWidth = 2;
-        for (let ry = 0; ry < suelo; ry += 44) {
-          const fila = Math.floor(ry / 44);
-          ctx.beginPath(); ctx.moveTo(0, ry); ctx.lineTo(W, ry); ctx.stroke();
-          for (let rx = -off + (fila % 2 ? 48 : 0); rx < W; rx += 96) {
-            ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx, ry + 44); ctx.stroke();
-          }
-        }
-        // sombreado suave de piedra
-        ctx.fillStyle = "rgba(255,255,255,0.03)";
-        for (let ry = 4; ry < suelo; ry += 44) ctx.fillRect(0, ry, W, 3);
+        ctx.drawImage(fondo(st.modo, tema, cv.width, cv.height), 0, 0, W, H);
+        // Sillares sueltos que avanzan despacio
+        const off = (performance.now() / 22) % 192;
+        ctx.fillStyle = "rgba(255,255,255,0.05)";
+        for (let ry = 14, f2 = 0; ry < suelo; ry += 58, f2++)
+          for (let rx = -off - 96 + (f2 % 2) * 96; rx < W; rx += 192) { redondo(ctx, rx, ry, 84, 42, 9); ctx.fill(); }
         // Columnas de piedra en paralaje (sensación de avance)
         const colOff = (performance.now() / 9) % 200;
         for (let cxx = -colOff; cxx < W + 60; cxx += 200) {
-          ctx.fillStyle = "rgba(0,0,0,0.20)"; ctx.fillRect(cxx, 0, 30, suelo);
-          ctx.fillStyle = "rgba(255,255,255,0.05)"; ctx.fillRect(cxx + 3, 0, 5, suelo);
-          ctx.fillStyle = "rgba(0,0,0,0.28)";
-          ctx.fillRect(cxx - 5, 0, 40, 12);            // capitel
-          ctx.fillRect(cxx - 5, suelo - 12, 40, 12);   // base
+          ctx.fillStyle = "#6C78A6"; ctx.fillRect(cxx, 0, 30, suelo);
+          ctx.fillStyle = "#8793C2"; ctx.fillRect(cxx + 5, 0, 6, suelo);
+          ctx.fillStyle = "#56618C"; redondo(ctx, cxx - 6, -8, 42, 26, 8); ctx.fill();
+          redondo(ctx, cxx - 6, suelo - 18, 42, 26, 8); ctx.fill();
         }
       } else if (tema.familia === "vuelo") {
-        // Cielo diurno con dos capas de nubes (las lejanas, más pálidas y lentas)
-        const g = ctx.createLinearGradient(0, 0, 0, H);
-        g.addColorStop(0, tema.cielo); g.addColorStop(0.62, "#BFE3F0"); g.addColorStop(1, tema.cieloBottom);
-        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-        ctx.fillStyle = "rgba(255,255,255,0.30)";
-        st.nubes.forEach(n => { ctx.fillRect((n.x * 0.6 + 60) % (W + 40) - 20, n.y + 230, 40, 9); });
-        ctx.fillStyle = tema.nubeColor;
-        st.nubes.forEach(n => { ctx.fillRect(n.x, n.y, 58, 12); ctx.fillRect(n.x + 12, n.y - 8, 30, 10); });
+        // Cielo con dos capas de nubes (las lejanas, más pálidas y lentas)
+        ctx.drawImage(fondo(st.modo, tema, cv.width, cv.height), 0, 0, W, H);
+        st.nubes.forEach(n => pon(ctx, D.nubeLejos, (n.x * 0.6 + 60) % (W + 40) - 20, n.y + 222));
+        st.nubes.forEach(n => pon(ctx, D.nubeDia, n.x - 6, n.y - 18));
       } else if (tema.familia === "shooter") {
         // Guarida del jefe: cueva oscura con antorchas parpadeantes
-        const g = ctx.createLinearGradient(0, 0, 0, H);
-        g.addColorStop(0, tema.cielo); g.addColorStop(1, tema.cieloBottom);
-        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-        ctx.fillStyle = "rgba(0,0,0,0.25)";
-        for (let rx = 0; rx < W; rx += 60) {
-          ctx.beginPath(); ctx.arc(rx + 30, 0, 34 + (rx % 3) * 8, 0, 7); ctx.fill();
-        }
+        ctx.drawImage(fondo(st.modo, tema, cv.width, cv.height), 0, 0, W, H);
         [W * 0.22, W * 0.62].forEach((tx, ti) => {
-          ctx.fillStyle = "#5A4630"; ctx.fillRect(tx - 4, 96, 8, 34);
-          const fl = 10 + Math.abs(Math.sin(performance.now() / 130 + ti * 2)) * 7;
-          const fg = ctx.createRadialGradient(tx, 90, 2, tx, 90, fl + 12);
-          fg.addColorStop(0, "rgba(255,200,90,0.85)"); fg.addColorStop(1, "rgba(255,140,40,0)");
-          ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(tx, 90, fl + 12, 0, 7); ctx.fill();
-          ctx.fillStyle = "#FFB030"; ctx.beginPath(); ctx.ellipse(tx, 90, 7, fl, 0, 0, 7); ctx.fill();
-          ctx.fillStyle = "#FFE080"; ctx.beginPath(); ctx.ellipse(tx, 92, 3.5, fl * 0.55, 0, 0, 7); ctx.fill();
+          const fl = 13 + Math.abs(Math.sin(performance.now() / 130 + ti * 2)) * 6;
+          ctx.fillStyle = "#FF8A2B"; ctx.beginPath(); ctx.moveTo(tx, 100 - fl * 2.1);
+          ctx.quadraticCurveTo(tx + 14, 88, tx + 8, 97); ctx.quadraticCurveTo(tx, 104, tx - 8, 97); ctx.quadraticCurveTo(tx - 14, 88, tx, 100 - fl * 2.1); ctx.fill();
+          ctx.fillStyle = "#FFD85A"; ctx.beginPath(); ctx.ellipse(tx, 94, 4, fl * 0.45, 0, 0, 7); ctx.fill();
         });
         // Ascuas que flotan en la penumbra
         ctx.fillStyle = "rgba(255,150,60,0.5)";
         for (let e = 0; e < 6; e++) {
           const ey = H - ((performance.now() / 24 + e * 141) % (H + 30));
           const ex = (e * 67 + 30) % W + Math.sin(performance.now() / 300 + e) * 8;
-          ctx.fillRect(ex, ey, 3, 3);
+          ctx.beginPath(); ctx.arc(ex, ey, 2, 0, 7); ctx.fill();
         }
       } else if (tema.familia === "duelo") {
-        // Penumbra violeta arriba (rival) que cae al verde del tapete (tú)
-        const gd = ctx.createLinearGradient(0, 0, 0, H);
-        gd.addColorStop(0, tema.cielo); gd.addColorStop(0.5, "#2A2440"); gd.addColorStop(1, tema.cieloBottom);
-        ctx.fillStyle = gd; ctx.fillRect(0, 0, W, H);
+        ctx.drawImage(fondo(st.modo, tema, cv.width, cv.height), 0, 0, W, H);
       } else {
-        // Atardecer del runner
-        const g = ctx.createLinearGradient(0, 0, 0, suelo);
-        g.addColorStop(0, tema.cielo); g.addColorStop(1, tema.cieloBottom || tema.cielo);
-        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-        if (tema.sol) {
-          ctx.fillStyle = tema.sol;
-          ctx.beginPath(); ctx.arc(W * 0.5, suelo - 20, 46, 0, 7); ctx.fill();
-        }
-        // Colinas en silueta: profundidad contra el atardecer
-        ctx.fillStyle = "rgba(30,15,38,0.45)";
-        ctx.beginPath(); ctx.ellipse(W * 0.22, suelo + 26, 190, 66, 0, Math.PI, 0); ctx.fill();
-        ctx.fillStyle = "rgba(24,12,30,0.55)";
-        ctx.beginPath(); ctx.ellipse(W * 0.82, suelo + 30, 210, 78, 0, Math.PI, 0); ctx.fill();
-        ctx.fillStyle = tema.nubeColor;
-        st.nubes.forEach(n => { ctx.fillRect(n.x, n.y, 44, 12); ctx.fillRect(n.x + 9, n.y - 8, 26, 10); });
+        // Atardecer del runner, con sol, colinas y pradera
+        ctx.drawImage(fondo(st.modo, tema, cv.width, cv.height), 0, 0, W, H);
+        st.nubes.forEach(n => pon(ctx, D.nubeNoche, n.x - 6, n.y - 14));
       }
 
       if (tema.familia === "plataformas") {
         // ── Bloques de suelo macizos (cemento) a distintos niveles, con caras laterales ──
         (st.suelos || []).forEach(s => {
-          // bloque() ya hace a mano lo que hacían los cinco fillRect: contorno, luz y sombra
-          bloque(ctx, s.x, s.top, s.w, H - s.top, "#8E9299");
-          // junta de cemento en rejilla
-          ctx.fillStyle = "rgba(0,0,0,0.14)";
-          for (let bx = s.x + 34; bx < s.x + s.w - 4; bx += 34) ctx.fillRect(bx, s.top + 10, 2, H - s.top - 10);
-          for (let byy = s.top + 30; byy < H; byy += 30) ctx.fillRect(s.x + 3, byy, s.w - 6, 2);
+          ctx.fillStyle = "#7C89B8"; redondo(ctx, s.x, s.top, s.w, H - s.top + 20, 14); ctx.fill();
+          ctx.fillStyle = "#C3CCEC"; redondo(ctx, s.x, s.top, s.w, 13, 7); ctx.fill();
+          ctx.fillStyle = "rgba(40,48,86,0.20)";
+          for (let byy = s.top + 28, f3 = 0; byy < H; byy += 32, f3++)
+            for (let bx = s.x + 12 + (f3 % 2) * 26; bx < s.x + s.w - 34; bx += 56) { redondo(ctx, bx, byy, 32, 14, 5); ctx.fill(); }
         });
         // ── Monedas: el € va dibujado en el sprite, ya no depende de la fuente del móvil ──
         (st.monedas || []).forEach(m => {
           if (m.cogida) return;
-          sprite(ctx, SPR.moneda, m.x - 2, m.y - 2, 2.4);
+          pon(ctx, D.moneda, m.x - 2, m.y - 2);
         });
       } else if (tema.familia === "vuelo") {
         // Cielo abierto: el vuelo no tiene suelo que pintar
       } else if (tema.familia === "shooter") {
         // ── Suelo de la guarida ──
-        ctx.fillStyle = "#241A2E"; ctx.fillRect(0, suelo + 3, W, H - suelo);
-        ctx.fillStyle = tema.suelo; ctx.fillRect(0, suelo, W, 5);
         ctx.fillStyle = tema.hierba;
-        for (let gx = (performance.now() / 7) % 44; gx < W; gx += 44) ctx.fillRect(gx, suelo + 10, 4, 4);
+        for (let gx = (performance.now() / 7) % 44; gx < W; gx += 44) { redondo(ctx, gx, suelo + 16, 14, 4, 2); ctx.fill(); }
       } else if (tema.familia !== "duelo") {
         // ── Suelo pradera continuo (runner), con canto iluminado ──
-        dibujarSuelo(ctx, suelo, W, H - suelo, tema.suelo);
-        matas(ctx, suelo + U * 2, W, tema.hierba, performance.now() / 5);
+        for (let gx = -((performance.now() / 5) % 62); gx < W; gx += 62) pon(ctx, D.mata, gx, suelo - 9);
       }
       const aleteo = Math.floor(performance.now() / 140) % 2 === 0;
       st.vallas.forEach(v => {
         if (v.tipo === "aguila" || v.tipo === "cuervo") {
           // Dos fotogramas de verdad: el aleteo lo marca `aleteo` (140 ms), igual que antes
-          const s = SPR[(v.tipo === "cuervo" ? "cuervo" : "aguila") + (aleteo ? "Sube" : "Baja")];
-          sprite(ctx, s, v.x - 1, v.y - 3, 2.4);
+          pon(ctx, D[(v.tipo === "cuervo" ? "cuervo" : "aguila") + (aleteo ? "Sube" : "Baja")], v.x - 1, v.y - 3);
         } else if (v.tipo === "lobo") {
-          // Mismo sprite que el Rey Lobo, anclado al suelo y escalado con la altura.
-          // El hitbox mide 20 px: a proporción, la cabeza llegaba a ser 3,5 veces más
-          // ancha y engañaba al saltar. Se estrecha (ESTRECHO) y se centra en el hitbox.
-          const ch = v.h, ESTRECHO = 0.85, escL = ch / SPR.lobo.h;   // por debajo de 0,8 el pixel-art se deforma
-          ctx.save();
-          ctx.translate(v.x + v.w / 2, suelo - ch);
-          ctx.scale(ESTRECHO, 1);
-          sprite(ctx, SPR.lobo, -SPR.lobo.w * escL / 2, 0, escL);
-          ctx.restore();
+          // Cabeza estrechada y centrada en el hitbox (20 px): a proporción engañaba al saltar.
+          const ch = v.h, an = ch * 26 / 24 * 0.85;
+          pon(ctx, D.lobo, v.x + v.w / 2 - an / 2, suelo - ch, an, ch);
         } else {
           // Valla de madera con canto y sombra
           const yv = suelo - v.h;
-          bloque(ctx, v.x, yv, U * 3, v.h, "#8B5A2B");
-          bloque(ctx, v.x + v.w - U * 3, yv, U * 3, v.h, "#8B5A2B");
-          bloque(ctx, v.x - U * 2, yv + U * 2, v.w + U * 4, U * 2.4, "#A9713B");
-          bloque(ctx, v.x - U * 2, yv + v.h / 2, v.w + U * 4, U * 2.4, "#A9713B");
+          ficha(ctx, v.x, yv, 8, v.h, "#A9713B", "#8B5A2B", 4, 0);
+          ficha(ctx, v.x + v.w - 8, yv, 8, v.h, "#A9713B", "#8B5A2B", 4, 0);
+          ficha(ctx, v.x - 5, yv + 5, v.w + 10, 9, "#D2965A", "#8B5A2B", 4, 2);
+          ficha(ctx, v.x - 5, yv + v.h / 2, v.w + 10, 9, "#D2965A", "#8B5A2B", 4, 2);
         }
       });
       // ── Entidades de los juegos nuevos ──
@@ -980,26 +935,17 @@ export default function JuegoOveja({ color, equipados, nombre, onSalir, partidas
         // La mitad TRASERA del anillo va detrás del avión; la delantera se pinta tras
         // la oveja. Los cuervos ya NO se pintan aquí: iban por debajo de la mitad
         // baja del anillo y el oro los tapaba justo al entrar (ver capa de delante).
-        (st.anillos || []).filter(a => !a.ok).forEach(a => sprite(ctx, SPR.anilloAlto, a.x, a.y, 4.4));
+        (st.anillos || []).filter(a => !a.ok).forEach(a => pon(ctx, D.anilloAlto, a.x, a.y));
       }
       if (tema.familia === "shooter") {
         if (st.jefe) {
           // jx = jefeX: el dibujo se alinea con el hitbox de las balas (antes iba 26 px a la izquierda)
           const jx = W - 104, jy = st.jefeYDraw || H * 0.30;
-          // Rey Lobo: el MISMO sprite que los lobos pequeños, a lo grande, para que no desentonen.
-          // Escala 4 exacta: el dibujo ocupa jx-2..jx+86 y jy-10..jy+86, o sea el hitbox
-          // completo, y las orejas suben hasta la base de la corona.
-          sprite(ctx, SPR.lobo, jx - 10, jy - 10, 4);
-          if (st.jefe.herido > 0) { ctx.fillStyle = "rgba(200,60,60,0.35)"; ctx.fillRect(jx - 2, jy - 10, 88, 96); }
-          // La corona, la barra de vida y el brillo de la boca son estado de juego, no textura
-          // Corona: 13x7 en la rejilla del sprite, centrada entre las orejas (grid x7..x19)
-          CORONA.forEach(([cx, cy, cw, cc]) => {
-            ctx.fillStyle = CORONA_PAL[cc];
-            ctx.fillRect(jx - 10 + (cx + 7) * 4, jy - 10 + (cy - 2) * 4, cw * 4, 4);
-          });
-          ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(jx - 2, jy - 36, 88, 10);
-          ctx.fillStyle = T.red; ctx.fillRect(jx, jy - 34, 84, 6);
-          ctx.fillStyle = T.g1; ctx.fillRect(jx, jy - 34, 84 * (st.jefe.hp / st.jefe.max), 6);
+          // Rey Lobo: mismo sitio y tamaño que su hitbox; la corona sobresale por arriba
+          pon(ctx, st.jefe.herido > 0 ? D.reyHerido : D.rey, jx - 10, jy - 22);
+          ctx.fillStyle = "rgba(0,0,0,0.45)"; redondo(ctx, jx - 3, jy - 42, 90, 13, 6.5); ctx.fill();
+          ctx.fillStyle = T.red; redondo(ctx, jx, jy - 39, 84, 7, 3.5); ctx.fill();
+          if (st.jefe.hp > 0) { ctx.fillStyle = T.g1; redondo(ctx, jx, jy - 39, 84 * (st.jefe.hp / st.jefe.max), 7, 3.5); ctx.fill(); }
           // Aviso de disparo: brillo naranja creciente en la boca
           if (st.jefeCarga > 0) {
             const cr2 = 5 + st.jefeCarga * 11;
@@ -1026,19 +972,20 @@ export default function JuegoOveja({ color, equipados, nombre, onSalir, partidas
         const d = st.duelo || { fase: "tapete", cargando: true, flot: [], psYo: 300, psRiv: 300, golpeYo: 0, golpeRiv: 0 };
         const XS = [26, 126, 226], CW = 88, CH = 116;
         const ICONO_CARTA = { A: "⚔️", D: "🛡️", P: "🍎" };
-        const COLOR_CARTA = { A: "#C43A32", D: "#2E6FB0", P: "#2D9B5A" };
-        const ovejitaOro = (cx2, cy2) => {   // dorso: la oveja en oro de marca #C9A227
-          ctx.fillStyle = "#C9A227";
-          ctx.fillRect(cx2 - 14, cy2 - 4, 24, 12); ctx.fillRect(cx2 - 10, cy2 - 10, 18, 7);
-          ctx.fillRect(cx2 + 8, cy2 - 9, 9, 10); ctx.fillRect(cx2 - 10, cy2 + 8, 3, 6); ctx.fillRect(cx2 + 1, cy2 + 8, 3, 6);
-          ctx.fillStyle = "#7A5E10"; ctx.fillRect(cx2 + 13, cy2 - 7, 2, 2);
+        const CANTO_CARTA = { A: "#A52F33", D: "#1F6FA8", P: "#1F7A45" };
+        const COLOR_CARTA = { A: "#E5555A", D: "#3E9BDC", P: "#3DB06B" };
+        const cartaDorso = (x, y, w, h) => {
+          ficha(ctx, x, y, w, h, "#2D9B5A", "#1B6B3A", 12, 5);
+          ctx.strokeStyle = "rgba(255,255,255,0.28)"; ctx.lineWidth = 2;
+          if (w > 24) { redondo(ctx, x + 7, y + 7, w - 14, h - 19, 8); ctx.stroke(); }
+          const l = Math.min(54, w - 12);   // Bo en el dorso, sin letras: al girar la carta se estrecha con ella
+          if (l > 8 && RIVAL_BOT.px.c) ctx.drawImage(RIVAL_BOT.px.c, x + (w - l) / 2, y + h / 2 - 32, l, 56);
         };
-        // Las cartas van con bloque(): contorno, luz arriba-izquierda y sombra abajo-derecha
-        const cartaDorso = (x, y, w, h) => { bloque(ctx, x, y, w, h, "#2D9B5A"); ovejitaOro(x + w / 2, y + h / 2); };
         const cartaFrente = (x, y, w, h, mov) => {
-          bloque(ctx, x, y, w, h, COLOR_CARTA[mov]);
-          ctx.font = "36px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-          ctx.fillText(ICONO_CARTA[mov], x + w / 2, y + h / 2 + 2);
+          ficha(ctx, x, y, w, h, COLOR_CARTA[mov], CANTO_CARTA[mov], 12, 5);
+          if (w > 40) { ctx.fillStyle = "rgba(255,255,255,0.20)"; ctx.beginPath(); ctx.arc(x + w / 2, y + h / 2 - 2, 30, 0, 7); ctx.fill(); }
+          ctx.font = "36px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#FFFFFF";
+          ctx.fillText(ICONO_CARTA[mov], x + w / 2, y + h / 2);
           ctx.textBaseline = "alphabetic"; ctx.textAlign = "left";
         };
         const barraVida = (x, y, wB, ps) => {
@@ -1082,10 +1029,10 @@ export default function JuegoOveja({ color, equipados, nombre, onSalir, partidas
             const latB = Math.sin(performance.now() / 260) * 3;
             ctx.font = "26px system-ui";
             ctx.fillText("🐑", rxB + RWB / 2, RYB - 12 + latB);
-            bloque(ctx, rxB, RYB, RWB, RHB, "#EAE4CC");
+            ficha(ctx, rxB, RYB, RWB, RHB, "#FFF8E7", "#D8CBA6", 14, 5);
             ctx.fillStyle = "#0f4a2a"; ctx.font = "bold 11px system-ui";
             ctx.fillText("Bo", rxB + RWB / 2, RYB + 22);
-            pintarTramos(RIVAL_BOT.px, rxB + RWB / 2 - 26, RYB + 32, 1.6);
+            pintaBo(ctx, RIVAL_BOT.px, rxB + RWB / 2 - 33, RYB + 43, 66);
             ctx.fillStyle = "#8A6508"; ctx.font = "bold 10.5px system-ui";
             ctx.fillText("«entrenador»", rxB + RWB / 2, RYB + RHB - 12);
             ctx.fillStyle = T.au1; ctx.font = "bold 10px system-ui";
@@ -1106,10 +1053,10 @@ export default function JuegoOveja({ color, equipados, nombre, onSalir, partidas
               }
               if (info) {
                 // Carta del rival: usuario arriba · su oveja real en medio · nombre de la oveja debajo
-                bloque(ctx, rx, RY, RW2, RH2, "#EAE4CC");
+                ficha(ctx, rx, RY, RW2, RH2, "#FFF8E7", "#D8CBA6", 14, 5);
                 ctx.fillStyle = "#0f4a2a"; ctx.font = "bold 11px system-ui"; ctx.textAlign = "center";
                 ctx.fillText(String(info.usuario).slice(0, 11), rx + RW2 / 2, RY + 22);
-                pintarTramos(info.px, rx + RW2 / 2 - 26, RY + 32, 1.6);
+                pintaBo(ctx, info.px, rx + RW2 / 2 - 33, RY + 43, 66);
                 ctx.fillStyle = "#8A6508"; ctx.font = "bold 10.5px system-ui";
                 ctx.fillText("«" + String(info.oveja).slice(0, 10) + "»", rx + RW2 / 2, RY + RH2 - 12);
                 ctx.fillStyle = T.au1; ctx.font = "bold 10px system-ui";
@@ -1135,7 +1082,7 @@ export default function JuegoOveja({ color, equipados, nombre, onSalir, partidas
           rr(8, 6, W - 16, 40, 12); ctx.fill();
           rr(8, 512, W - 16, 42, 12); ctx.fill();
           ctx.fillStyle = T.cr; ctx.font = "bold 12px system-ui";
-          ctx.fillText("🐑 " + String(r0.usuario).slice(0, 10) + " · «" + String(r0.oveja).slice(0, 10) + "»", 14, 22);
+          ctx.fillText("🐑 " + String(r0.usuario).slice(0, 10) + " · " + (r0.bot ? tx("«entrenador»") : "«" + String(r0.oveja).slice(0, 10) + "»"), 14, 22);
           ctx.fillStyle = T.au1; ctx.font = "bold 10px system-ui";
           ctx.fillText("🏆 " + r0.pts, 14, 38);
           barraVida(96, 30, W - 200, d.psRiv);
@@ -1150,7 +1097,7 @@ export default function JuegoOveja({ color, equipados, nombre, onSalir, partidas
           const shR = d.golpeRiv > 0 ? Math.sin(d.golpeRiv * 0.9) * 4 : 0;
           ctx.fillStyle = "rgba(0,0,0,0.30)";
           ctx.beginPath(); ctx.ellipse(W / 2, 114, 34, 7, 0, 0, Math.PI * 2); ctx.fill();
-          pintarTramos(d.golpeRiv > 0 && r0.pxTriste ? r0.pxTriste : (r0.px || px), W / 2 - 32 + shR, 48, 2);
+          pintaBo(ctx, d.golpeRiv > 0 && r0.pxTriste ? r0.pxTriste : (r0.px || RIVAL_BOT.px), W / 2 - 32 + shR, 52, 64);
           // Cartas del rival boca abajo; en la revelación solo queda la suya y SE VOLTEA
           const RY1 = 128;
           [0, 1, 2].forEach(i => {
@@ -1201,7 +1148,7 @@ export default function JuegoOveja({ color, equipados, nombre, onSalir, partidas
           const shY = d.golpeYo > 0 ? Math.sin(d.golpeYo * 0.9) * 4 : 0;
           ctx.fillStyle = "rgba(0,0,0,0.30)";
           ctx.beginPath(); ctx.ellipse(W / 2, 504, 34, 7, 0, 0, Math.PI * 2); ctx.fill();
-          pintarTramos(d.golpeYo > 0 ? pxTriste : pxFeliz, W / 2 - 32 + shY, 438, 2);
+          pintaBo(ctx, d.golpeYo > 0 ? bo.triste : bo.feliz, W / 2 - 32 + shY, 442, 64);
           ctx.fillStyle = T.cr; ctx.font = "bold 12px system-ui";
           ctx.fillText("🐑 " + String(nombre || "Tu Bo").slice(0, 12), 14, 530);
           if (d.misPts !== null && d.misPts !== undefined) {
@@ -1343,17 +1290,16 @@ export default function JuegoOveja({ color, equipados, nombre, onSalir, partidas
       if (tema.familia === "vuelo") {
         // La oveja va DENTRO del avión: avión → oveja → fuselaje delantero → media anilla
         const ax = (st.sx !== undefined ? st.sx : SX) - 10, ay = st.y;
-        const PA = 2.6, BA = 1.3;
+        const PA = 2.6;
         // Inclinación suave hacia donde vuela + hélice de dos fotogramas (solo dibujo)
         const inc = Math.max(-0.16, Math.min(0.16, ((st.objetivoY !== undefined ? st.objetivoY : st.y) - st.y) * 0.006));
         const pcx = ax + 19 * PA, pcy = ay + 11 * PA;
         ctx.save();
         ctx.translate(pcx, pcy); ctx.rotate(st.vivo ? inc : 0.32); ctx.translate(-pcx, -pcy);
-        sprite(ctx, aleteo ? SPR.avion : SPR.avionGira, ax, ay, PA);
-        const bxA = ax + 20 * PA - 16 * BA;   // centrada en la cabina
-        const byA = ay + 8 * PA - 24 * BA;    // su y=24 cae en el borde del fuselaje (y=8)
-        pintarTramos(st.vivo ? pxFeliz : pxTriste, bxA, byA, BA);
-        sprite(ctx, SPR.avionFrente, ax, ay, PA);
+        pon(ctx, aleteo ? D.avion : D.avionGira, ax, ay);
+        // Bo asoma por la cabina: los pies quedan tapados por el fuselaje de delante
+        pintaBo(ctx, st.vivo ? bo.feliz : bo.triste, ax + 52 - 26, ay - 18, 52);
+        pon(ctx, D.avionFrente, ax, ay);
         ctx.restore();
         // Estela de la hélice: rachitas de aire que salen del morro
         ctx.fillStyle = "rgba(255,255,255,0.35)";
@@ -1361,7 +1307,7 @@ export default function JuegoOveja({ color, equipados, nombre, onSalir, partidas
           const ew = 10 + ((performance.now() / 40 + ei * 30) % 26);
           ctx.fillRect(ax - 6 - ew, pcy - 8 + ei * 8 + Math.sin(performance.now() / 90 + ei) * 2, ew * 0.55, 2);
         }
-        (st.anillos || []).filter(a => !a.ok).forEach(a => sprite(ctx, SPR.anilloBajo, a.x, a.y, 4.4));
+        (st.anillos || []).filter(a => !a.ok).forEach(a => pon(ctx, D.anilloBajo, a.x, a.y));
         // ── Cuervos: la capa de DELANTE, por encima del anillo y del avión ──
         // Es lo único que mata: tiene que verse siempre, y sobre todo cuando se
         // cruza con el oro. Un halo claro lo despega del anillo y del cielo.
@@ -1373,7 +1319,7 @@ export default function JuegoOveja({ color, equipados, nombre, onSalir, partidas
           halo.addColorStop(1, "rgba(255,255,255,0)");
           ctx.fillStyle = halo;
           ctx.beginPath(); ctx.ellipse(hx, hy, 30, 24, 0, 0, 7); ctx.fill();
-          sprite(ctx, SPR[aleteo ? "cuervoSube" : "cuervoBaja"], a.x, a.y, 2.4);
+          pon(ctx, D[aleteo ? "cuervoSube" : "cuervoBaja"], a.x, a.y);
         });
         // Chispas doradas del anillo recién atravesado
         (st.chispas || []).forEach(c => {
@@ -1397,7 +1343,11 @@ export default function JuegoOveja({ color, equipados, nombre, onSalir, partidas
         });
       } else if (tema.familia !== "duelo") {
         const ovejaX = st.sx !== undefined ? st.sx : SX;
-        px.forEach(([x, y, w, c]) => { ctx.fillStyle = c; ctx.fillRect(ovejaX + x * S, st.y + y * S, w * S + 0.5, S + 0.5); });
+        // Corre con dos posturas y un botecito; en el aire, brazos arriba
+        const enAire = st.y < suelo - SH - 2, ahora = performance.now();
+        const ritmo = st.vivo && cuentaRef.current <= 0 ? ahora / 85 : 0;
+        const im = !st.vivo ? bo.caida : enAire ? bo.salta : Math.floor(ritmo) % 2 ? bo.corre2 : bo.corre1;
+        pintaBo(ctx, im, ovejaX, st.y - (enAire || !st.vivo ? 0 : Math.abs(Math.sin(ritmo * Math.PI)) * 4), SH);
       }
       // Flash de transición al coger el consumible
       if (st.transicion > 0) {
@@ -1407,8 +1357,8 @@ export default function JuegoOveja({ color, equipados, nombre, onSalir, partidas
       ctx.fillStyle = st.modo === "noche" ? "#DDE4F5" : T.cr;
       ctx.font = "bold 20px monospace";
       ctx.lineWidth = 3.5; ctx.strokeStyle = "rgba(0,0,0,0.55)";
-      ctx.strokeText(String(st.score).padStart(4, "0"), W - 76, 32);
-      ctx.fillText(String(st.score).padStart(4, "0"), W - 76, 32);
+      if (st.modo !== "duelo") ctx.strokeText(String(st.score).padStart(4, "0"), W - 76, 32);
+      if (st.modo !== "duelo") ctx.fillText(String(st.score).padStart(4, "0"), W - 76, 32);
       if (cuentaRef.current > 0) {
         ctx.fillStyle = "rgba(10,26,15,0.5)"; ctx.fillRect(0, 0, W, H);
         ctx.textAlign = "center";
@@ -1453,6 +1403,7 @@ export default function JuegoOveja({ color, equipados, nombre, onSalir, partidas
     setFin(false); setScore(0); cuentaRef.current = n0; setCuenta(n0); setJugando(true);
   };
   useEffect(() => { if (arrancarRef) arrancarRef.current = arrancar; }, []);
+  useEffect(() => pausaBos(), []);   // el Bo animado de la pantalla de debajo descansa mientras se juega
   const puedeJugar = partidasProp > 0 && esperaSeg <= 0 && !cargandoPartidas;
 
   return (

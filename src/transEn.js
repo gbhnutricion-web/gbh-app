@@ -89,7 +89,7 @@ export default {
     weeklyXPDone:"🎉 Weekly goal reached! Bonus: +20 XP",
     // Calorie Calculator
     calcTitle:"🔢 Calorie Calculator",
-    calcSubtitle:"Daily calories to reach your goal in 3 months",
+    calcSubtitle:"Daily calories to reach your goal",
     calcSex:"Sex", calcMan:"♂ Male", calcWoman:"♀ Female",
     calcHeight:"Height (cm)", calcHeightPH:"e.g. 170",
     calcAge:"Age range", calcActivity:"How many times do you train per week?",
@@ -296,8 +296,8 @@ export default {
     admWspCopiado:"Message copied",
     admWspCopiadoSub:"Paste it in WhatsApp for {n}",
     admWspError:"Could not copy the message",
-    admWspMsgCaida:"Hi {n}! 👋 It's Alejandro from GBH Nutrición. I noticed you haven't been in the app for a few days and wanted to check how you're doing. How is the plan going? If something isn't working for you or this phase feels off, tell me and we'll adjust it — that's what I'm here for. Big hug! 💪",
-    admWspMsgSinActivar:"Hi {n}! 👋 It's Alejandro from GBH Nutrición. I wanted to make sure you've been able to get into the app and see your plan. If you have any trouble accessing it or doubts getting started, message me and we'll sort it out in a minute. Big hug! 💪",
+    admWspMsgCaida:"Hi {n}! 👋 It's Alejandro from GBH Nutrition. I noticed you haven't been in the app for a few days and wanted to check how you're doing. How is the plan going? If something isn't working for you or this phase feels off, tell me and we'll adjust it — that's what I'm here for. Big hug! 💪",
+    admWspMsgSinActivar:"Hi {n}! 👋 It's Alejandro from GBH Nutrition. I wanted to make sure you've been able to get into the app and see your plan. If you have any trouble accessing it or doubts getting started, message me and we'll sort it out in a minute. Big hug! 💪",
     // ── Caffeine calculator (src/Cafeina.jsx; phase 1, 25-sep-2026). «**x**» = bold ──
     cafTitulo:"☕ Your caffeine",
     cafSub:"How much to take, when, and how long it lasts",
