@@ -13478,7 +13478,7 @@ function TarjetaInvitarAmigo({profile,lang,sfx}){
   const [msgEd,setMsgEd]=React.useState(null);
   if(!profile?.referral_code) return null;
   const msgBase = lang==='en'
-    ? `I'm following my nutrition plan with GBH Nutrition (Grow Build Habits) 🌱 Sign up with my code ${profile.referral_code} and your first month of Premium is half price (€17.50): https://app.gbhnutricion.es/?from=ref`
+    ? `I'm following my nutrition plan with GBH Nutrition (Growth Builds Habits) 🌱 Sign up with my code ${profile.referral_code} and your first month of Premium is half price (€17.50): https://app.gbhnutricion.es/?from=ref`
     : `Estoy siguiendo mi plan de nutrición con GBH Nutrición 🌱 Regístrate con mi código ${profile.referral_code} y tu primer mes de Premium te sale a mitad de precio (17,50 €): https://app.gbhnutricion.es/?from=ref`;
   const compartir=async()=>{
     sfx&&sfx("tap");

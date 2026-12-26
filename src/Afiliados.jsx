@@ -14,7 +14,7 @@ export default function Afiliados({ panel, lang, T, sfx }) {
     borderRadius: 14, border: "none", background: T.cta1, color: T.bg, fontWeight: 900, fontSize: 16, fontFamily: "'Nunito',sans-serif", cursor: "pointer" };
   const compartir = async () => {
     sfx && sfx("tap");
-    const text = en ? `${panel.gimnasio} invites you to GBH Nutrition (Grow Build Habits), your weekly meal plan: ${url}\nIf you sign up in the app, enter this code: ${panel.enlace}`
+    const text = en ? `${panel.gimnasio} invites you to GBH Nutrition (Growth Builds Habits), your weekly meal plan: ${url}\nIf you sign up in the app, enter this code: ${panel.enlace}`
       : `${panel.gimnasio} te invita a GBH Nutrición, tu programación semanal de comidas: ${url}\nSi te registras en la app, escribe este código: ${panel.enlace}`;
     try { if (navigator.share) { await navigator.share({ text }); return; } }
     catch (e) { if (e && e.name === "AbortError") return; }
