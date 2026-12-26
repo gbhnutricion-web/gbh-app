@@ -11,7 +11,7 @@ import { QueComiste } from "./QueComiste";
 import { TuDia } from "./TuDia";
 import { _NUTRI_ING } from "./nutriIng";
 import { avisarGuardado } from "./fotoIA";
-import { bloque } from "./juego32";
+
 import { boActivo, contieneIngrediente, filaMomento, firmaTema, marcarMomentoVisto, momentoVisto, planBo, textoTema } from "./boLogica";
 import { claveMemoriaCambio, elegirPlatoMenu, elegirRecetaCambio, guardarMemoriaCambio, leerMemoriaCambio, listasPlatoMenu, normNombreCambio, permitidasDePlanes, recomponerMenu, rolPlatoMenu } from "./cambioReceta";
 import { costePorRacion, racionesDeLaLista, textosCajaRacion } from "./raciones";

@@ -1,7 +1,7 @@
 // Bo, la bolita de lana (26-dic-2026): dibujo vectorial con muelles, sin librerías.
 // El motor (boBola.js) se genera desde el dibujo original; aquí solo se conecta con React.
 //   · tamaños pequeños, `quieto` o movimiento reducido: un dibujo fijo, sin gasto
-//   · fuera de la pantalla: en pausa
+//   · fuera de la pantalla, o debajo de un juego abierto: en pausa
 //   · `girable`: se le da vueltas con el dedo (y si son muchas, se marea)
 //   · `gesto`: lo hace al aparecer y lo repite; `toque`: un gesto en cada toque
 import React, { useEffect, useRef } from "react";
@@ -13,6 +13,13 @@ const AL_TOCAR = ["tocado", "saluda", "guino", "baila", "corazon", "pesas", "sor
 const leer = () => { try { return localStorage.getItem(CLAVE) || ""; } catch { return ""; } };
 const guardar = (v) => { try { localStorage.setItem(CLAVE, v); } catch { /* sin memoria */ } };
 
+// Los juegos avisan al abrirse y al cerrarse: así no se gasta en un Bo tapado.
+let jugando = 0;
+export function pausaBos() {
+  jugando++; window.dispatchEvent(new Event("gbh:bos"));
+  return () => { jugando--; window.dispatchEvent(new Event("gbh:bos")); };
+}
+
 export function BoVivo({ estado = "feliz", equipados = [], lana, size = 200, quieto = false, girable = false, saluda = false, gesto = "", toque = false }) {
   const caja = useRef(null), svg = useRef(null), e = useRef({ n: 0 }).current;
   const fijo = quieto || (size < 80 && !gesto);
@@ -22,8 +29,11 @@ export function BoVivo({ estado = "feliz", equipados = [], lana, size = 200, qui
     const bo = e.bo = crearBo(svg.current, { estado, quieto: fijo, color: lana, ropa: equipados });
     e.lana = lana; e.ropa = ropa; e.estado = estado;
     if (fijo) return () => { bo.para(); e.bo = null; };
+    let visto = true;
+    const decide = () => (visto && !jugando ? bo.sigue() : bo.para());
     const ojo = typeof IntersectionObserver === "function"
-      ? new IntersectionObserver(l => (l[l.length - 1].isIntersecting ? bo.sigue() : bo.para())) : null;
+      ? new IntersectionObserver(l => { visto = l[l.length - 1].isIntersecting; decide(); }) : null;
+    window.addEventListener("gbh:bos", decide);
     if (ojo) ojo.observe(caja.current);
     let t = 0, veces = 0;
     if (gesto) {
@@ -39,7 +49,7 @@ export function BoVivo({ estado = "feliz", equipados = [], lana, size = 200, qui
       guardar(HOY());
       bo.impulso(8.5); t = setTimeout(() => bo.gesto("saluda"), 1500);     // enseña que se le puede dar la vuelta
     }, 1600);
-    return () => { clearTimeout(t); if (ojo) ojo.disconnect(); bo.para(); e.bo = null; };
+    return () => { clearTimeout(t); window.removeEventListener("gbh:bos", decide); if (ojo) ojo.disconnect(); bo.para(); e.bo = null; };
   }, [fijo, gesto]);
 
   useEffect(() => { if (e.bo && e.estado !== estado) { e.estado = estado; e.bo.estado(estado); } }, [estado]);
