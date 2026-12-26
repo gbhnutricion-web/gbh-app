@@ -10798,7 +10798,7 @@ export function GBHApp(){
         {t("landingTagline")}
       </p>
 
-      {/* ── Puerta de entrada (§1 del tutorial): dos botones y nada más ── */}
+      {/* ── Puerta de entrada (§1 del tutorial): dos botones y, en la web, un enlace discreto a la explicación del servicio ── */}
       <button
         onClick={()=>{setAltaEmailInicial("");setScreen("altaBo");}}
         style={{
@@ -10835,6 +10835,22 @@ export function GBHApp(){
         }}>
         {lang==="en"?"I already have an account":"Ya tengo cuenta"}
       </button>
+      {/* Solo en el navegador: esa web enseña precios y pago por Stripe, y Apple y Google
+          no admiten que la app instalada lleve a un pago fuera de su tienda. */}
+      {!ES_NATIVO&&(
+        <a
+          href={`https://gbhnutricion.es/?lang=${lang==="en"?"en":"es"}`}
+          target="_blank" rel="noopener"
+          style={{
+            width:"100%",maxWidth:360,boxSizing:"border-box",
+            marginTop:10,padding:"14px 24px",textAlign:"center",
+            color:T.t1,fontSize:14,fontWeight:800,
+            textDecoration:"underline",textUnderlineOffset:4,
+            fontFamily:"'Nunito',sans-serif",
+          }}>
+          {lang==="en"?"What is GBH and what does it cost?":"¿Qué es GBH y cuánto cuesta?"}
+        </a>
+      )}
     </div>
     </LangCtx.Provider>
   );
