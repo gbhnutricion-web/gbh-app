@@ -263,6 +263,78 @@ if (existsSync(PLIST)) {
   log("iOS: idioma de desarrollo = es");
 }
 
+// ── Avatar del paciente en los avisos (26-dic-2026) ────────────────────────────
+// @capacitor/local-notifications solo sabe poner imágenes del paquete (Android) o ficheros
+// de la web local (iOS). La oveja la dibuja la app en PNG y viaja en `schedule({avatar})`;
+// aquí se enseña al complemento a guardarla y usarla. Si el complemento cambia y un trozo
+// ya no encaja, la build se PARA: mejor eso que avisos sin avatar sin que nadie se entere.
+function parchear(ruta, marca, pares) {
+  if (!existsSync(ruta)) { console.error(`[prep-native] ERROR: no existe ${ruta}`); process.exit(1); }
+  const crudo = readFileSync(ruta, "utf8");
+  if (crudo.includes(marca)) return;
+  let t = crudo.replace(/\r\n/g, "\n");
+  for (const [de, a] of pares) {
+    if (t.split(de).length !== 2) {
+      console.error(`[prep-native] ERROR: el parche del avatar no encaja en ${ruta}:\n${de}`);
+      process.exit(1);
+    }
+    t = t.replace(de, () => a);
+  }
+  writeFileSync(ruta, t, "utf8");
+  cambios.push(ruta);
+}
+const LN = join(ROOT, "node_modules", "@capacitor", "local-notifications");
+const LN_KT = join(LN, "android", "src", "main", "kotlin", "com", "capacitorjs", "plugins", "localnotifications");
+// Android: PNG en filesDir (sobrevive a cerrar la app y a reiniciar el móvil).
+parchear(join(LN_KT, "LocalNotificationsPlugin.kt"), "gbh_avatar", [[
+`    fun schedule(call: PluginCall) {
+`,
+`    fun schedule(call: PluginCall) {
+        // GBH: avatar del paciente para los avisos
+        try {
+            val avatar = call.getString("avatar")
+            if (!avatar.isNullOrEmpty()) {
+                val bytes = android.util.Base64.decode(avatar, android.util.Base64.DEFAULT)
+                java.io.File(context.filesDir, "gbh_avatar.png").writeBytes(bytes)
+            }
+        } catch (e: Exception) {
+            com.getcapacitor.Logger.error("gbh_avatar", e)
+        }
+`]]);
+parchear(join(LN_KT, "LocalNotification.kt"), "gbh_avatar", [[
+`        largeIcon?.let {
+`,
+`        largeIcon?.let {
+            if (it == "gbh_avatar") {
+                return BitmapFactory.decodeFile(java.io.File(context.filesDir, "gbh_avatar.png").path)
+            }
+`]]);
+// iOS: un PNG nuevo por aviso, porque el sistema MUEVE el fichero del adjunto.
+parchear(join(LN, "ios", "Sources", "LocalNotificationsPlugin", "LocalNotificationsPlugin.swift"), "gbh-avatar", [[
+`    @objc func schedule(_ call: CAPPluginCall) {
+`,
+`    @objc func schedule(_ call: CAPPluginCall) {
+        // GBH: avatar del paciente para los avisos
+        avatarGbh = Data(base64Encoded: call.getString("avatar") ?? "")
+`], [
+`    func makeAttachmentUrl(_ path: String) -> URL? {
+`,
+`    func makeAttachmentUrl(_ path: String) -> URL? {
+        if path == "gbh-avatar" {
+            guard let datos = avatarGbh, !datos.isEmpty else { return nil }
+            let destino = FileManager.default.temporaryDirectory
+                .appendingPathComponent("gbh-avatar-\\(UUID().uuidString).png")
+            do { try datos.write(to: destino) } catch { return nil }
+            return destino
+        }
+`], [
+`public class LocalNotificationsPlugin: CAPPlugin, CAPBridgedPlugin {
+`,
+`public class LocalNotificationsPlugin: CAPPlugin, CAPBridgedPlugin {
+    var avatarGbh: Data?
+`]]);
+log("avisos: el complemento guarda y pinta el avatar del paciente");
+
 if (!existsSync(ANDROID) && !existsSync(PLIST)) {
   console.error("[prep-native] ERROR: no hay ni android/ ni ios/. ¿Falta `npx cap add`?");
   process.exit(1);
