@@ -3,6 +3,7 @@ import { COMISION, MIN_PLAZAS, PRECIO_PLAZA, cuentasGimnasio, guardarPendiente, 
 import { precioEstandar } from "./precioEstandar.js";
 import { urlBo } from "./boImagen.js";
 import { LEMA_EN, marca } from "./marca.js";
+import { BANDERAS, cadena, elegirIdioma, encima, idiomaApp } from "./i18n/capa.js";
 
 // /gimnasios · landing para dueños de gimnasio (MAESTRO-2026-1944). Solo web.
 // Se llega con la invitación del correo (?c=GYM-…), que se comprueba sola y sin gastarse; se canjea al entrar
@@ -14,7 +15,8 @@ html,body{margin:0;background:#0b1a12}
 .gy .w{max-width:680px;margin:0 auto}
 .gy header{background:#0f4a2a;color:#fff;padding:22px 20px 44px}
 .gy .marca{display:flex;align-items:center;gap:12px;font-weight:600}
-.gy .idioma{margin-left:auto;font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border:1.5px solid #7fe89c;border-radius:10px;background:none;color:#e8faf0;cursor:pointer}
+.gy .idiomas{margin-left:auto;display:flex;gap:6px}
+.gy .idioma{font:inherit;font-size:15px;min-height:44px;min-width:44px;padding:8px 8px;border:1.5px solid #7fe89c;border-radius:10px;background:none;color:#e8faf0;cursor:pointer}
 .gy .idioma:focus-visible{outline:3px solid #e0bd55;outline-offset:2px}
 .gy .marca .lema{display:block;font-size:13px;font-weight:500;line-height:1.3;opacity:.8}
 .gy .marca img{width:48px;height:48px;border-radius:12px}
@@ -79,11 +81,13 @@ function useIdioma() {
     try { const v = JSON.parse(localStorage.getItem(LANG) || "null"); if (v === "es" || v === "en") return v; } catch { /* sin guardar */ }
     try { return /^en\b/i.test(navigator.language || "") ? "en" : "es"; } catch { return "es"; }
   });
-  useEffect(() => { try { localStorage.setItem(LANG, JSON.stringify(lang)); document.documentElement.lang = lang; } catch { /* privado */ } }, [lang]);
+  useEffect(() => { try { localStorage.setItem(LANG, JSON.stringify(lang)); document.documentElement.lang = encima() || lang; } catch { /* privado */ } }, [lang]);
   return [lang === "en", setLang];
 }
 function BotonIdioma({ en, setLang }) {
-  return <button type="button" className="idioma" lang={en ? "es" : "en"} onClick={() => setLang(en ? "es" : "en")}>{en ? "Español" : "English"}</button>;
+  const ya = idiomaApp() === "es" && en ? "en" : idiomaApp();   // la primera visita aún no ha guardado nada
+  return <span className="idiomas">{BANDERAS.filter((b) => b.code !== ya).map((b) =>
+    <button key={b.code} type="button" className="idioma" lang={b.code} translate="no" aria-label={b.nombre} title={b.nombre} onClick={() => elegirIdioma(b.code, setLang)}>{b.code.toUpperCase()}</button>)}</span>;
 }
 
 // El día de un socio, para tocarlo aquí mismo: se entiende la app en diez segundos y sin crear cuenta.
@@ -129,7 +133,7 @@ export default function Gimnasios({ verificar, guardar }) {
   const [socios, setSocios] = useState(20);
   const c = cuentasGimnasio(plazas);
   const pvp = precioEstandar({ created_at: new Date().toISOString() })[en ? "en" : "es"];
-  useEffect(() => { try { document.title = t("GBH Nutrición para gimnasios", "GBH Nutrition for gyms"); } catch { /* sin título */ } }, [en]);
+  useEffect(() => { try { document.title = cadena(t("GBH Nutrición para gimnasios", "GBH Nutrition for gyms")); } catch { /* sin título */ } }, [en]);
 
   const mirar = async (valor) => {
     const codigo = normalizarCodigo(valor);
@@ -211,7 +215,7 @@ export default function Gimnasios({ verificar, guardar }) {
           <div className="calc">
             <label htmlFor="gy-n">{t("Plazas", "Places")}: {c.plazas}</label>
             <input id="gy-n" type="range" min={MIN_PLAZAS} max="100" step="5" value={plazas} onChange={(e) => setPlazas(+e.target.value)} />
-            {en ? <p>You pay <b>€{c.paga}</b> a month, plus VAT.<br />If you charge €9.99, you keep about <b>€{c.queda}</b> a month, after VAT.</p>
+            {en ? <p>You pay <b>{`€${c.paga}`}</b> a month, plus VAT.<br />If you charge €9.99, you keep about <b>{`€${c.queda}`}</b> a month, after VAT.</p>
               : <p>Pagas <b>{c.paga} €</b> al mes, más IVA.<br />Si lo cobras a 9,99 €, te quedan unos <b>{c.queda} €</b> al mes, ya sin IVA.</p>}
             <p className="nota">{t("Cálculo con todas las plazas ocupadas y un IVA del 21 %.", "Worked out with every place filled and VAT at 21%.")}</p>
           </div></div></details>
@@ -221,7 +225,7 @@ export default function Gimnasios({ verificar, guardar }) {
           <li>{t("Menores de edad", "Under-18s")}</li>
         </ul></div></details>
 
-        <footer><b>Alejandro Serrano</b> · {t("Dietista-nutricionista", "Dietitian-nutritionist")}<br />
+        <footer><b>Alejandro Serrano</b> · {t("Dietista-nutricionista", "Nutritionist")}<br />
           <a href="mailto:gbh.nutricion@gmail.com">gbh.nutricion@gmail.com</a> · <a href="/legal/">{t("Privacidad", "Privacy")}</a></footer>
       </main>
     </div>
@@ -242,7 +246,7 @@ export function SocioGimnasio({ codigo, verificar, guardar }) {
     if (x && x.ok) guardar(guardarPendiente(codigo));
     setR(x);
   };
-  useEffect(() => { try { document.title = marca(en); } catch { /* sin título */ } }, [en]);
+  useEffect(() => { try { document.title = cadena(marca(en)); } catch { /* sin título */ } }, [en]);
   useEffect(() => { mirar(); }, []);
   const ok = !!(r && r.ok);
   return (
@@ -278,7 +282,7 @@ export function SocioGimnasio({ codigo, verificar, guardar }) {
         <details open><summary>{t("Quién ve tus datos", "Who sees your data")}</summary><div>
           <p style={{ marginTop: 0 }}><b>{t("Tu gimnasio:", "Your gym:")}</b> {t("cuántas personas se han apuntado, cuántas están suscritas y el ranking: tu nombre de pila, tu racha y tus puntos de juego. No ve tu peso ni lo que registras.", "how many people have signed up, how many are subscribed, and the ranking: your first name, streak and game points. It can’t see your weight or what you log.")}</p>
           <p style={{ marginBottom: 0 }}><b>{t("Tus compañeros:", "Other members:")}</b> {t("el mismo ranking y, además, cuánto ha cambiado tu peso desde que empezaste. Nunca cuánto pesas.", "the same ranking, plus how much your weight has changed since you started. Never how much you weigh.")}</p></div></details>
-        <footer><b>Alejandro Serrano</b> · {t("Dietista-nutricionista", "Dietitian-nutritionist")}<br />
+        <footer><b>Alejandro Serrano</b> · {t("Dietista-nutricionista", "Nutritionist")}<br />
           <a href="mailto:gbh.nutricion@gmail.com">gbh.nutricion@gmail.com</a> · <a href="/legal/">{t("Privacidad", "Privacy")}</a></footer>
       </main>
     </div>

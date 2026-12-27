@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { LEMA_EN, marca } from "./marca.js";
-import { boLienzo, urlBo, pngBo } from "./boImagen.js";                                  // Bo dibujado una vez: rankings y juegos
+import { BANDERAS, cadena, elegirIdioma, encima, idiomaApp, inicialesDias, recetasEncima, regional, rotuloMarca } from "./i18n/capa.js"; // alemán y francés encima del inglés (27-dic-2026)
+import { urlBo, pngBo } from "./boImagen.js";                                  // Bo dibujado una vez: rankings y juegos
 // Medidas corporales (silueta por zonas, perímetros y pliegues): módulo aparte,
 // recibe sbReq/T/Card por props para que este fichero solo cambie en 3 sitios.
 import { SelectorMedidas, MedidasCorporales } from "./MedidasCorporales";
@@ -10,7 +11,8 @@ import { SelectorMedidas, MedidasCorporales } from "./MedidasCorporales";
 // en Mac/Windows «./Cafeina» encontraba cafeina.js (comprobar_mayusculas.py).
 const CicloPeso = React.lazy(() => import("./CicloPeso.jsx").then(m => ({ default: m.CicloPeso })));
 const GraficaPeso = React.lazy(() => import("./GraficaPeso.jsx"));
-const JuegoOveja = React.lazy(() => import("./JuegoOveja.jsx"));
+const DueloOvejas = React.lazy(() => import("./DueloOvejas.jsx"));
+const EditorBo = React.lazy(() => import("./EditorBo.jsx"));
 const FotoPlatoInicio = React.lazy(() => import("./FotoPlato.jsx").then(m => ({ default: m.FotoPlato })));   // 📸 en Inicio
 const PlanTab = React.lazy(() => import("./PlanTab.jsx"));
 const Gimnasios = React.lazy(() => import("./Gimnasios.jsx"));   // landing /gimnasios
@@ -54,7 +56,7 @@ const Creatina = React.lazy(() => import("./Creatina.jsx").then(m => ({ default:
 // Tras pintar, se piden en segundo plano: el service worker los guarda y sin red siguen abriendo.
 if (typeof window !== "undefined") {
   const _precargar = () => setTimeout(() => {
-    [() => import("./PlanTab.jsx"), () => import("./GraficaPeso.jsx"), () => import("./JuegoOveja.jsx"), () => import("./QuizModal.jsx"), () => import("./CicloPeso.jsx"), () => import("./Cafeina.jsx"), () => import("./Creatina.jsx")]
+    [() => import("./PlanTab.jsx"), () => import("./GraficaPeso.jsx"), () => import("./DueloOvejas.jsx"), () => import("./QuizModal.jsx"), () => import("./CicloPeso.jsx"), () => import("./Cafeina.jsx"), () => import("./Creatina.jsx")]
       .forEach(f => { try { f().catch(() => {}); } catch {} });
   }, 4000);
   if (document.readyState === "complete") _precargar(); else window.addEventListener("load", _precargar, { once: true });
@@ -1068,9 +1070,9 @@ export const abrirCheckoutStripe = (perfil, anual=false) => {
   if(!perfil?.id || ES_NATIVO) return;
   // Con un plan pagado en vigor no se abre otra compra: puede venir de la App Store y se cobraría dos veces.
   if(yaPaga(perfil)){
-    alert(lsGet("gbh:lang","es")==="en"
+    alert(cadena(lsGet("gbh:lang","es")==="en"
       ? "You already have an active subscription. If you pay through the App Store, manage it on your iPhone: Settings → your name → Subscriptions."
-      : "Ya tienes una suscripción activa. Si pagas por la App Store, se gestiona en tu iPhone: Ajustes → tu nombre → Suscripciones.");
+      : "Ya tienes una suscripción activa. Si pagas por la App Store, se gestiona en tu iPhone: Ajustes → tu nombre → Suscripciones."));
     return;
   }
   const pr = precioEstandar(perfil);
@@ -1547,7 +1549,7 @@ const WLABELS=["L","M","X","J","V","S","D"];
 export const lsGet=(k,f)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):f;}catch{return f;}};
 export const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch{}};
 
-// ?lang=es|en en la URL fija el idioma al arrancar (el CV enlaza ?lang=en).
+// ?lang=es|en|de|fr en la URL (alemán y francés los pone i18n/capa.js) fija el idioma al arrancar (el CV enlaza ?lang=en).
 // Corre a nivel de módulo, ANTES de cualquier lsGet("gbh:lang"): el parámetro
 // GANA a localStorage y se guarda ahí para persistir en visitas posteriores.
 try{
@@ -1978,7 +1980,7 @@ const PAL = {
 };
 
 // ─── Colores de lana (desbloqueo por nivel) ──────────────────────────────────
-const COLORES = [
+export const COLORES = [
   { id:"blanca",  nombre:"Blanca",    W:"#FDF6E3", w:"#E3D5B3", nivel:1  },
   { id:"marron",  nombre:"Marrón",    W:"#9C6B3F", w:"#7D5330", nivel:12 },
   { id:"gris",    nombre:"Gris",      W:"#C9C9C9", w:"#A5A5A5", nivel:15 },
@@ -1994,6 +1996,13 @@ const COLORES = [
   { id:"esqueleto", nombre:"Esqueleto", W:"#3E3E3E", w:"#2A2A2A", nivel:230, patron:"esqueleto", emoji:"💀", caraPropia:true },
   { id:"arcoiris", nombre:"Arcoíris", W:"#FDF6E3", w:"#E3D5B3", nivel:310, patron:"arcoiris", emoji:"🌈" },
   { id:"dorada",  nombre:"Dorada",    W:"#FFD84D", w:"#E0B000", nivel:400 },
+  // Héroes y villanos propios de GBH (27-dic-2026): abiertos a todos desde el nivel 1
+  { id:"brocoli", nombre:"Capitán Brócoli", W:"#6FBF5A", w:"#4E9A3E", nivel:1, emoji:"🥦", bandas:["#4DB04F", "#8FD07A", "#E3F2C1"] },
+  { id:"cometa", nombre:"Estela Cometa", W:"#3B4CB8", w:"#2A3796", nivel:1, emoji:"☄️", bandas:["#4A5BD0", "#7C5CE0", "#B98AE8"] },
+  { id:"marea", nombre:"Doña Marea", W:"#37C2CF", w:"#1FA9C4", nivel:1, emoji:"🌊", bandas:["#1FA9C4", "#6FDCE0", "#E4FAF8"] },
+  { id:"azucar", nombre:"Barón Azúcar", W:"#FFB3D1", w:"#E98AB2", nivel:1, emoji:"🍭", bandas:["#FF9CC8", "#FFFFFF", "#FF9CC8", "#FFFFFF", "#FF9CC8"] },
+  { id:"brasa", nombre:"Rey Brasa", W:"#3A2E30", w:"#251C1E", nivel:1, emoji:"🌋", bandas:["#3A2E30", "#FF6A1A", "#3A2E30", "#FFB52E", "#3A2E30"] },
+  { id:"tempano", nombre:"Reina Témpano", W:"#CDEBFA", w:"#8CC6E8", nivel:1, emoji:"❄️", bandas:["#FFFFFF", "#CDEBFA", "#8CC6E8"] },
   // ── 🏆 Selecciones Mundial 2026 (skins de bandera, disponibles desde Nv 1) ──
   // Se pintan como bandas horizontales sobre la lana (mismo mecanismo que Arcoíris).
   { id:"sel_arg", nombre:"Argentina",      emoji:"🇦🇷", nivel:1, mundial:true, W:"#75AADB", w:"#5E92C4", bandas:["#75AADB","#FFFFFF","#75AADB"] },
@@ -2017,7 +2026,7 @@ const COLORES = [
 ];
 
 // Fondo de la muestra del selector: bandera (bandas nítidas), arcoíris o color plano
-const swatchBg = (c) => {
+export const swatchBg = (c) => {
   if (c.bandas) {
     const n = c.bandas.length;
     return `linear-gradient(180deg,${c.bandas
@@ -2103,7 +2112,7 @@ const FACES = {
 };
 
 // ─── Accesorios (desbloqueo por nivel) ───────────────────────────────────────
-const ACCESORIOS = [
+export const ACCESORIOS = [
   // ── Piezas sueltas ──
   { id:"flor", zona:"cabeza", nombre:"Flor", emoji:"🌸", nivel:3, px:[
     [3,1,"P"],[5,1,"P"],[4,2,"P"],[4,1,"G"] ]},
@@ -2234,26 +2243,50 @@ const ACCESORIOS = [
     [7,0,"G"],[8,0,"P"],[7,1,"P"],[8,1,"G"] ]},
   { id:"colaunicornio", zona:"cola", set:"unicornio", nombre:"Cola de unicornio", emoji:"🌈", nivel:420, px:[
     [0,10,"R"],[1,10,"M"],[0,11,"G"],[1,11,"P"],[0,12,"T"],[1,12,"M"] ]},
+  { id:"cascobrocoli", zona:"cabeza", set:"brocoli", nombre:"Casco de brócoli", emoji:"🥦", nivel:1, px:[] },
+  { id:"antifazhoja", zona:"cara", set:"brocoli", nombre:"Antifaz de hoja", emoji:"🍃", nivel:1, px:[] },
+  { id:"capahoja", zona:"espalda", set:"brocoli", nombre:"Capa de hoja", emoji:"🍃", nivel:1, px:[] },
+  { id:"cascocometa", zona:"cabeza", set:"cometa", nombre:"Casco de cometa", emoji:"☄️", nivel:1, px:[] },
+  { id:"visorcometa", zona:"cara", set:"cometa", nombre:"Visor espacial", emoji:"🥽", nivel:1, px:[] },
+  { id:"capacometa", zona:"espalda", set:"cometa", nombre:"Capa de la noche", emoji:"🌠", nivel:1, px:[] },
+  { id:"crestamarea", zona:"cabeza", set:"marea", nombre:"Cresta de ola", emoji:"🌊", nivel:1, px:[] },
+  { id:"antifazola", zona:"cara", set:"marea", nombre:"Antifaz de ola", emoji:"🐚", nivel:1, px:[] },
+  { id:"capaola", zona:"espalda", set:"marea", nombre:"Capa de mar", emoji:"💧", nivel:1, px:[] },
+  { id:"chisteraazucar", zona:"cabeza", set:"azucar", nombre:"Chistera de caramelo", emoji:"🍭", nivel:1, px:[] },
+  { id:"bigoteazucar", zona:"cara", set:"azucar", nombre:"Bigote de caramelo", emoji:"🍬", nivel:1, px:[] },
+  { id:"capaazucar", zona:"espalda", set:"azucar", nombre:"Capa de caramelo", emoji:"🎀", nivel:1, px:[] },
+  { id:"cuernosbrasa", zona:"cuernos", set:"brasa", nombre:"Cuernos de lava", emoji:"🌋", nivel:1, px:[] },
+  { id:"grietasbrasa", zona:"cara", set:"brasa", nombre:"Grietas de lava", emoji:"🔥", nivel:1, px:[] },
+  { id:"rocasbrasa", zona:"espalda", set:"brasa", nombre:"Rocas de volcán", emoji:"🪨", nivel:1, px:[] },
+  { id:"coronatempano", zona:"cabeza", set:"tempano", nombre:"Corona de hielo", emoji:"🧊", nivel:1, px:[] },
+  { id:"antifaztempano", zona:"cara", set:"tempano", nombre:"Antifaz de escarcha", emoji:"❄️", nivel:1, px:[] },
+  { id:"capatempano", zona:"espalda", set:"tempano", nombre:"Capa de nieve", emoji:"❄️", nivel:1, px:[] },
 ];
 
 // ─── Conjuntos temáticos: visten varias zonas de golpe ───────────────────────
-const CONJUNTOS = [
-  { id:"chef", nombre:"Chef", emoji:"👨‍🍳", piezas:["gorrochef","panuelochef"] },
-  { id:"vaquero", nombre:"Vaquero", emoji:"🤠", piezas:["sombrerovaquero","bandana"] },
-  { id:"payaso", nombre:"Payaso", emoji:"🤡", piezas:["peluca","narizpayaso","lazolunares"] },
-  { id:"policia", nombre:"Policía", emoji:"👮", piezas:["policia","aviador","corbata"] },
-  { id:"enfermeria", nombre:"Enfermería", emoji:"⚕️", piezas:["cofia","mascarilla","fonendo"] },
-  { id:"angel", nombre:"Ángel", emoji:"😇", piezas:["aureola","alitas"] },
-  { id:"pirata", nombre:"Pirata", emoji:"🏴‍☠️", piezas:["tricornio","parche","loro"] },
-  { id:"mago", nombre:"Mago", emoji:"🧙", piezas:["sombreromago","capaestrellas"] },
-  { id:"ricachon", nombre:"Ricachón", emoji:"🎩", piezas:["chistera","monoculo","pajarita"] },
-  { id:"clasica", nombre:"Oveja clásica GBH", emoji:"🐏", piezas:["carnero"], color:"verde" },
-  { id:"campeon", nombre:"Campeón GBH", emoji:"🥇", piezas:["corona","cinturon","capa"] },
-  { id:"burro", nombre:"Burro", emoji:"🫏", piezas:["orejasburro","colaburro"], color:"gris" },
-  { id:"conejo", nombre:"Conejo", emoji:"🐰", piezas:["orejasconejo","colaconejo"], color:"blanca" },
-  { id:"buho", nombre:"Búho verde", emoji:"🦉", piezas:["penachos","picobuho"], color:"verde" },
-  { id:"zorro", nombre:"Zorro", emoji:"🦊", piezas:["orejaszorro","colazorro"], color:"naranja" },
-  { id:"unicornio", nombre:"Unicornio", emoji:"🦄", piezas:["cuernounicornio","colaunicornio"], color:"arcoiris" },
+export const CONJUNTOS = [
+  { id:"brocoli", tema:"heroes", nombre:"Capitán Brócoli", emoji:"🥦", piezas:["cascobrocoli", "antifazhoja", "capahoja"], color:"brocoli" },
+  { id:"cometa", tema:"heroes", nombre:"Estela Cometa", emoji:"☄️", piezas:["cascocometa", "visorcometa", "capacometa"], color:"cometa" },
+  { id:"marea", tema:"heroes", nombre:"Doña Marea", emoji:"🌊", piezas:["crestamarea", "antifazola", "capaola"], color:"marea" },
+  { id:"azucar", tema:"heroes", nombre:"Barón Azúcar", emoji:"🍭", piezas:["chisteraazucar", "bigoteazucar", "capaazucar"], color:"azucar" },
+  { id:"brasa", tema:"heroes", nombre:"Rey Brasa", emoji:"🌋", piezas:["cuernosbrasa", "grietasbrasa", "rocasbrasa"], color:"brasa" },
+  { id:"tempano", tema:"heroes", nombre:"Reina Témpano", emoji:"❄️", piezas:["coronatempano", "antifaztempano", "capatempano"], color:"tempano" },
+  { id:"chef", tema:"oficios", nombre:"Chef", emoji:"👨‍🍳", piezas:["gorrochef","panuelochef"] },
+  { id:"vaquero", tema:"oficios", nombre:"Vaquero", emoji:"🤠", piezas:["sombrerovaquero","bandana"] },
+  { id:"payaso", tema:"personajes", nombre:"Payaso", emoji:"🤡", piezas:["peluca","narizpayaso","lazolunares"] },
+  { id:"policia", tema:"oficios", nombre:"Policía", emoji:"👮", piezas:["policia","aviador","corbata"] },
+  { id:"enfermeria", tema:"oficios", nombre:"Enfermería", emoji:"⚕️", piezas:["cofia","mascarilla","fonendo"] },
+  { id:"angel", tema:"personajes", nombre:"Ángel", emoji:"😇", piezas:["aureola","alitas"] },
+  { id:"pirata", tema:"personajes", nombre:"Pirata", emoji:"🏴‍☠️", piezas:["tricornio","parche","loro"] },
+  { id:"mago", tema:"personajes", nombre:"Mago", emoji:"🧙", piezas:["sombreromago","capaestrellas"] },
+  { id:"ricachon", tema:"personajes", nombre:"Ricachón", emoji:"🎩", piezas:["chistera","monoculo","pajarita"] },
+  { id:"clasica", tema:"originales", nombre:"Oveja clásica GBH", emoji:"🐏", piezas:["carnero"], color:"verde" },
+  { id:"campeon", tema:"originales", nombre:"Campeón GBH", emoji:"🥇", piezas:["corona","cinturon","capa"] },
+  { id:"burro", tema:"animales", nombre:"Burro", emoji:"🫏", piezas:["orejasburro","colaburro"], color:"gris" },
+  { id:"conejo", tema:"animales", nombre:"Conejo", emoji:"🐰", piezas:["orejasconejo","colaconejo"], color:"blanca" },
+  { id:"buho", tema:"animales", nombre:"Búho verde", emoji:"🦉", piezas:["penachos","picobuho"], color:"verde" },
+  { id:"zorro", tema:"animales", nombre:"Zorro", emoji:"🦊", piezas:["orejaszorro","colazorro"], color:"naranja" },
+  { id:"unicornio", tema:"animales", nombre:"Unicornio", emoji:"🦄", piezas:["cuernounicornio","colaunicornio"], color:"arcoiris" },
 ];
 
 // ─── Repositorio de mensajes ─────────────────────────────────────────────────
@@ -2358,7 +2391,7 @@ const MSGS_CONTEXTO = [
   "¡Hola Alejandro! ¿Listo para marcar el día? 🌱",
 ];
 
-const PERSONALIDADES = [
+export const PERSONALIDADES = [
   { id:"normal", nombre:"Normal", emoji:"🐑", nivel:1, coletillas:[] },
   { id:"optimista", nombre:"Optimista", emoji:"🌞", nivel:30, coletillas:[
     "¡Y recuerda: tú puedes con esto y con más! 💪",
@@ -2420,7 +2453,7 @@ const PERSONALIDADES = [
 
 
 // Zonas del cuerpo: un solo accesorio equipado por zona (intercambiables)
-const ZONAS = [
+export const ZONAS = [
   { id:"cabeza", nombre:"Cabeza", emoji:"🎩" },
   { id:"cuernos", nombre:"Cuernos", emoji:"🐏" },
   { id:"cara", nombre:"Cara", emoji:"🕶️" },
@@ -2463,6 +2496,7 @@ export const jfx = (nombre) => {
       rival:    [[330,0,0.07,"square",0.05],[440,0.07,0.09,"square",0.05]],
       carta:    [[660,0,0.06,"triangle",0.06]],
       golpe:    [[150,0,0.05,"sawtooth",0.08],[85,0.05,0.10,"sawtooth",0.07]],
+      acierto:  [[520,0,0.05,"triangle",0.05]],
       cura:     [[523,0,0.06,"sine",0.05],[784,0.06,0.09,"sine",0.05]],
       victoria: [[523,0,0.09,"square",0.05],[659,0.09,0.09,"square",0.05],[784,0.18,0.14,"square",0.06]],
       derrota:  [[330,0,0.12,"square",0.05],[220,0.12,0.18,"square",0.05]],
@@ -2503,313 +2537,8 @@ function AvatarRankBo({ color, equipados, nivel = 1, isMe = false, size = 38 }) 
   );
 }
 
-// ─── Bo para los juegos: `lado` en unidades del juego, `escala` = resolución del lienzo ───
-export const boJuego = (colorId, equipados, estado, lado, escala) =>
-  boLienzo(COLORES.find(c => c.id === colorId) || COLORES[0], Array.isArray(equipados) ? equipados : [], estado, lado, escala);
+// El único juego es el Duelo de Ovejas (src/DueloOvejas.jsx, 27-dic-2026): se carga aparte, al pulsar Jugar.
 
-// El juego de la oveja vive en src/JuegoOveja.jsx desde el 10-nov (MAESTRO-2026-1234): se carga
-// aparte, al abrir la zona de juego, y no con la app.
-
-
-// ─── Desplegable reutilizable del modal de personalización ───────────────────
-// Definido a nivel de módulo (NO dentro del componente) para que React no lo
-// desmonte/remonte en cada render: antes eso causaba parpadeo y podía "comerse"
-// un toque rápido en móviles lentos. El estado abierto/cerrado vive en el padre.
-function Desple({ titulo, resumen, open, onToggle, children }) {
-  return (
-    <div style={{ marginTop:8 }}>
-      <button onClick={onToggle}
-        style={{ width:"100%", background: open ? alpha(T.g1,0.10) : "rgba(255,255,255,0.04)",
-          border:`2px solid ${open ? T.bG : "rgba(255,255,255,0.10)"}`, borderRadius:13,
-          color:T.cr, fontWeight:900, fontSize:12.5, padding:"10px 12px", cursor:"pointer",
-          fontFamily:"inherit", display:"flex", justifyContent:"space-between", alignItems:"center" }}>
-        <span>{titulo}</span>
-        <span style={{ fontSize:10.5, color:T.t3, fontWeight:800, display:"flex", gap:7, alignItems:"center" }}>
-          <span>{resumen}</span><span>{open ? "▲" : "▼"}</span>
-        </span>
-      </button>
-      {open && <div style={{ animation:"popIn .18s ease-out", marginTop:8, marginBottom:4 }}>{children}</div>}
-    </div>
-  );
-}
-
-// ─── 🎨 Personalización de Bo (modal a pantalla completa) ────────────────────
-function PersonalizacionBo({ nombre, setNombre, color, setColor, equipados, setEquipados, nivel, personalidad, setPersonalidad, onCerrar }) {
-  const [borrador, setBorrador] = useState(nombre);
-  const [verConjuntos, setVerConjuntos] = useState(false);
-  const [abiertos, setAbiertos] = useState({});
-  const nuevoMensaje = () => {};
-
-  const seccion = { fontSize:11.5, fontWeight:900, color:T.t3, letterSpacing:1, textTransform:"uppercase", margin:"14px 0 8px" };
-
-  const cambiarPersonalidad = (p) => {
-    if (nivel < p.nivel) return;
-    setPersonalidad(p.id);
-    setMensaje(nuevoMensaje(estado, p.id));
-  };
-
-  const resetear = () => {
-    setEquipados([]);
-    setColor("blanca");
-    setPersonalidad("normal");
-    setMensaje(nuevoMensaje(estado, "normal"));
-  };
-
-  const btn = (active) => ({
-    padding:"8px 12px", borderRadius:14, border:`2px solid ${active ? T.g1 : "rgba(255,255,255,0.12)"}`,
-    background: active ? alpha(T.g1,0.18) : "rgba(255,255,255,0.04)",
-    color: active ? T.g2 : T.t2, fontWeight:700, fontSize:13, cursor:"pointer",
-    fontFamily:"inherit", transition:"all .15s",
-  });
-
-  const toggle = (id) => setAbiertos(a => ({ ...a, [id]: !a[id] }));
-
-  const equiparConjunto = (c) => {
-    const piezas = c.piezas
-      .map(id => ACCESORIOS.find(a => a.id === id))
-      .filter(a => a && nivel >= a.nivel);
-    if (!piezas.length) return;
-    const yaPuesto = piezas.every(p => equipados.includes(p.id));
-    if (yaPuesto) {
-      // Segundo clic: desequipar el conjunto completo
-      setEquipados(eq => eq.filter(id => !piezas.some(p => p.id === id)));
-      return;
-    }
-    setEquipados(eq => {
-      const zonasNuevas = piezas.map(p => p.zona);
-      const resto = eq.filter(id => {
-        const a = ACCESORIOS.find(x => x.id === id);
-        if (!a) return false;
-        if (a.set) return false;               // fuera TODAS las piezas de conjuntos anteriores
-        return !zonasNuevas.includes(a.zona);  // piezas sueltas: swap normal por zona
-      });
-      return [...resto, ...piezas.map(p => p.id)];
-    });
-    if (c.color && nivel >= (COLORES.find(x => x.id === c.color)?.nivel || 999)) setColor(c.color);
-  };
-
-  const toggleAcc = (a) => {
-    if (nivel < a.nivel) return;
-    setEquipados(eq => eq.includes(a.id)
-      ? eq.filter(x => x !== a.id)                                    // desequipar
-      : [...eq.filter(id => ACCESORIOS.find(x => x.id === id)?.zona !== a.zona), a.id]); // swap en su zona
-  };
-  return (
-
-            <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.6)", zIndex:9000,
-              display:"flex", justifyContent:"center", alignItems:"flex-start",
-              overflowY:"auto", padding:"0" }}><Atras cerrar={onCerrar}/>
-              <div style={{ background:T.bg, width:"100%", maxWidth:420, minHeight:"100%",
-                animation:"popIn .2s ease-out", paddingBottom:0, display:"flex", flexDirection:"column" }}>
-                {/* Cabecera fija del modal */}
-                <div style={{ position:"sticky", top:0, zIndex:2, background:T.bg,
-                  display:"flex", justifyContent:"space-between", alignItems:"center",
-                  padding:"calc(16px + env(safe-area-inset-top, 0px)) 18px 16px", borderBottom:`1px solid rgba(255,255,255,0.08)` }}>
-                  <div style={{ fontWeight:900, fontSize:17, color:T.g2 }}>{tx("🎨 Personalizar a {n}",{n:nombre})}</div>
-                  <button onClick={() => onCerrar()}
-                    style={{ background:"rgba(255,255,255,0.08)", border:"none", color:T.wh,
-                      fontSize:18, cursor:"pointer", fontFamily:"inherit", fontWeight:900,
-                      borderRadius:12, width:38, height:38 }}>✕</button>
-                </div>
-
-                {/* Vista previa de la oveja en el modal */}
-                <div style={{ display:"flex", justifyContent:"center", padding:"14px 0 4px" }}>
-                  <Sheep estado="feliz" equipados={equipados} color={color} size={150} girable />
-                </div>
-
-                <div style={{ padding:"0 18px", flex:1 }}>
-              {/* Nombre (siempre visible) */}
-              <div style={seccion}>{tx("Nombre")}</div>
-              <div style={{ display:"flex", gap:8, marginBottom:12 }}>
-                <input value={nombre} maxLength={12}
-                  onChange={e => setNombre(e.target.value)}
-                  style={{ flex:1, background:"rgba(255,255,255,0.08)", border:`2px solid ${T.bG}`,
-                    borderRadius:12, color:T.wh, fontWeight:900, fontSize:15, padding:"9px 12px",
-                    fontFamily:"inherit", outline:"none", minWidth:0 }} />
-                <div style={{ display:"flex", alignItems:"center", fontSize:11.5, color:T.t3, fontWeight:700 }}>
-                  {tx("máx. 12")}
-                </div>
-              </div>
-
-              {/* Carácter (desplegable) */}
-              <Desple titulo={tx("🎭 Carácter")} open={!!abiertos.caracter} onToggle={() => toggle("caracter")}
-                resumen={tx((PERSONALIDADES.find(p => p.id === personalidad) || {}).nombre)}>
-                <div style={{ display:"flex", flexWrap:"wrap", gap:7 }}>
-                  {PERSONALIDADES.map(p => {
-                    const locked = nivel < p.nivel;
-                    const on = personalidad === p.id;
-                    return (
-                      <button key={p.id} onClick={() => cambiarPersonalidad(p)}
-                        style={{ ...btn(on), opacity: locked ? 0.45 : 1,
-                          cursor: locked ? "not-allowed" : "pointer", padding:"8px 10px" }}>
-                        {p.emoji} {tx(p.nombre)}
-                        <span style={{ fontSize:10, marginLeft:5, fontWeight:900,
-                          color: locked ? T.red : on ? T.g2 : T.au1 }}>
-                          {locked ? `🔒 ${p.nivel}` : p.nivel > 1 ? tx(`Nv ${p.nivel}`) : ""}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-                {personalidad !== "normal" && (
-                  <div style={{ fontSize:11, color:T.t3, marginTop:6, fontStyle:"italic" }}>
-                    {tx("El carácter añade coletillas a los mensajes de {n} — toca el bocadillo para probarlo.",{n:nombre})}
-                  </div>
-                )}
-              </Desple>
-
-              {/* Color y skins (desplegable) */}
-              <Desple titulo={tx("🎨 Color y skins")} open={!!abiertos.color} onToggle={() => toggle("color")}
-                resumen={tx((COLORES.find(c => c.id === color) || {}).nombre)}>
-                {(() => {
-                  const swatch = (c) => {
-                    const locked = nivel < c.nivel;
-                    const on = color === c.id;
-                    return (
-                      <button key={c.id} onClick={() => !locked && setColor(c.id)}
-                        title={tx(c.nombre)}
-                        style={{ width:52, borderRadius:14, border:`2.5px solid ${on ? T.au1 : "rgba(255,255,255,0.15)"}`,
-                          background:"rgba(255,255,255,0.04)", padding:"6px 0 4px", cursor: locked ? "not-allowed" : "pointer",
-                          opacity: locked ? 0.4 : 1, fontFamily:"inherit" }}>
-                        <div style={{ width:24, height:24, borderRadius:8, margin:"0 auto",
-                          background: swatchBg(c),
-                          border:`2px solid ${c.bandas ? "rgba(0,0,0,0.25)" : c.w}`, display:"flex", alignItems:"center",
-                          justifyContent:"center", fontSize:13 }}>{!c.bandas ? (c.emoji || "") : ""}</div>
-                        <div style={{ fontSize:9.5, fontWeight:800, color: locked ? T.red : on ? T.au1 : T.t2, marginTop:3,
-                          maxWidth:50, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
-                          {locked ? `🔒 ${c.nivel}` : (c.mundial ? `${c.emoji} ${tx(c.nombre)}` : tx(c.nombre.split(" ")[0]))}
-                        </div>
-                      </button>
-                    );
-                  };
-                  return (<>
-                    <div style={{ display:"flex", flexWrap:"wrap", gap:8 }}>
-                      {COLORES.filter(c => !c.mundial).map(swatch)}
-                    </div>
-                    <div style={{ fontSize:11, fontWeight:900, color:T.au1, letterSpacing:0.5,
-                      margin:"14px 0 8px", display:"flex", alignItems:"center", gap:6 }}>
-                      {tx("🏆 Selecciones · Mundial 2026")}
-                    </div>
-                    <div style={{ display:"flex", flexWrap:"wrap", gap:8 }}>
-                      {COLORES.filter(c => c.mundial).map(swatch)}
-                    </div>
-                    <div style={{ fontSize:11, color:T.t3, marginTop:8, fontStyle:"italic" }}>
-                      {tx("Viste a {n} con los colores de tu selección durante el Mundial. ⚽",{n:nombre})}
-                    </div>
-                  </>);
-                })()}
-              </Desple>
-
-              {/* Accesorios: una zona = un desplegable */}
-              {ZONAS.map(z => {
-                const items = ACCESORIOS.filter(a => a.zona === z.id);
-                if (!items.length) return null;
-                const equipado = items.find(a => equipados.includes(a.id));
-                const desbloq = items.filter(a => nivel >= a.nivel).length;
-                const minNivel = Math.min(...items.map(a => a.nivel));
-                // Resumen de cabecera: si hay algo puesto, se muestra; si no, progreso
-                // de desbloqueo (para que NO parezca desactivado/roto cuando aún no toca).
-                const resumen = equipado
-                  ? `${equipado.emoji} ${tx(equipado.nombre)}`
-                  : desbloq > 0
-                    ? tx(`${desbloq}/${items.length} · libre`)
-                    : tx(`🔒 desde Nv ${minNivel}`);
-                return (
-                  <Desple key={z.id} titulo={`${z.emoji} ${tx(z.nombre)}`}
-                    open={!!abiertos["z-" + z.id]} onToggle={() => toggle("z-" + z.id)}
-                    resumen={resumen}>
-                    {desbloq === 0 && (
-                      <div style={{ fontSize:11.5, color:T.t3, background:"rgba(255,255,255,0.04)",
-                        border:"1px dashed rgba(255,255,255,0.14)", borderRadius:10, padding:"8px 10px",
-                        marginBottom:8 }}>
-                        {tx("Aún no hay nada desbloqueado aquí. La primera pieza llega al")} <b style={{color:T.au1}}>{tx(`Nv ${minNivel}`)}</b> {tx("— sigue registrando para subir de nivel. 💪")}
-                      </div>
-                    )}
-                    <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 }}>
-                      {items.map(a => {
-                        const locked = nivel < a.nivel;
-                        const on = equipados.includes(a.id);
-                        return (
-                          <button key={a.id} onClick={() => toggleAcc(a)} style={{
-                            ...btn(on), opacity: locked ? 0.45 : 1, textAlign:"left",
-                            display:"flex", justifyContent:"space-between", alignItems:"center",
-                            cursor: locked ? "not-allowed" : "pointer", padding:"9px 10px",
-                          }}>
-                            <span style={{ fontSize:12.5 }}>{a.emoji} {tx(a.nombre)}</span>
-                            <span style={{ fontSize:10.5, color: locked ? T.red : T.au1, fontWeight:900 }}>
-                              {locked ? `🔒 ${a.nivel}` : on ? "✓" : tx(`Nv ${a.nivel}`)}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </Desple>
-                );
-              })}
-
-              {/* Conjuntos temáticos (desplegable, al final) */}
-              <button onClick={() => setVerConjuntos(v => !v)}
-                style={{ width:"100%", marginTop:16, background: verConjuntos ? alpha(T.pur,0.12) : "rgba(255,255,255,0.05)",
-                  border:`2px solid ${verConjuntos ? "${alpha(T.pur,0.4)}" : "rgba(255,255,255,0.12)"}`,
-                  borderRadius:14, color: verConjuntos ? T.pur : T.cr, fontWeight:900, fontSize:13.5,
-                  padding:"10px 0", cursor:"pointer", fontFamily:"inherit" }}>
-                {tx("🎭 Conjuntos completos")} {verConjuntos ? "▲" : "▼"}
-              </button>
-              {verConjuntos && (<div style={{ animation:"popIn .2s ease-out", marginTop:2 }}>
-              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 }}>
-                {CONJUNTOS.map(c => {
-                  const piezas = c.piezas.map(id => ACCESORIOS.find(a => a.id === id)).filter(Boolean);
-                  const desbloq = piezas.filter(p => nivel >= p.nivel).length;
-                  const completo = desbloq === piezas.length;
-                  const puesto = completo && piezas.every(p => equipados.includes(p.id));
-                  return (
-                    <button key={c.id} onClick={() => equiparConjunto(c)}
-                      style={{ ...btn(puesto), opacity: desbloq === 0 ? 0.4 : 1, textAlign:"left",
-                        display:"flex", justifyContent:"space-between", alignItems:"center",
-                        cursor: desbloq === 0 ? "not-allowed" : "pointer", padding:"9px 10px" }}>
-                      <span style={{ fontSize:12.5 }}>{c.emoji} {tx(c.nombre)}</span>
-                      <span style={{ fontSize:10.5, fontWeight:900,
-                        color: completo ? T.au1 : T.t3 }}>
-                        {desbloq}/{piezas.length}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              <div style={{ fontSize:11, color:T.t3, marginTop:6, marginBottom:4, fontStyle:"italic" }}>
-                {tx("Tocar un conjunto equipa sus piezas desbloqueadas. Todas son combinables entre sets.")}
-              </div>
-              </div>)}
-
-              {/* Reseteo a la oveja original */}
-              <button onClick={resetear}
-                style={{ width:"100%", marginTop:10, marginBottom:8, background:alpha(T.red,0.08),
-                  border:`2px solid ${alpha(T.red,0.3)}`, borderRadius:13, color:"#FF8A8A",
-                  fontWeight:900, fontSize:12.5, padding:"10px 0", cursor:"pointer",
-                  fontFamily:"inherit" }}>
-                {tx("↺ Restablecer oveja original")}
-              </button>
-                </div>
-
-                {/* Footer fijo: el botón de aplicar queda SIEMPRE visible y por encima
-                    del área segura de iOS (home indicator / barra inferior de Safari),
-                    para que en iPhone no se corte y se pueda pulsar siempre. */}
-                <div style={{ position:"sticky", bottom:0, zIndex:3, background:T.bg,
-                  padding:"12px 18px calc(12px + env(safe-area-inset-bottom, 0px))",
-                  borderTop:"1px solid rgba(255,255,255,0.08)",
-                  boxShadow:"0 -10px 22px -10px rgba(0,0,0,0.55)" }}>
-                  <button onClick={() => onCerrar()}
-                    style={{ width:"100%", background:`linear-gradient(180deg,${T.g2},${T.g1})`,
-                      border:"none", borderRadius:16, color:T.bg, fontWeight:900, fontSize:16,
-                      padding:"14px 0", cursor:"pointer", fontFamily:"inherit", boxShadow:`0 4px 0 ${T.g3}` }}>
-                    {tx("✓ Aplicar cambios")}
-                  </button>
-                </div>
-              </div>
-            </div>
-          
-  );
-}
 
 // ─── 🎉 Bienvenida de Bo (1ª vez): presentación y adopción con nombre propio ───
 // ─── EL TUTORIAL INTERACTIVO (ago-2026) ──────────────────────────────────────
@@ -2988,10 +2717,10 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
           <Atras nivel={NIVEL_VISTA} cerrar={atras}/>
           <button onClick={atras} aria-label={EN?'Back':'Volver'} style={{background:'none',border:'none',color:T.t2,fontSize:20,cursor:'pointer',padding:'8px 12px',margin:'-8px 0 -8px -8px',lineHeight:1}}>←</button>
           <div style={{flex:1,fontWeight:900,fontSize:14,color:T.g2}}>{EN?'Sign-up with Bo':'Tu alta con Bo'} 🐑</div>
-          {[{code:'es',flag:'🇪🇸'},{code:'en',flag:'🇬🇧'}].map(({code,flag})=>(
-            <button key={code} onClick={()=>{ lsSet('gbh:lang',code); setLang(code); }}
-              style={{fontSize:16,background:lang===code?'rgba(45,155,90,0.2)':'rgba(255,255,255,0.08)',
-                border:`2px solid ${lang===code?T.g1:'rgba(255,255,255,0.15)'}`,borderRadius:9,padding:'2px 6px',cursor:'pointer'}}>
+          {BANDERAS.map(({code,flag,nombre})=>(
+            <button key={code} aria-label={nombre} aria-pressed={idiomaApp()===code} onClick={()=>elegirIdioma(code,setLang)}
+              style={{fontSize:16,background:idiomaApp()===code?'rgba(45,155,90,0.2)':'rgba(255,255,255,0.08)',
+                border:`2px solid ${idiomaApp()===code?T.g1:'rgba(255,255,255,0.15)'}`,borderRadius:9,padding:'2px 6px',cursor:'pointer'}}>
               {flag}
             </button>
           ))}
@@ -3407,10 +3136,17 @@ function getBoEstadoInicio(streak, dietDone, allDone, sleepDone, hora){
 // ─── Speech bubble ─────────────────────────────────────────────────────────
 // `onClick` y `pista` solo llegan con Bo encendido (profiles.bo_activo): el bocadillo abre
 // «Pregúntale a Bo». Bo en sí NO se toca: sus 5 toques son la puerta de administración.
-function Bubble({msg,onClick,pista}){
+// `onQuitar`: la X que lo esconde (27-dic-2026). Se recupera en Tú → Ajustes → Mensajes de Bo.
+function Bubble({msg,onClick,pista,onQuitar,txQuitar}){
   return(
     <div onClick={onClick} role={onClick?"button":undefined} data-bo-bocadillo={onClick?"":undefined} style={{background:T.cr,borderRadius:22,padding:"11px 18px",maxWidth:230,position:"relative",boxShadow:"0 6px 20px rgba(0,0,0,0.45)",border:`3px solid ${T.au1}`,animation:"popIn 0.4s cubic-bezier(0.34,1.56,0.64,1)",cursor:onClick?"pointer":"default"}}>
       <p style={{fontSize:13,fontWeight:800,color:"#2A1800",lineHeight:1.45,textAlign:"center",margin:0,fontFamily:"'Nunito',sans-serif"}}>{msg}</p>
+      {onQuitar&&<button type="button" data-quitar-globo aria-label={txQuitar} title={txQuitar} onClick={(e)=>{ e.stopPropagation(); onQuitar(); }}
+        style={{position:"absolute",top:-24,right:-24,width:44,height:44,padding:0,border:"none",background:"none",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>
+        <span aria-hidden="true" style={{width:26,height:26,boxSizing:"border-box",borderRadius:"50%",background:T.cr,border:`2.5px solid ${T.au1}`,color:"#2A1800",display:"flex",alignItems:"center",justifyContent:"center",boxShadow:"0 2px 6px rgba(0,0,0,0.4)"}}>
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"/></svg>
+        </span>
+      </button>}
       {pista&&<p style={{fontSize:11,fontWeight:900,color:"#7A5200",lineHeight:1.3,textAlign:"center",margin:"5px 0 0",fontFamily:"'Nunito',sans-serif"}}>{pista}</p>}
       <div style={{position:"absolute",bottom:-17,left:"50%",transform:"translateX(-50%)",width:0,height:0,borderLeft:"13px solid transparent",borderRight:"13px solid transparent",borderTop:`17px solid ${T.au1}`}}/>
       <div style={{position:"absolute",bottom:-12,left:"50%",transform:"translateX(-50%)",width:0,height:0,borderLeft:"10px solid transparent",borderRight:"10px solid transparent",borderTop:`12px solid ${T.cr}`}}/>
@@ -3535,7 +3271,7 @@ function getISOWeek(d=new Date()){
 function WeekPath({logs,onOpenChest}){
   const t=useLang();
   const today=new Date(),dow=today.getDay();
-  const dayLbls=t("dayLabels");
+  const dayLbls=inicialesDias(t("dayLabels"));
   const days=Array.from({length:7},(_,i)=>{
     const d=new Date();d.setDate(today.getDate()-(dow===0?6:dow-1)+i);
     const key=toKey(d),isToday=key===toKey(),done=!!logs.find(l=>l.date===key&&l.diet);
@@ -4551,7 +4287,7 @@ export function calcularObjetivo({sex,height,age,ent,goal,currentW,plazo},lang){
       bmr:k.bmr,tdee:k.tdee,adj:k.adj,target:k.target,
       loseGain:k.goalW&&k.goalW!==Number(currentW)?(currentW>k.goalW?"deficit":"surplus"):null,at:now,
       inputs:{sex,height:String(height),age:String(edadIdx),act:String(actIdx),ent:String(ent),goal:String(goal??""),plazo:dias??""},plazo:dias,
-      goalW:k.goalW,currentW,date:new Date().toLocaleDateString(lang==="en"?"en-GB":"es-ES",{day:"2-digit",month:"short",year:"numeric"})
+      goalW:k.goalW,currentW,date:new Date().toLocaleDateString(regional(lang==="en"),{day:"2-digit",month:"short",year:"numeric"})
     },
     perfil:{sex,height_cm:h,age_range:AGE_LABELS[edadIdx],activity:ACT_LABELS[actIdx],
       target_kcal:k.target,calc_updated_at:now,goal_weight:k.goalW},
@@ -5273,7 +5009,7 @@ async function generarTarjetaProgreso({nombre, chartData, goalWeight, lang}){
   // ── Cabecera de marca ──
   x.textAlign="center";
   x.fillStyle="#c9a84c"; x.font=F(900,30);
-  x.fillText("🌱 G B H   N U T R I C I Ó N", W/2, 92);
+  x.fillText(`🌱 G B H   ${rotuloMarca()}`, W/2, 92);
   x.fillStyle="#fafdf6"; x.font=F(900,66);
   x.fillText(es?"MI PROGRESO":"MY PROGRESS", W/2, 178);
   x.fillStyle="rgba(250,253,246,0.75)"; x.font=F(700,32);
@@ -5389,7 +5125,7 @@ async function generarTarjetaHito({icono, cifra, etiqueta, sub, nombre, dorada, 
   // Marca
   x.textAlign="center";
   x.fillStyle="#c9a84c"; x.font=F(900,38);
-  x.fillText("🌱 G B H   N U T R I C I Ó N", W/2, 170);
+  x.fillText(`🌱 G B H   ${rotuloMarca()}`, W/2, 170);
   if(nombre){
     x.fillStyle="rgba(250,253,246,0.75)"; x.font=F(800,40);
     x.fillText(nombre, W/2, 246);
@@ -5411,7 +5147,7 @@ async function generarTarjetaHito({icono, cifra, etiqueta, sub, nombre, dorada, 
   // Subtítulo
   if(sub){
     x.fillStyle="rgba(250,253,246,0.7)"; x.font=F(700,42);
-    const palabras=sub.split(" "); let linea="", ly=1300;
+    const palabras=cadena(sub).split(" "); let linea="", ly=1300;
     for(const p of palabras){
       const test=linea?linea+" "+p:p;
       if(x.measureText(test).width>W-220){ x.fillText(linea,W/2,ly); linea=p; ly+=60; }
@@ -5439,7 +5175,7 @@ async function generarTarjetaHito({icono, cifra, etiqueta, sub, nombre, dorada, 
 function TarjetaMetabolismo({seg,lang}){
   if(!seg?.tdee) return null;
   const es=lang!=='en';
-  const nf=v=>Math.round(v).toLocaleString(es?'es-ES':'en-US');
+  const nf=v=>Math.round(v).toLocaleString(regional(!es));
   const d=seg.deficit;
   const esDef=d!=null&&d<0;
   const ret=seg.retencion_kg;
@@ -5754,7 +5490,7 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
   const onFile = (e) => {
     const file = e.target.files?.[0];
     if(!file) return;
-    if(file.size > 5*1024*1024){ alert(tx("Máximo 5MB")); return; }
+    if(file.size > 5*1024*1024){ alert(cadena(lang==="en"?"Max 5 MB":"Máximo 5 MB")); return; }
     const reader = new FileReader();
     reader.onload = (ev) => { setPhoto(ev.target.result); onSavePhoto(ev.target.result); };
     reader.readAsDataURL(file);
@@ -5903,12 +5639,12 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 0",borderBottom:"1px solid rgba(255,255,255,0.07)"}}>
             <div style={{fontSize:10,color:T.t2,textTransform:"uppercase",letterSpacing:"0.08em",fontFamily:"'DM Sans',sans-serif"}}>{t("langLabel")}</div>
             <div style={{display:"flex",gap:6}}>
-              {[{code:"es",flag:"🇪🇸"},{code:"en",flag:"🇬🇧"}].map(({code,flag})=>(
-                <button key={code} onClick={()=>setLang(code)}
-                  style={{fontSize:22,background:lang===code?alpha(T.g1,0.2):"rgba(255,255,255,0.06)",
-                    border:`2px solid ${lang===code?T.g1:"rgba(255,255,255,0.1)"}`,
+              {BANDERAS.map(({code,flag,nombre})=>(
+                <button key={code} aria-label={nombre} aria-pressed={idiomaApp()===code} onClick={()=>elegirIdioma(code,setLang)}
+                  style={{fontSize:22,background:idiomaApp()===code?alpha(T.g1,0.2):"rgba(255,255,255,0.06)",
+                    border:`2px solid ${idiomaApp()===code?T.g1:"rgba(255,255,255,0.1)"}`,
                     borderRadius:10,padding:"4px 8px",cursor:"pointer",
-                    boxShadow:lang===code?`0 2px 0 ${T.g3}`:"none",transition:"all 0.15s"}}>
+                    boxShadow:idiomaApp()===code?`0 2px 0 ${T.g3}`:"none",transition:"all 0.15s"}}>
                   {flag}
                 </button>
               ))}
@@ -5995,8 +5731,8 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
                     setPortalLoading(true);
                     const ok = await abrirPortalStripe(profile?.id);
                     setPortalLoading(false);
-                    if(!ok) alert(lang==="en"?"We couldn't open your subscription here. If you pay through the App Store, manage it on your iPhone: Settings → your name → Subscriptions. If not, please try again."
-                      :"No hemos podido abrir tu suscripción aquí. Si pagas por la App Store, se gestiona en tu iPhone: Ajustes → tu nombre → Suscripciones. Si no, inténtalo de nuevo.");
+                    if(!ok) alert(cadena(lang==="en"?"We couldn't open your subscription here. If you pay through the App Store, manage it on your iPhone: Settings → your name → Subscriptions. If not, please try again."
+                      :"No hemos podido abrir tu suscripción aquí. Si pagas por la App Store, se gestiona en tu iPhone: Ajustes → tu nombre → Suscripciones. Si no, inténtalo de nuevo."));
                   }}
                   style={{background:"rgba(255,255,255,0.08)",border:"1.5px solid rgba(255,255,255,0.18)",
                     borderRadius:10,padding:"8px 12px",color:T.t1,fontWeight:800,fontSize:12,
@@ -6416,11 +6152,13 @@ export function GBHApp(){
   };
   const [lang,    setLang]    = useState(()=>lsGet("gbh:lang","es"));
   const [, setInglesListo] = useState(0);
-  useEffect(()=>{ document.documentElement.lang=lang==="en"?"en":"es"; },[lang]);   // lectores de pantalla y traductor del navegador
+  useEffect(()=>{ document.documentElement.lang=lang==="en"?(encima()||"en"):"es"; },[lang]);   // lectores de pantalla y traductor del navegador
   idiomaRecetas(lang, sbPinRpc);   // antes de pintar nada: menú, recetas y compra en el idioma elegido (src/recetasEn.js)
   useEffect(()=>alLlegarIngles(()=>setInglesListo(x=>x+1)),[]);
   useEffect(()=>{ if(lang==="en"&&!TRANS.en) cargarIngles().then(ok=>{ if(ok) setInglesListo(x=>x+1); }); },[lang]);
   const [muted,   setMuted]   = useState(()=>lsGet("gbh:mute",false));
+  const [globoBo, setGloboBo] = useState(()=>lsGet("gbh:globoBo",true)!==false);   // bocadillo de Bo en Inicio: se quita con su X
+  const ponGlobo = (v)=>{ setGloboBo(v); lsSet("gbh:globoBo",v); };
   const sfx = (name,...args) => { if(!muted){ SFX[name]?.(...args); if(HAPTIC_DE_SFX[name]) haptic(HAPTIC_DE_SFX[name]); } };
   // En iOS, la app ve el perfil por vistaTienda (el Estándar como gratis). setProfile sigue escribiendo
   // el estado de verdad; ningún camino escribe `plan` en la base salvo las degradaciones, que piden
@@ -7533,6 +7271,7 @@ export function GBHApp(){
   const registrandoRef=useRef(false);     // candado: una partida se registra UNA vez
   const [ptsHoy,setPtsHoy]=useState(0);
   const [ptsSemana,setPtsSemana]=useState(0);
+  const atrasDueloRef=useRef(null);
   const arrancarJuegoRef=useRef(null);
   // ── La regla de 30 s del servidor, hecha visible ───────────────────────────
   // registrar_partida_juego rechaza (`demasiado_rapido`) toda partida registrada
@@ -8133,9 +7872,9 @@ export function GBHApp(){
         if(!todasRecetasRef.current) setBusqLoading(true);
         const qEn = lang==="en" ? texto.trim().replace(/[^\p{L}\d -]/gu,"") : "";
         // Cada palabra por separado: «lentil soup» encuentra «Soup of Lentils».
-        const palabras = qEn.split(/\s+/).map(w=>w.length>3?w.replace(/(ies|s)$/,""):w).filter(w=>w.length>1).slice(0,5).map(w=>`nombre.ilike.*${w}*`).join(",");
+        const palabras = qEn.split(/\s+/).map(w=>encima()?recetasEncima().raizNombre(w):w.length>3?w.replace(/(ies|s)$/,""):w).filter(w=>w.length>1).slice(0,5).map(w=>`nombre.ilike.*${w}*`).join(",");
         const [todas, enIngles] = await Promise.all([cargarTodasRecetas(),
-          !palabras ? null : sbReq("GET",`recipes_i18n?lang=eq.en&and=${encodeURIComponent(`(${palabras})`)}&select=clave&limit=1000`).catch(()=>null)]);
+          !palabras ? null : sbReq("GET",`recipes_i18n?lang=eq.${encima()||"en"}&and=${encodeURIComponent(`(${palabras})`)}&select=clave&limit=1000`).catch(()=>null)]);
         if(seq !== busqSeqRef.current) return; // llegó tarde: descartar
         setBusqResults(filtrarPorIngrediente(todas, texto, new Set((enIngles||[]).map(x=>x.clave))));
       }catch(e){ if(seq === busqSeqRef.current) setBusqResults([]); }
@@ -10240,7 +9979,9 @@ export function GBHApp(){
       k === "gbh:lastEmail" ||
       k === "gbh:userPhoto" ||
       k === "gbh:mute" ||
+      k === "gbh:globoBo" ||
       k === "gbh:lang" ||
+      k === "gbh:idioma" ||
       k.startsWith("gbh:tlog:") ||
       k.startsWith("gbh:recipe:") ||
       k.startsWith("gbh:quiz:") ||
@@ -10600,12 +10341,12 @@ export function GBHApp(){
 
       {/* Selector de idioma — arriba derecha */}
       <div style={{position:"fixed",top:16,right:16,display:"flex",gap:6,zIndex:100}}>
-        {[{code:"es",flag:"🇪🇸"},{code:"en",flag:"🇬🇧"}].map(({code,flag})=>(
-          <button key={code} onClick={()=>{ lsSet("gbh:lang",code); setLang(code); }}
-            style={{fontSize:20,background:lang===code?alpha(T.g1,0.2):"rgba(255,255,255,0.08)",
-              border:`2px solid ${lang===code?T.g1:"rgba(255,255,255,0.15)"}`,
+        {BANDERAS.map(({code,flag,nombre})=>(
+          <button key={code} aria-label={nombre} aria-pressed={idiomaApp()===code} onClick={()=>elegirIdioma(code,setLang)}
+            style={{fontSize:20,background:idiomaApp()===code?alpha(T.g1,0.2):"rgba(255,255,255,0.08)",
+              border:`2px solid ${idiomaApp()===code?T.g1:"rgba(255,255,255,0.15)"}`,
               borderRadius:10,padding:"4px 8px",cursor:"pointer",
-              boxShadow:lang===code?`0 2px 0 ${T.g3}`:"none",transition:"all 0.15s"}}>
+              boxShadow:idiomaApp()===code?`0 2px 0 ${T.g3}`:"none",transition:"all 0.15s"}}>
             {flag}
           </button>
         ))}
@@ -10716,12 +10457,12 @@ export function GBHApp(){
       </button>
       {/* Selector de idioma — esquina superior derecha */}
       <div style={{position:"fixed",top:"calc(16px + env(safe-area-inset-top, 0px))",right:16,display:"flex",gap:6,zIndex:100}}>
-        {[{code:"es",flag:"🇪🇸"},{code:"en",flag:"🇬🇧"}].map(({code,flag})=>(
-          <button key={code} onClick={()=>{ lsSet("gbh:lang",code); setLang(code); }}
-            style={{fontSize:20,background:lang===code?alpha(T.g1,0.2):"rgba(255,255,255,0.08)",
-              border:`2px solid ${lang===code?T.g1:"rgba(255,255,255,0.15)"}`,
+        {BANDERAS.map(({code,flag,nombre})=>(
+          <button key={code} aria-label={nombre} aria-pressed={idiomaApp()===code} onClick={()=>elegirIdioma(code,setLang)}
+            style={{fontSize:20,background:idiomaApp()===code?alpha(T.g1,0.2):"rgba(255,255,255,0.08)",
+              border:`2px solid ${idiomaApp()===code?T.g1:"rgba(255,255,255,0.15)"}`,
               borderRadius:10,padding:"4px 8px",cursor:"pointer",
-              boxShadow:lang===code?`0 2px 0 ${T.g3}`:"none",transition:"all 0.15s"}}>
+              boxShadow:idiomaApp()===code?`0 2px 0 ${T.g3}`:"none",transition:"all 0.15s"}}>
             {flag}
           </button>
         ))}
@@ -11219,9 +10960,9 @@ export function GBHApp(){
     // farmear +100 por victoria sin gastar partidas.
     if(partidaEnCursoRef.current){
       const pts=Math.max(0,scoreVivoRef.current||0);
-      const seguir=window.confirm(lang==="en"
+      const seguir=window.confirm(cadena(lang==="en"
         ?`Leave now? The diamond is already spent — the game will be saved with ${pts} points.`
-        :`¿Salir ahora? El diamante ya está gastado — la partida se guardará con ${pts} puntos.`);
+        :`¿Salir ahora? El diamante ya está gastado — la partida se guardará con ${pts} puntos.`));
       if(!seguir) return;
       partidaEnCursoRef.current=false;
       finPartida(pts);
@@ -11434,32 +11175,32 @@ export function GBHApp(){
       {cafeinaAbierta&&<React.Suspense fallback={null}><Cafeina profile={profile} weights={weights} medicacion={suplPlan} lang={lang} t={t} T={T} sfx={sfx} onClose={()=>setCafeinaAbierta(false)}/></React.Suspense>}
       {creatinaAbierta&&<React.Suspense fallback={null}><Creatina profile={profile} weights={weights} medicacion={suplPlan} tipoDieta={creatinaDatos.tipoDieta} sumaPliegues={creatinaDatos.sumaPliegues} lang={lang} t={t} T={T} sfx={sfx} onClose={()=>setCreatinaAbierta(false)}/></React.Suspense>}
       {zonaJuego&&(
-        <div style={{position:"fixed",inset:0,zIndex:9000,background:T.bg,display:"flex",flexDirection:"column"}}><Atras cerrar={cerrarZonaJuego}/>
-          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"calc(14px + env(safe-area-inset-top, 0px)) 16px 8px"}}>
-            <div style={{fontWeight:900,fontSize:16,color:T.g2}}>{tx("🐑 Zona de juego")}</div>
-            <button onClick={cerrarZonaJuego} style={{width:38,height:38,borderRadius:12,background:"rgba(255,255,255,0.07)",border:"1.5px solid rgba(255,255,255,0.12)",color:T.cr,fontSize:16,cursor:"pointer"}}>✕</button>
+        <div style={{position:"fixed",inset:0,zIndex:9000,background:T.bg,display:"flex",flexDirection:"column"}}><Atras cerrar={()=>{ if(!(atrasDueloRef.current&&atrasDueloRef.current())) cerrarZonaJuego(); }}/>
+          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"calc(8px + env(safe-area-inset-top, 0px)) 16px 8px"}}>
+            <div style={{fontWeight:900,fontSize:16,color:T.g2}}>{tx("Duelo de Ovejas")}</div>
+            <button aria-label={tx("Cerrar")} onClick={cerrarZonaJuego} style={{width:38,height:38,borderRadius:12,background:"rgba(255,255,255,0.07)",border:"1.5px solid rgba(255,255,255,0.12)",color:T.cr,fontSize:16,cursor:"pointer"}}>✕</button>
           </div>
           <div style={{flex:1,display:"flex",flexDirection:"column",minHeight:0}}>
             <div style={{flex:1,display:"flex",flexDirection:"column",minHeight:0,width:"100%"}}>
               <React.Suspense fallback={<div style={{flex:1}}/>}>
-              <JuegoOveja color={boColor} equipados={boEquipados} nombre={boNombre} perfilId={profile?.id}
-                partidasProp={partidasRestantes} puntosHoy={ptsHoy} puntosSemana={ptsSemana}
+              <DueloOvejas nombre={fn||boNombre} perfilId={profile?.id} lang={lang}
+                partidasProp={partidasRestantes} puntosSemana={ptsSemana}
                 onFinPartida={finPartida} onPagarYJugar={pagarYJugar}
                 esperaSeg={esperaJugar} cargandoPartidas={!partidasListas}
                 scoreRef={scoreVivoRef} onScoreVivo={(p)=>{ if(p!==null) anotarPuntos(p); }}
-                onSalir={()=>setZonaJuego(false)} arrancarRef={arrancarJuegoRef}/>
+                arrancarRef={arrancarJuegoRef} atrasRef={atrasDueloRef}/>
               </React.Suspense>
             </div>
           </div>
         </div>
       )}
       {panelBo&&(
-        <PersonalizacionBo nombre={boNombre} setNombre={setBoNombre}
+        <React.Suspense fallback={null}><EditorBo nombre={boNombre} setNombre={setBoNombre}
           color={boColor} setColor={setBoColor}
           equipados={boEquipados} setEquipados={setBoEquipados}
           personalidad={boPersonalidad} setPersonalidad={setBoPersonalidad}
           nivel={boNivel}
-          onCerrar={()=>{ setPanelBo(false); guardarBo(); }}/>
+          onCerrar={()=>{ setPanelBo(false); guardarBo(); }}/></React.Suspense>
       )}
       {/* 12-sep-2026 (orden de Alejandro): el modal del PIN ESPERA a que termine
           el tutorial. Antes se pintaba encima del alta nueva a los 700 ms, con
@@ -11921,11 +11662,11 @@ export function GBHApp(){
           <div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:14,paddingTop:4,paddingBottom:18}}>
 
             {/* Fila: el bocadillo de Bo (6-oct-2026: la diana y el sonido ya no van a los lados) */}
-            <div style={{display:"flex",alignItems:"center",width:"100%",gap:8,paddingLeft:4,paddingRight:4}}>
+            {globoBo&&<div style={{display:"flex",alignItems:"center",width:"100%",gap:8,paddingLeft:4,paddingRight:4}}>
 
               {/* Bocadillo centrado */}
               <div style={{flex:1,display:"flex",justifyContent:"center"}}>
-                <Bubble msg={(()=>{
+                <Bubble onQuitar={()=>{ sfx("tap"); ponGlobo(false); }} txQuitar={lang==='en'?"Hide Bo's messages":'Quitar los mensajes de Bo'} msg={(()=>{
                   const base = getBubbleMsg(profile?.name||"",streak,expr,lang);
                   const pj = PERSONALIDADES.find(q=>q.id===boPersonalidad);
                   const cs = (pj && pj.coletillas) || [];
@@ -11937,9 +11678,7 @@ export function GBHApp(){
                     ?(lang==='en'?'💬 Shall I help you find something? Tap me':'💬 ¿Te ayudo a encontrar algo? Tócame')
                     :(lang==='en'?'💬 Ask me':'💬 Pregúntame')):null}/>
               </div>
-
-              
-            </div>
+            </div>}
 
             {/* 🐑 Bo — la mascota personalizable sustituye al avatar genérico */}
             <style>{`
@@ -11982,7 +11721,7 @@ export function GBHApp(){
                 return(
                   <div style={{display:"flex",justifyContent:"center",gap:8,flexWrap:"wrap",marginTop:6}}>
                     {chip("retos",()=>setShowChallenges(true),allClaimed?"✓":"🎯",lang==='en'?'Challenges':'Retos',anyDone,claimCount)}
-                    {chip("juegos",()=>{ cargarPartidasHoy(); setZonaJuego(true); },"🎮",lang==='en'?'Games':'Juegos',false,0)}
+                    {chip("juegos",()=>{ cargarPartidasHoy(); setZonaJuego(true); },"⚔️",lang==='en'?'Play':'Jugar',false,0)}
                     {chip("bo",()=>setPanelBo(true),"🎨",boNombre,false,0)}
                   </div>
                 );
@@ -12509,7 +12248,7 @@ export function GBHApp(){
                   <div>
                     <div style={{fontSize:11,color:T.au1,fontWeight:900,textTransform:"uppercase",letterSpacing:"0.1em",marginBottom:2}}>{t("recipeOfDay")}</div>
                     <div style={{fontSize:12,color:T.t2,fontFamily:"'DM Sans',sans-serif"}}>
-                      {new Date().toLocaleDateString(lang==="en"?"en-GB":"es-ES",{weekday:"long",day:"numeric",month:"long"})}
+                      {new Date().toLocaleDateString(regional(lang==="en"),{weekday:"long",day:"numeric",month:"long"})}
                     </div>
                   </div>
                   {(()=>{
@@ -13106,7 +12845,7 @@ export function GBHApp(){
           onCerrar={()=>setBoInicio(false)}/>}
         {tab==="tu"&&<TuTab profile={profile} lang={lang} sfx={sfx} T={T} lv={lv} xp={xp} streak={streak} badges={badges.length} userPhoto={userPhoto}
           onPerfil={()=>setShowPhotoPicker(true)} avisosOn={avisosOn} onAvisos={()=>setShowAvisos(true)}
-          muted={muted} onMute={()=>{ const nm=!muted; setMuted(nm); lsSet("gbh:mute",nm); if(!nm) SFX.tap(); }} switchLang={switchLang}/>}
+          muted={muted} onMute={()=>{ const nm=!muted; setMuted(nm); lsSet("gbh:mute",nm); if(!nm) SFX.tap(); }} globoBo={globoBo} onGlobo={()=>ponGlobo(!globoBo)} switchLang={switchLang}/>}
         {tab==="afiliados"&&esDuenoGym&&<React.Suspense fallback={<div style={{minHeight:240}}/>}><Afiliados panel={panelGym} lang={lang} T={T} sfx={sfx}/></React.Suspense>}
       </LimiteSeccion>
       </div>
@@ -13321,9 +13060,9 @@ function TarjetaInvitarAmigo({profile,lang,sfx}){
   // invita con sus palabras; el texto de abajo es solo el punto de partida.
   const [msgEd,setMsgEd]=React.useState(null);
   if(!profile?.referral_code) return null;
-  const msgBase = lang==='en'
+  const msgBase = cadena(lang==='en'
     ? `I'm following my nutrition plan with GBH Nutrition (Growth Builds Habits) 🌱 Sign up with my code ${profile.referral_code} and your first month of Premium is half price (€17.50): https://app.gbhnutricion.es/?from=ref`
-    : `Estoy siguiendo mi plan de nutrición con GBH Nutrición 🌱 Regístrate con mi código ${profile.referral_code} y tu primer mes de Premium te sale a mitad de precio (17,50 €): https://app.gbhnutricion.es/?from=ref`;
+    : `Estoy siguiendo mi plan de nutrición con GBH Nutrición 🌱 Regístrate con mi código ${profile.referral_code} y tu primer mes de Premium te sale a mitad de precio (17,50 €): https://app.gbhnutricion.es/?from=ref`);
   const compartir=async()=>{
     sfx&&sfx("tap");
     const msg = (msgEd??msgBase).trim()||msgBase;
@@ -13404,7 +13143,7 @@ function SelectorProgreso({vista,setVista,lang,T}){
     </div>
   );
 }
-function TuTab({profile,lang,sfx,T,lv,xp,streak,badges,userPhoto,onPerfil,avisosOn,onAvisos,muted,onMute,switchLang}){
+function TuTab({profile,lang,sfx,T,lv,xp,streak,badges,userPhoto,onPerfil,avisosOn,onAvisos,muted,onMute,globoBo,onGlobo,switchLang}){
   const EN=lang==='en';
   const fila=(icono,titulo,sub,onClick,derecha)=>(
     <button onClick={()=>{ sfx&&sfx("tap"); onClick&&onClick(); }} style={{width:"100%",boxSizing:"border-box",display:"flex",alignItems:"center",gap:12,background:T.bgWood,border:`2px solid ${T.bW}`,borderRadius:16,padding:"12px 14px",marginBottom:8,textAlign:"left",cursor:"pointer",boxShadow:"0 3px 0 rgba(0,0,0,0.35)",fontFamily:"inherit"}}>
@@ -13434,7 +13173,14 @@ function TuTab({profile,lang,sfx,T,lv,xp,streak,badges,userPhoto,onPerfil,avisos
       {seccion(EN?'Settings':'Ajustes')}
       {avisosOn&&fila("🔔",EN?'Notifications':'Avisos',EN?'Meals, water and weigh-in':'Comidas, agua y pesaje',onAvisos)}
       {fila(muted?"🔇":"🔊",EN?'Sounds':'Sonidos',muted?(EN?'Off · tap to turn on':'Apagados · toca para encender'):(EN?'On · tap to mute':'Encendidos · toca para silenciar'),onMute,muted?"○":"●")}
-      {fila("🌐",EN?'Language':'Idioma',EN?'English · tap for Spanish':'Español · toca para inglés',()=>switchLang(EN?'es':'en'),EN?"EN":"ES")}
+      {fila("💬",EN?"Bo's messages":'Mensajes de Bo',globoBo?(EN?'Shown on Home · tap to hide':'Se ven en Inicio · toca para quitarlos'):(EN?'Hidden · tap to show them':'Quitados · toca para verlos'),onGlobo,globoBo?"●":"○")}
+      <div style={{display:"flex",alignItems:"center",flexWrap:"wrap",gap:10,background:T.bgWood,border:`2px solid ${T.bW}`,borderRadius:16,padding:"10px 14px",marginBottom:8,boxShadow:"0 3px 0 rgba(0,0,0,0.35)"}}>
+        <span style={{fontSize:22,lineHeight:1}}>🌐</span>
+        <span style={{flex:1,minWidth:70,fontSize:14,fontWeight:900,color:T.t1,fontFamily:"'Nunito',sans-serif"}}>{EN?'Language':'Idioma'}</span>
+        <span style={{display:"flex",gap:6}}>{BANDERAS.map(({code,flag,nombre})=>(
+          <button key={code} aria-label={nombre} aria-pressed={idiomaApp()===code} onClick={()=>{ sfx&&sfx("tap"); elegirIdioma(code,switchLang); }}
+            style={{fontSize:20,lineHeight:1,background:idiomaApp()===code?alpha(T.g1,0.2):"rgba(255,255,255,0.06)",border:`2px solid ${idiomaApp()===code?T.g1:"rgba(255,255,255,0.1)"}`,borderRadius:10,padding:"6px 8px",cursor:"pointer"}}>{flag}</button>))}</span>
+      </div>
       {fila("🔐",EN?'PIN and account':'PIN y cuenta',EN?'Change PIN, edit your data, delete account':'Cambiar el PIN, editar tus datos, borrar la cuenta',onPerfil)}
     </div>
   );
@@ -14304,7 +14050,7 @@ export function SeguimientoView({profile, lang}){
   const MESES = EN
     ? ['January','February','March','April','May','June','July','August','September','October','November','December']
     : ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
-  const DOW = EN ? ['M','T','W','T','F','S','S'] : ['L','M','X','J','V','S','D'];
+  const DOW = EN ? inicialesDias(['M','T','W','T','F','S','S']) : ['L','M','X','J','V','S','D'];
   const TOMA_LBL = EN
     ? {Desayuno:'Breakfast',Almuerzo:'Morning snack',Comida:'Lunch',Merienda:'Afternoon snack',Cena:'Dinner'}
     : {Desayuno:'Desayuno',Almuerzo:'Almuerzo',Comida:'Comida',Merienda:'Merienda',Cena:'Cena'};
@@ -14538,9 +14284,9 @@ export function PlanConfig({profile,lang,config,setConfig,sfx,showT,onClose,onGe
     {v:'Todo igual (LMXJVSD)',      ic:'🍲', n:1, label:lang==='en'?'1 menu':'1 menú',
      sub:lang==='en'?'Cook once, eat all week':'Cocinas 1 vez · misma comida toda la semana'},
     {v:'3+2+2 (LXV/MJ/SD)',         ic:'🍱', n:3, label:lang==='en'?'3 menus':'3 menús',
-     sub:lang==='en'?'L-W-F / T-Th / Sa-Su':'LXV · MJ · SD (cocinas 3 veces)'},
+     sub:lang==='en'?'M-W-F · T-Th · Sa-Su':'LXV · MJ · SD (cocinas 3 veces)'},
     {v:'Estándar (LJ/MS/XV/D)',     ic:'⭐', n:4, label:lang==='en'?'4 menus':'4 menús',
-     sub:(lang==='en'?'Recommended · ':'Recomendado · ')+'LJ · MS · XV · D'},
+     sub:lang==='en'?'Recommended · M-Th · T-Sa · W-F · Su':'Recomendado · LJ · MS · XV · D'},
     {v:'Alta repetición (LM/XJ/VS/D)',ic:'📦', n:4, label:lang==='en'?'4 in a row':'4 seguidos',
      sub:lang==='en'?'Mon-Tue / Wed-Thu / Fri-Sat / Sun':'LM · XJ · VS · D (2 días seguidos)'},
   ];
@@ -14941,9 +14687,9 @@ export function BotonCompartirReceta({rec,lang,sfx,style}){
   const compartir=async()=>{
     sfx&&sfx("tap");
     const url=`https://app.gbhnutricion.es/recetas/${rec.slug}`;
-    const msg=lang==='en'
+    const msg=cadena(lang==='en'
       ?`${emojiPlato(rec.nombre,rec.tipo)} ${nomEn(rec.nombre)} — ${Math.round(rec.calorias)} kcal, ${Math.round(rec.proteinas_g)} g protein. Full recipe from my GBH Nutrition plan: ${url}`
-      :`${emojiPlato(rec.nombre,rec.tipo)} ${rec.nombre} — ${Math.round(rec.calorias)} kcal y ${Math.round(rec.proteinas_g)} g de proteína. Receta completa de mi plan de GBH Nutrición: ${url}`;
+      :`${emojiPlato(rec.nombre,rec.tipo)} ${rec.nombre} — ${Math.round(rec.calorias)} kcal y ${Math.round(rec.proteinas_g)} g de proteína. Receta completa de mi plan de GBH Nutrición: ${url}`);
     try{ if(navigator.share){ await navigator.share({text:msg}); return; } }
     catch(e){ if(e?.name==="AbortError") return; }
     try{ await navigator.clipboard.writeText(msg); setCopiado(true); setTimeout(()=>setCopiado(false),2200); }catch{}

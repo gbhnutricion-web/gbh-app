@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import CodigoGimnasio from "./CodigoGimnasio.jsx";
 import { textoInvitarGimnasio } from "./gimnasios.js";
+import { cadena } from "./i18n/capa.js";
 
 // 🏋️ Ranking por gimnasio (24-dic-2026). Las tablas son las mismas del ranking global (App.jsx); aquí viven
 // las dos pestañas de arriba y lo que se ve cuando no hay tabla que enseñar.
@@ -26,7 +27,7 @@ const boton = (T) => ({ background: `linear-gradient(135deg,${T.g1},${T.g2})`, b
 export function SinGimnasio({ id, lang, T, rpc, leer, guardar, alUnirse }) {
   const en = lang === "en";
   const [copiado, setCopiado] = useState(false);
-  const texto = textoInvitarGimnasio(en);
+  const texto = cadena(textoInvitarGimnasio(en));
   const invitar = async () => {
     try { if (navigator.share) { await navigator.share({ text: texto }); return; } }
     catch (e) { if (e && e.name === "AbortError") return; }

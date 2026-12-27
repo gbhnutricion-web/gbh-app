@@ -9,6 +9,7 @@
 //    alarma exacta, schedule() abre en Android 12+ la pantalla «Alarmas y recordatorios».
 //    El permiso se quita del manifiesto en scripts/prep-native.mjs (§4.3).
 import { Capacitor } from '@capacitor/core';
+import { cadena } from './i18n/capa.js';
 import { LocalNotifications } from '@capacitor/local-notifications';
 
 export const ICONO_ANDROID = 'ic_stat_gbh';   // res/drawable del proyecto nativo (prep-native.mjs)
@@ -65,8 +66,8 @@ export async function sincronizarAvisos(lista, avatar = '') {
       notifications: lista.map((a) => ({
         ...(av ? conAvatar : {}),
         id: a.id,
-        title: a.titulo,
-        body: a.cuerpo,
+        title: cadena(a.titulo),
+        body: cadena(a.cuerpo),
         schedule: { at: a.at, allowWhileIdle: true },
         isExactNotification: false,
         smallIcon: ICONO_ANDROID,

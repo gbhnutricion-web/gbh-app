@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { CORREO_GBH, correoAmpliar, cuentasPanel, enlaceSocios } from "./gimnasios.js";
+import { cadena } from "./i18n/capa.js";
 
 // 🏋️ Afiliados · panel del dueño de un gimnasio (MAESTRO-2026-1944). Solo para quien está en
 // gbh_gimnasio_duenos. Aquí solo recuentos; en el ranking del gimnasio sí sale el nombre de pila, nunca el peso.
@@ -14,8 +15,8 @@ export default function Afiliados({ panel, lang, T, sfx }) {
     borderRadius: 14, border: "none", background: T.cta1, color: T.bg, fontWeight: 900, fontSize: 16, fontFamily: "'Nunito',sans-serif", cursor: "pointer" };
   const compartir = async () => {
     sfx && sfx("tap");
-    const text = en ? `${panel.gimnasio} invites you to GBH Nutrition (Growth Builds Habits), your weekly meal plan: ${url}\nIf you sign up in the app, enter this code: ${panel.enlace}`
-      : `${panel.gimnasio} te invita a GBH Nutrición, tu programación semanal de comidas: ${url}\nSi te registras en la app, escribe este código: ${panel.enlace}`;
+    const text = cadena(en ? `${panel.gimnasio} invites you to GBH Nutrition (Growth Builds Habits), your weekly meal plan: ${url}\nIf you sign up in the app, enter this code: ${panel.enlace}`
+      : `${panel.gimnasio} te invita a GBH Nutrición, tu programación semanal de comidas: ${url}\nSi te registras en la app, escribe este código: ${panel.enlace}`);
     try { if (navigator.share) { await navigator.share({ text }); return; } }
     catch (e) { if (e && e.name === "AbortError") return; }
     try { await navigator.clipboard.writeText(text); setCopiado(true); setTimeout(() => setCopiado(false), 2200); } catch { /* el enlace está a la vista */ }
@@ -37,7 +38,7 @@ export default function Afiliados({ panel, lang, T, sfx }) {
         <p style={nota}>{c.faltan
           ? (en ? `${c.faltan} to go to reach your goal of ${c.objetivo}.` : `${c.faltan === 1 ? "Te falta 1" : `Te faltan ${c.faltan}`} para llegar a ${c.objetivo}.`)
           : (en ? "You’ve reached your goal." : "Has llegado a tu objetivo.")}</p>
-        {!c.faltan && <a href={correoAmpliar(panel)} style={{ ...boton, marginTop: 14 }}>{en ? "Get more sign-ups" : "Ampliar inscripciones"}</a>}
+        {!c.faltan && <a href={correoAmpliar(panel, en, cadena)} style={{ ...boton, marginTop: 14 }}>{en ? "Get more sign-ups" : "Ampliar inscripciones"}</a>}
         {!c.faltan && <p style={nota}>{en ? "Or write to us at " : "O escríbenos a "}<span style={{ userSelect: "all", wordBreak: "break-all" }}>{CORREO_GBH}</span></p>}
       </div>
 

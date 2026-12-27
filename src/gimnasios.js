@@ -74,9 +74,9 @@ export function cuentasPanel(p) {
     ingresos: euros(dePago * com), ingresosObjetivo: euros(objetivo * com), comision: euros(com) };
 }
 export const CORREO_GBH = 'gbh.nutricion@gmail.com';
-export function correoAmpliar(p) {
-  const asunto = `Ampliar inscripciones · ${p.gimnasio}`;
-  const cuerpo = `Hola, Alejandro:\n\nEn ${p.gimnasio} ya se han apuntado ${Number(p.altas) || 0} socios y queremos ampliar las inscripciones.\n\nPersonas que calculamos: \nTeléfono de contacto: \n`;
+export function correoAmpliar(p, en = false, c = (x) => x) {
+  const asunto = c(en ? `More sign-ups · ${p.gimnasio}` : `Ampliar inscripciones · ${p.gimnasio}`);
+  const cuerpo = c(en ? `Hi Alejandro,\n\n${Number(p.altas) || 0} members of ${p.gimnasio} have signed up and we would like more places.\n\nHow many people we expect: \nContact phone: \n` : `Hola, Alejandro:\n\nEn ${p.gimnasio} ya se han apuntado ${Number(p.altas) || 0} socios y queremos ampliar las inscripciones.\n\nPersonas que calculamos: \nTeléfono de contacto: \n`);
   return `mailto:${CORREO_GBH}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`;
 }
 

@@ -3,6 +3,7 @@
 // tras pintar. Única diferencia: _perfilActualId se escribe con setPerfilActualId(), porque una
 // importación es de solo lectura.
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { regional } from "./i18n/capa.js";
 import { BannerSemanaNueva } from "./PlanArcade";
 import { BoMomento, PreguntaBo } from "./PreguntaBo";
 import { artEn, compraEn, ingEn, insEn, nomEn, racionEn, tipoEn, tomaEn, diaEn } from "./recetasEn"; // en inglés se traduce solo al pintar; los datos, en español
@@ -1384,7 +1385,7 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
       </div>
     </div>
   );
-  const fechaStr=plan.fecha_gen?new Date(plan.fecha_gen).toLocaleDateString(lang==='en'?'en-GB':'es-ES',{day:'numeric',month:'short'}):'';
+  const fechaStr=plan.fecha_gen?new Date(plan.fecha_gen).toLocaleDateString(regional(lang==='en'),{day:'numeric',month:'short'}):'';
   const WeekNav=()=>(<>{generando&&<OverlayGenerando lang={lang}/>}<div style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'14px 16px 10px',gap:8}}>
     <button onClick={()=>setIdx(i=>Math.min(i+1,planes.length-1))} disabled={idx>=planes.length-1} style={{background:'none',border:idx>=planes.length-1?'1.5px solid rgba(255,255,255,0.1)':'1.5px solid '+T.bG,borderRadius:10,color:idx>=planes.length-1?T.t3:T.g1,fontSize:18,width:36,height:36,cursor:idx>=planes.length-1?'default':'pointer',flexShrink:0}}>‹</button>
     <div style={{textAlign:'center',flex:1}}>
