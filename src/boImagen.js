@@ -76,9 +76,3 @@ export function lienzo(url, ancho, alto, escala) {
   im.src = url;
   return o;
 }
-// Bo para un juego: `lado` es el hueco de 32×32 de antes. Los pies pisan el borde inferior.
-export const boLienzo = (color, ropa, estado, lado, escala) =>
-  lienzo(urlBo(color, ropa, estado), lado * 1.36, lado * 1.342, escala);
-export function pintaBo(ctx, o, x, y, lado) {
-  if (o && o.c) ctx.drawImage(o.c, x - lado * .18, y - lado * .256, lado * 1.36, lado * 1.342);
-}

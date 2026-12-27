@@ -3,7 +3,7 @@
 import { crearBo } from "./boBola.js";
 import { urlBo, lienzo } from "./boImagen.js";
 import { ANCHO, HEROES, PIE, PODERES, R, GOMA, COPIA, BURBUJA, RAYO, CONO, DULCE, HIELO, NIEVE, creaPartida, heroe, paso, topeY } from "./dueloLogica.js";
-import { urlBola, urlBrote, urlChicle, urlHielo, urlNieve, urlMagma, urlPaja, urlCampo } from "./dueloSuelos.js";
+import { urlBola, urlBrote, urlChicle, urlHielo, urlNieve, urlMagma, urlCampo } from "./dueloSuelos.js";
 import { urlTitulo, urlVs } from "./dueloTitulos.js";
 
 // El rayo que parte la pantalla del VS: de arriba a la izquierda a abajo a la derecha, en % de la pantalla.
@@ -24,6 +24,7 @@ const CSS = `
 .dl-g button{padding:0;border:2px solid #dfe9dc;border-bottom-width:4px;border-radius:14px;background:#fff;aspect-ratio:1;overflow:hidden}
 .dl-g img{width:100%;height:100%;display:block}.dl-g button[aria-pressed=true]{border-color:var(--c);background:color-mix(in srgb,var(--c) 18%,#fff)}
 .dl-b{position:relative;margin:0 16px 18px;padding:15px;border:0;border-radius:16px;color:#fff;font-weight:900;font-size:18px;background:var(--c);box-shadow:0 5px 0 var(--o);flex:none}
+.dl-b small{display:block;margin-top:1px;font-size:12.5px;font-weight:800;opacity:.92}.dl-b small:empty{display:none}.dl-b:disabled{filter:saturate(.35);opacity:.8;cursor:default}.dl-f p.pt{color:#0d2818;font-size:19px;font-weight:900;margin-top:-8px}
 .dl-b:active,.dl-h button:active{transform:translateY(4px);box-shadow:none}.dl-b.s{background:#fff;color:#1e5c33;box-shadow:0 0 0 2px #dfe9dc,0 5px 0 2px #dfe9dc}
 .dl-m{position:absolute;inset:0;overflow:hidden;background:#140a24}.dl-m>img:first-child{position:absolute;display:block;max-width:none}
 .dl-m>div{position:absolute;display:flex;flex-direction:column;align-items:center;gap:2px}.dl-m>div img{width:min(56vw,250px);display:block}.dl-m span{background:#fff;border-radius:99px;padding:5px 14px;font-weight:900;font-size:15px;max-width:100%;text-align:center}
@@ -69,35 +70,52 @@ function boCampo(h, giro, estado = "feliz", espiral = null) {
   return "data:image/svg+xml," + encodeURIComponent(new XMLSerializer().serializeToString(s));
 }
 
-/* op: { nombre, heroe, buscaRival(): Promise<{id,nombre}>, sonido(k), alTerminar({gana,empate,rival,heroe}), alSalir() }
-   Devuelve { destruye() }. */
+/* op: { nombre, heroe, buscaRival(): Promise<{id,nombre}>, sonido(k),
+     traduce(s)            textos en el idioma de la app (por defecto, tal cual)
+     coma                  decimales con coma
+     estado(): {texto,puede}   línea pequeña de los botones de jugar; paga(): bool cobra la partida
+     alMarcar(pts)         marcador vivo · alTerminar({gana,empate,rival,heroe,puntos}) → línea extra del resultado }
+   Devuelve { atras(), refresca(), avisa(), destruye() }. */
+// Puntos de la partida: mandan los golpes; ganar vale más cuanta más vida te queda.
+export const puntosDuelo = (p, gana, empate) => gana ? Math.round(240 + 2 * Math.max(0, p.j[1].vida)) : empate ? 150 : Math.min(150, Math.round((100 - Math.max(0, p.j[0].vida)) * 1.5));
 export function montaDuelo(raiz, op = {}) {
   const son = (k) => { try { op.sonido && op.sonido(k); } catch { /* sin sonido se juega igual */ } };
   const quieto = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
   if (!document.getElementById("dl-css")) { const s = document.createElement("style"); s.id = "dl-css"; s.textContent = CSS; document.head.appendChild(s); }
   const caja = nodo('<div class="dl"></div>'); raiz.appendChild(caja);
+  const memo = new Map(), t = (s) => { if (!op.traduce) return s; let r = memo.get(s); if (r == null) { try { r = op.traduce(s) || s; } catch { r = s; } if (memo.size > 600) memo.clear(); memo.set(s, r); } return r; };
+  const coma = (s) => op.coma ? s.replace(/(\d)\.(\d)/g, "$1,$2") : s;
+  const jugar = (txt) => `<button class="dl-b" data-juega>${t(txt)}<small></small></button>`;
+  const refresca = () => { const q = op.estado ? op.estado() : { texto: "", puede: true }; caja.querySelectorAll("[data-juega]").forEach(b => { b.disabled = !q.puede; b.lastElementChild.textContent = q.texto || ""; }); };
   let ultimo = null, vivo = true, limpia = () => {}, mio = heroe(op.heroe || HEROES[Math.floor(Math.random() * 6)].id).id;
   const pantalla = (n) => { if (cierra) cierra(); limpia(); limpia = () => {}; caja.replaceChildren(n); return n; };
 
   const arte = op.arte || ((id) => `/duelo/${id}.webp`);   // retratos 3D del vídeo, 630×1120
   const icono = op.icono || ((k) => `/duelo/poder-${k}.webp`);   // 160×160
   // El héroe cuenta su poder: bocadillo que sale de su retrato. Se cierra con la X, el botón, tocando fuera, Escape o atrás().
-  let cierra = null;
-  function cuenta(k, e, vuelve) {
+  let cierra = null, pendiente = null;
+  function ventana(dentro, nombre, e, vuelve) {
     if (cierra) cierra();
-    const h = heroe(mio), id = h[k], o = PODERES[id];
-    const v = nodo(`<div class="dl-x" role="dialog" aria-modal="true" aria-label="${o.nombre}"><div><header><img alt="" src="${icono(id)}"><div><h3>${o.nombre}</h3><small>${o.pasivo ? "Pasivo · actúa solo" : `Habilidad · cada ${o.espera} segundos`}</small></div></header><p>«${o.dice || ""}»</p><button class="dl-b">Entendido</button><button class="c" aria-label="Cerrar">✕</button></div></div>`);
+    const v = nodo(`<div class="dl-x" role="dialog" aria-modal="true"><div>${dentro}<button class="c" aria-label="${t("Cerrar")}">✕</button></div></div>`); v.setAttribute("aria-label", nombre);
     const tecla = (ev) => { if (ev.key === "Escape") { ev.stopPropagation(); cierra(); } else if (ev.key === "Tab") { ev.preventDefault(); const b = [...v.querySelectorAll("button")]; b[document.activeElement === b[0] ? 1 : 0].focus(); } };
     cierra = () => { cierra = null; document.removeEventListener("keydown", tecla, true); v.remove(); if (vuelve && vuelve.isConnected) vuelve.focus({ preventScroll: true }); };
     v.onclick = (ev) => { if (ev.target === v || ev.target.closest("button")) cierra(); };
     document.addEventListener("keydown", tecla, true); e.appendChild(v); son("carta"); v.querySelector(".dl-b").focus({ preventScroll: true });
   }
+  function cuenta(k, e, vuelve) {
+    const id = heroe(mio)[k], o = PODERES[id];
+    ventana(`<header><img alt="" src="${icono(id)}"><div><h3>${t(o.nombre)}</h3><small>${o.pasivo ? t("Pasivo · actúa solo") : coma(t(`Habilidad · cada ${o.espera} segundos`))}</small></div></header><p>«${t(o.dice || "")}»</p><button class="dl-b">${t("Entendido")}</button>`, t(o.nombre), e, vuelve);
+  }
+  // Aviso de la casa (te han retado…): solo encima del selector; si llega en otro momento, espera a que se vuelva a él
+  const avisa = (a) => { pendiente = a; const e = caja.querySelector(".dl-e[data-elige]"); if (e && !cierra) saca(e); };
+  const saca = (e) => { const a = pendiente; if (!a) return; pendiente = null; const o = document.createElement("i"), x = (s) => { o.textContent = s; return o.innerHTML; };
+    ventana(`<header style="padding-left:2px"><div><h3>${x(a.titulo)}</h3></div></header><p>${a.lineas.map(x).join("<br>")}</p><button class="dl-b">${x(a.boton)}</button>`, a.titulo, e); if (a.visto) a.visto(); };
   // ── 1 · Elegir héroe ──
   function elige() {
-    const e = pantalla(nodo('<div class="dl-e"><img class="dl-r" alt=""><img class="dl-n"><div class="dl-p"></div><div class="dl-g" role="group" aria-label="Elige tu héroe"></div><button class="dl-b">¡A duelo!</button></div>'));
+    const e = pantalla(nodo(`<div class="dl-e" data-elige><img class="dl-r" alt=""><img class="dl-n"><div class="dl-p"></div><div class="dl-g" role="group" aria-label="${t("Elige tu héroe")}"></div>${jugar("¡A duelo!")}</div>`));
     const [, , p, g, b] = e.children;
     const pon = () => {
-      const h = heroe(mio), q = (k, t) => { const o = PODERES[h[k]]; return `<button data-k="${k}" aria-label="${o.nombre}: qué hace"><img alt="" src="${icono(h[k])}"><span>${o.nombre}<small>${t} ⓘ</small></span></button>`; };
+      const h = heroe(mio), q = (k, tipo) => { const o = PODERES[h[k]]; return `<button data-k="${k}" aria-label="${t(o.nombre)} · ${t("Qué hace")}"><img alt="" src="${icono(h[k])}"><span>${t(o.nombre)}<small>${t(tipo)} ⓘ</small></span></button>`; };
       e.style.setProperty("--c", h.ui[0]); e.style.setProperty("--o", h.ui[1]); e.style.setProperty("--f", FICHA[h.id][0]);
       // nodos nuevos para que la entrada se repita con cada héroe
       const r = nodo('<img class="dl-r" alt="">'), n = nodo('<img class="dl-n" width="720" height="316">'); r.src = arte(h.id); n.src = urlTitulo(h.id); n.alt = h.nombre;
@@ -111,11 +129,12 @@ export function montaDuelo(raiz, op = {}) {
       x.onclick = () => { mio = h.id; son("carta"); pon(); }; g.appendChild(x);
       new Image().src = arte(h.id);
     }
-    b.onclick = () => { son("rival"); empareja(); };
-    pon();
+    b.onclick = () => juega();
+    pon(); refresca(); saca(e);
   }
 
   // ── 2 · Emparejar: rival y héroe al azar, y pantalla de VS partida por un rayo ──
+  const juega = () => { if (op.paga && !op.paga()) return; son("rival"); empareja(); };
   async function empareja() {
     const m = heroe(mio), otros = HEROES.filter(h => h.id !== mio), el = otros[Math.floor(Math.random() * otros.length)]; // nunca el mismo: las bolas serían iguales
     const e = pantalla(nodo(`<div class="dl-e" style="--f:#140a24"><div class="dl-m a busca"><img alt=""><div><img alt=""><span></span></div></div><div class="dl-m b"><img alt=""><div><span></span><img alt=""></div></div>
@@ -126,7 +145,7 @@ export function montaDuelo(raiz, op = {}) {
     const encaja = (lado, h, x, y) => { const i = lado.firstChild, [, cx, cy] = FICHA[h.id], w = Math.max(W * 1.3, H * .74), a = w * 16 / 9, abajo = lado === ab;
       i.src = arte(h.id); i.style.width = w + "px"; i.style.left = Math.min(0, Math.max(W - w, x * W - cx * w)) + "px"; i.style.top = Math.max(H * (abajo ? 1 : .67) - a, Math.min(abajo ? H * .33 : 0, y * H - cy * a)) + "px"; };
     const cartel = (lado, nombre, h) => { lado.querySelector("span").textContent = nombre; const t = lado.lastChild.querySelector("img"); if (h) { t.src = urlTitulo(h.id); t.alt = h.nombre; } };
-    encaja(ab, m, .4, .67); cartel(ab, op.nombre || "Tú", m); cartel(ar, "Buscando rival en el rebaño…");
+    encaja(ab, m, .4, .67); cartel(ab, op.nombre || t("Tú"), m); cartel(ar, t("Buscando rival en el rebaño…"));
     let k = 0, sigue = true; limpia = () => { sigue = false; };
     const gira = () => { const h = otros[k++ % otros.length]; encaja(ar, h, .6, .27); }; gira();
     const rul = setInterval(() => sigue ? gira() : clearInterval(rul), 150);
@@ -134,7 +153,7 @@ export function montaDuelo(raiz, op = {}) {
     let rival = null;
     try { [rival] = await Promise.all([op.buscaRival ? op.buscaRival() : null, espera(1500)]); } catch { await espera(900); }
     clearInterval(rul); if (!sigue || !vivo) return;
-    rival = rival || { id: null, nombre: "Bo entrenador" };
+    rival = rival || { id: null, nombre: t("Bo entrenador") };
     encaja(ar, el, .6, .27); cartel(ar, rival.nombre, el); ar.classList.remove("busca");
     [ar, z, luz, vs].forEach(x => x.classList.add("ya")); son("rival");
     await espera(2000); if (sigue && vivo) campo(m, el, rival);
@@ -142,7 +161,7 @@ export function montaDuelo(raiz, op = {}) {
 
   // ── 3 · El campo ──
   function campo(m, el, rival) {
-    const e = pantalla(nodo(`<div style="position:absolute;inset:0"><canvas></canvas><div class="dl-h" role="img" aria-label="${PODERES[m.ataque].nombre}" style="--c:${m.ui[0]};--o:${m.ui[1]}"><img class="va" alt="" src="${icono(m.ataque)}"><img class="ll" alt="" src="${icono(m.ataque)}"></div></div>`));
+    const e = pantalla(nodo(`<div style="position:absolute;inset:0"><canvas></canvas><div class="dl-h" role="img" aria-label="${t(PODERES[m.ataque].nombre)}" style="--c:${m.ui[0]};--o:${m.ui[1]}"><img class="va" alt="" src="${icono(m.ataque)}"><img class="ll" alt="" src="${icono(m.ataque)}"></div></div>`));
     const cv = e.firstChild, ctx = cv.getContext("2d", { alpha: false }), W = ANCHO;
     const caj = caja.getBoundingClientRect(), k = caj.width / W, H = caj.height / k, D = Math.min(window.devicePixelRatio || 1, 2.5) * k;
     cv.width = Math.round(W * D); cv.height = Math.round(H * D);
@@ -150,7 +169,7 @@ export function montaDuelo(raiz, op = {}) {
     const p = creaPartida({ yo: m.id, rival: el.id, arriba, mitad, abajo, nivel: op.nivel ?? .25 }); ultimo = p;
     const img = (u, w, h) => lienzo(u, w, h, D), bw = L * 1.36, bh = L * 1.342;
     const dib = {
-      b: [img(urlBola(...el.bola), 26, 26), img(urlBola(...m.bola), 26, 26)], paja: img(urlPaja, 64, 44),
+      b: [img(urlBola(...el.bola), 26, 26), img(urlBola(...m.bola), 26, 26)],
       cYo: img(cara(m), 44, 44), cEl: img(cara(el), 44, 44), brote: img(urlBrote, 44, 48), nieve: img(urlNieve, 66, 73), hielo: img(urlHielo, L * 1.2, L * 1.24), magma: img(urlMagma, 30, 30), chicle: img(urlChicle, 120, 92),
     };
     // Cada oveja en 16 giros; se pintan de una en una durante el VS y la cuenta para no dar tirones
@@ -180,12 +199,12 @@ export function montaDuelo(raiz, op = {}) {
     const oculta = () => { pausa = document.hidden; ant = 0; }; document.addEventListener("visibilitychange", oculta);
 
     const pon = (o, x, y, w, h) => { if (o.c) ctx.drawImage(o.c, x, y, w, h); };
-    const letra = (t, x, y, px, c, borde, al = "center") => { ctx.font = `900 ${px}px Nunito, system-ui, sans-serif`; ctx.textAlign = al; ctx.textBaseline = "middle"; if (borde) { ctx.lineWidth = px * .28; ctx.lineJoin = "round"; ctx.strokeStyle = borde; ctx.strokeText(t, x, y); } ctx.fillStyle = c; ctx.fillText(t, x, y); };
+    const letra = (t, x, y, px, c, borde, al = "center") => { ctx.font = `900 ${px}px Nunito, system-ui, sans-serif`; ctx.textAlign = al; ctx.textBaseline = "middle"; if (al === "center") { const a = ctx.measureText(t).width; if (a > W - 24) ctx.font = `900 ${px *= (W - 24) / a}px Nunito, system-ui, sans-serif`; } if (borde) { ctx.lineWidth = px * .28; ctx.lineJoin = "round"; ctx.strokeStyle = borde; ctx.strokeText(t, x, y); } ctx.fillStyle = c; ctx.fillText(t, x, y); };
     const pildora = (x, y, w, h, c) => { const r = h / 2; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + r, y + r, r, 1.571, 4.712); ctx.arc(x + w - r, y + r, r, 4.712, 1.571); ctx.fill(); };
     const barra = (x, y, w, j, nombre) => { const v = j.vida, dulce = j.h.defensa === "pegote";
       if (dulce) { // glucosa: fina y rosa, sobre la vida; late en blanco cuando el siguiente caramelo ya empacha
         const q = j.glucosa / 100, ojo = j.aturdido > 0 || j.glucosa + GOMA.grande.sube >= 100; pildora(x, y - 9, w, 8, ojo && Math.sin(p.t * 14) > 0 ? "#fff" : "#4A1230"); if (q > .02) pildora(x + 1.5, y - 7.5, Math.max(5, (w - 3) * q), 5, "#FF5FA8"); }
-      letra(nombre, x + 2, y - (dulce ? 17 : 11), 13, "#fff", null, "left"); pildora(x, y, w, 15, "#0a2e1a"); const g = v / 100, c = g > .5 ? "#4dc97a" : g > .25 ? "#FFC928" : "#F05A4F"; if (v > 0) { pildora(x + 2, y + 2, Math.max(11, (w - 4) * g), 11, c); } letra(String(Math.ceil(v)), x + w - 8, y + 8, 11, "#fff", "rgba(10,46,26,.55)", "right"); };
+      letra(nombre, x + 2, y - (dulce ? 17 : 11), 13, "#fff", null, "left"); pildora(x, y, w, 23, "#0a2e1a"); const g = v / 100, c = g > .5 ? "#4dc97a" : g > .25 ? "#FFC928" : "#F05A4F"; if (v > 0) { pildora(x + 2.5, y + 2.5, Math.max(18, (w - 5) * g), 18, c); } letra(String(Math.ceil(v)), x + w - 10, y + 12.5, 16, "#fff", "rgba(10,46,26,.55)", "right"); };
     // Escarcha del suelo: tres edades, cada una más fina que la anterior, hasta que se funde
     const escarcha = () => { if (!p.hielos.length) return; ctx.save(); ctx.lineCap = "round"; ctx.lineJoin = "round";
       const tira = (w, c, dy) => { for (let k = 0; k < 3; k++) { ctx.beginPath(); for (const q of p.hielos) { const f = q.t / NIEVE.suelo; if ((f > .85 ? 2 : f > .65 ? 1 : 0) !== k) continue; ctx.moveTo(q.ax, q.ay + dy); ctx.lineTo(q.x, q.y + dy); } ctx.lineWidth = w * [1, .7, .35][k]; ctx.strokeStyle = c; ctx.stroke(); } };
@@ -235,7 +254,6 @@ export function montaDuelo(raiz, op = {}) {
       if (j.helado > 0) { const s = quieto || j.helado > .5 ? 0 : Math.sin(p.t * 60) * 2, c = Math.min(1, (HIELO.dura - j.helado) / .12 + .4); pon(dib.hielo, j.x - L * .6 * c + s, j.y + L * .55 - L * 1.24 * c, L * 1.2 * c, L * 1.24 * c); }
       if (j.copia) { pildora(j.x - 25, j.y - L * .6, 50, 9, "#0a2e1a"); pildora(j.x - 23, j.y - L * .6 + 2, Math.max(5, 46 * j.vida / COPIA.vida), 5, "#B98AE8"); }
     };
-    const muro = (n) => { for (const u of p.muros) if (u.lado === n) { ctx.globalAlpha = u.t < 1.2 ? .45 + .55 * Math.abs(Math.sin(u.t * 9)) : 1; const c = 1 - (3 - u.v) * .1; pon(dib.paja, u.x - 32 * c, u.y - 22 * c, 64 * c, 44 * c); ctx.globalAlpha = 1; } };
 
     // Chicle: los charcos grandes avisan antes de caer (rojo solo si me hacen daño a mí); los pequeños cuajan donde da la bola
     const goma = (z) => { const { rx, ry } = z.m;
@@ -285,20 +303,19 @@ export function montaDuelo(raiz, op = {}) {
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(fondo, 0, 0);
       const te = !quieto && tiembla > 0 ? Math.sin(p.t * 90) * tiembla * 5 : 0; ctx.setTransform(D, 0, 0, D, te * D, 0);
       rastros(); escarcha(); p.rayos.forEach(r => r.cono || rayo(r)); p.gomas.forEach(goma); p.brotes.forEach(brote);
-      muro(0); muro(1);
       // Por orden de altura: quien está más abajo tapa a quien está detrás
       [...p.j, ...p.copias].map(j => [j.y + PIE, () => oveja(j.lado, j)]).concat(p.nieves.map(m => [m.y, () => nieve(m)])).sort((a, b) => a[0] - b[0]).forEach(o => o[1]()); p.rayos.forEach(r => r.cono && rayo(r));
       for (const b of p.bolas) { ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.g); const z = b.dano > R.dano ? 24 : 20; pon(dib.b[b.lado], -z / 2, -z / 2, z, z); ctx.restore(); }
       for (const q of pelusas) { q.t += h; q.x += q.vx * h; q.y += q.vy * h; ctx.globalAlpha = Math.max(0, 1 - q.t / .45); ctx.fillStyle = q.c; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 7); ctx.fill(); }
       ctx.globalAlpha = 1; while (pelusas.length && pelusas[0].t > .45) pelusas.shift();
-      for (const q of textos) { q.t += h; ctx.globalAlpha = Math.max(0, 1 - q.t / .8); letra(q.s, q.x, q.y - q.t * 34, 20, "#fff", q.c); } ctx.globalAlpha = 1; while (textos.length && textos[0].t > .8) textos.shift();
+      for (const q of textos) { q.t += h; ctx.globalAlpha = Math.max(0, 1 - q.t / .8); letra(t(q.s), q.x, q.y - q.t * 34, 20, "#fff", q.c); } ctx.globalAlpha = 1; while (textos.length && textos[0].t > .8) textos.shift();
       ctx.setTransform(D, 0, 0, D, 0, 0);
       ctx.fillStyle = "#0F4A2A"; ctx.fillRect(0, 0, W, arriba); ctx.fillRect(0, abajo, W, H - abajo);
-      pon(dib.cEl, 8, 5, 44, 44); barra(58, 29, 196, p.j[0], String(rival.nombre).slice(0, 24));
+      pon(dib.cEl, 8, 5, 44, 44); barra(58, 28, 206, p.j[0], String(rival.nombre).slice(0, 24));
       const s = Math.max(0, Math.ceil(R.limite - p.t)); letra(`${s / 60 | 0}:${String(s % 60).padStart(2, "0")}`, W - 14, 29, 20, p.prisa ? "#FFC928" : "#fff", null, "right");
-      const y = abajo + (H - abajo) / 2; pon(dib.cYo, 8, y - 22, 44, 44); barra(58, y + 2, 196, p.j[1], op.nombre || "Tú");
-      if (cuenta > 0) { const c = Math.ceil(cuenta - .4); letra(c > 0 ? "¿Listos?" : "¡Ya!", W / 2, mitad - 6, c > 0 ? 58 : 84, "#fff", "#0F4A2A"); letra("Desliza el dedo para moverte: dispara sola", W / 2, abajo - 24, 16, "#fff", "#0F4A2A"); if (c < oido) { oido = c; son(c > 0 ? "carta" : "rival"); } }
-      if (aviso > 0) { aviso -= h; ctx.globalAlpha = Math.min(1, aviso); letra("¡Lana doble!", W / 2, mitad - 6, 44, "#FFC928", "#5a3a00"); ctx.globalAlpha = 1; }
+      const y = abajo + (H - abajo) / 2; pon(dib.cYo, 8, y - 22, 44, 44); barra(58, y, 206, p.j[1], op.nombre || t("Tú"));
+      if (cuenta > 0) { const c = Math.ceil(cuenta - .4); letra(t(c > 0 ? "¿Listos?" : "¡Ya!"), W / 2, mitad - 6, c > 0 ? 58 : 84, "#fff", "#0F4A2A"); letra(t("Desliza el dedo para moverte: dispara sola"), W / 2, abajo - 24, 16, "#fff", "#0F4A2A"); if (c < oido) { oido = c; son(c > 0 ? "carta" : "rival"); } }
+      if (aviso > 0) { aviso -= h; ctx.globalAlpha = Math.min(1, aviso); letra(t("¡Lana doble!"), W / 2, mitad - 6, 44, "#FFC928", "#5a3a00"); ctx.globalAlpha = 1; }
     }
     // El círculo de la habilidad: la imagen nítida sube desde abajo sobre la difuminada; al llenarse, sale sola
     let lleno = -1; const carga = () => { const q = PODERES[m.ataque].espera, j = p.j[1], v = Math.round(100 * (1 - Math.min(q, j.ataque) / q)); circulo.classList.toggle("hel", j.helado > 0); if (v === lleno) return;
@@ -306,7 +323,7 @@ export function montaDuelo(raiz, op = {}) {
     const sucesos = () => { for (const v of p.ev) {
       const c = heroe(p.j[v.k === "golpe" ? 1 - v.n : v.lado ?? 0].h.id).bola[0];
       if (v.k === "cura" && v.q > 0) { if (v.q > 2) { pelusa(v.x, v.y, "#8FE07A", 9); son("cura"); } textos.push({ x: v.x + (v.q > 2 ? 0 : Math.random() * 40 - 20), y: v.y - 40, s: "+" + v.q, t: 0, c: "#1a6b3c" }); }
-      if (v.k === "marea") { pelusa(v.x, v.y, "#5CC8F2", 16); textos.push({ x: Math.max(80, Math.min(W - 80, v.x)), y: v.y - L * .6, s: "Poder +" + String(RAYO.roba).replace(".", ",") + " s", t: -.3, c: "#1C5F9B" }); }
+      if (v.k === "marea") { pelusa(v.x, v.y, "#5CC8F2", 16); textos.push({ x: Math.max(80, Math.min(W - 80, v.x)), y: v.y - L * .6, s: coma(t("Poder +" + RAYO.roba + " s")), t: -.3, c: "#1C5F9B" }); }
       if (v.k === "parte") pelusa(v.x, v.y - 20, "#FFFFFF", 16);
       if (v.k === "dulce") { pelusa(v.x, v.y, "#FF8FC2", 9); if (v.n) son("cura"); textos.push({ x: v.x, y: v.y - L * .5, s: "¡Ñam!", t: 0, c: "#B93A70" }); }
       if (v.k === "empacho") { pelusa(v.x, v.y, "#FF8FC2", 18); textos.push({ x: Math.max(80, Math.min(W - 80, v.x)), y: v.y - L * .65, s: "¡Empacho!", t: -.6, c: "#B3261E" }); son("golpe"); }
@@ -328,19 +345,19 @@ export function montaDuelo(raiz, op = {}) {
       if (v.k === "roba") { textos.push({ x: v.x + Math.random() * 30 - 15, y: v.y - 22, s: "-" + Math.ceil(v.q || 1), t: .1, c: "#B3261E" }); pelusa(v.x, v.y + PIE, v.fuego ? "#FF7A1A" : v.chicle ? "#FF6FB5" : "#5CC25B", v.fuego ? 4 : 2); }
       if (v.k === "atrapa") { textos.push({ x: Math.max(70, Math.min(W - 70, v.x)), y: v.y - L * .5, s: v.chicle ? "¡Pegado!" : "¡Atrapado!", t: -.3, c: v.chicle ? "#B93A70" : "#1F6B2A" }); if (v.n && navigator.vibrate) try { navigator.vibrate(30); } catch { /* sin vibración */ } }
       if (v.k === "golpe") { pelusa(v.x, v.y, c, 7); textos.push({ x: v.x, y: v.y - 22, s: "-" + v.q, t: 0, c: v.n ? "#B3261E" : "#1a6b3c" }); if (v.n) { tiembla = .25; if (navigator.vibrate) try { navigator.vibrate(18); } catch { /* sin vibración */ } } son(v.n ? "golpe" : "acierto"); }
-      if (v.k === "muro") pelusa(v.x, v.y, "#F5C84C", v.roto ? 12 : 4);
       if (v.k === "poder") { const j = p.j[v.n]; if (v.n) son("cura"); textos.push({ x: Math.max(80, Math.min(W - 80, j.x)), y: j.y - L * .55, s: PODERES[v.id].nombre, t: -.4, c: j.h.ui[1] }); }
       if (v.k === "prisa") { aviso = 1.8; son("rival"); }
     } p.ev.length = 0; };
 
-    function bucle(t) {
-      if (!vivo) return; raf = requestAnimationFrame(bucle);
-      if (pausa) return; if (!ant) { ant = t; return; }
-      const h = Math.min(.1, (t - ant) / 1000); ant = t; if (tiembla > 0) tiembla -= h;
+    let marca = -1, cerrado = false; const anota = () => { const v = puntosDuelo(p, false, false); if (v !== marca && op.alMarcar) op.alMarcar(marca = v); };
+    function bucle(ya) {
+      if (!vivo || cerrado) return; raf = requestAnimationFrame(bucle);
+      if (pausa) return; if (!ant) { ant = ya; return; }
+      const h = Math.min(.1, (ya - ant) / 1000); ant = ya; if (tiembla > 0) tiembla -= h;
       if (cuenta > 0) cuenta -= h;
-      if (cuenta <= .4 && !p.fin) { resto += h; while (resto >= 1 / 60) { paso(p, 1 / 60, obj); resto -= 1 / 60; } sucesos(); carga(); }
+      if (cuenta <= .4 && !p.fin) { resto += h; while (resto >= 1 / 60) { paso(p, 1 / 60, obj); resto -= 1 / 60; } sucesos(); carga(); anota(); }
       pinta(h);
-      if (p.fin && (fin += h) > .7) { cancelAnimationFrame(raf); raf = 0; acaba(p.fin); }
+      if (p.fin && !cerrado && (fin += h) > .7) { cerrado = true; cancelAnimationFrame(raf); raf = 0; acaba(p.fin); }
     }
     raf = requestAnimationFrame(bucle); e._p = p;
     limpia = () => { cancelAnimationFrame(raf); clearInterval(pinceles); window.removeEventListener("keydown", tecla); document.removeEventListener("visibilitychange", oculta); };
@@ -348,16 +365,17 @@ export function montaDuelo(raiz, op = {}) {
     // ── 4 · Resultado ──
     function acaba({ gana, empate }) {
       son(gana ? "victoria" : "derrota");
-      const t = gana ? "¡Has ganado!" : empate ? "¡Empate!" : "Esta vez no", s = gana ? `${m.nombre} se queda con el campo entero.` : empate ? "Las dos ovejas siguen en pie." : `${rival.nombre} se queda con el campo. ¿Revancha?`;
-      const q = nodo(`<div class="dl-f" style="--c:${m.ui[0]};--o:${m.ui[1]}"><div><svg viewBox="-20 -34 300 296"></svg><h2></h2><p></p><button class="dl-b">Otro duelo</button><button class="dl-b s">Cambiar de héroe</button></div></div>`);
-      q.querySelector("h2").textContent = t; q.querySelector("p").textContent = s;
+      const puntos = puntosDuelo(p, gana, empate);
+      const q = nodo(`<div class="dl-f" style="--c:${m.ui[0]};--o:${m.ui[1]}"><div><svg viewBox="-20 -34 300 296"></svg><h2>${t(gana ? "¡Has ganado!" : empate ? "¡Empate!" : "Esta vez no")}</h2><p>${t(gana ? "El campo entero es tuyo." : empate ? "Las dos ovejas siguen en pie." : "Esta vez el campo es suyo. ¿Revancha?")}</p><p class="pt"></p>${jugar("Otro duelo")}<button class="dl-b s">${t("Cambiar de héroe")}</button></div></div>`);
       const bo = crearBo(q.querySelector("svg"), { estado: gana ? "feliz" : empate ? "normal" : "triste", quieto, color: lana(m), ropa: m.ropa }), [b1, b2] = q.querySelectorAll("button");
       if (gana && !quieto && op.gesto) try { bo.gesto(op.gesto); } catch { /* sin baile */ }
-      b1.onclick = () => { bo.para(); empareja(); }; b2.onclick = () => { bo.para(); elige(); };
-      e.appendChild(q); if (op.alTerminar) op.alTerminar({ gana, empate, rival, heroe: m.id });
+      b1.onclick = () => juega(); b2.onclick = () => elige();
+      e.appendChild(q); const para = limpia; limpia = () => { bo.para(); para(); };
+      const extra = op.alTerminar && op.alTerminar({ gana, empate, rival, heroe: m.id, puntos });
+      q.querySelector(".pt").textContent = [t(`+${puntos} puntos`), extra].filter(Boolean).join(" · "); refresca();
     }
   }
   elige();
-  return { atras() { if (!cierra) return false; cierra(); return true; }, destruye() { if (cierra) cierra(); vivo = false; limpia(); caja.remove(); }, caja, _campo: (a, b) => campo(heroe(a), heroe(b), { id: null, nombre: "Rival de prueba" }), get _p() { return ultimo; } };
+  return { atras() { if (!cierra) return false; cierra(); return true; }, refresca, avisa, destruye() { if (cierra) cierra(); vivo = false; limpia(); caja.remove(); }, caja, _campo: (a, b) => campo(heroe(a), heroe(b), { id: null, nombre: "Rival de prueba" }), get _p() { return ultimo; } };
 }
 

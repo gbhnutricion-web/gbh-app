@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import { createPortal } from "react-dom";
 import { LEMA_EN, marca } from "./marca.js";
 import { BANDERAS, cadena, elegirIdioma, encima, idiomaApp, inicialesDias, recetasEncima, regional, rotuloMarca } from "./i18n/capa.js"; // alemán y francés encima del inglés (27-dic-2026)
-import { boLienzo, urlBo, pngBo } from "./boImagen.js";                                  // Bo dibujado una vez: rankings y juegos
+import { urlBo, pngBo } from "./boImagen.js";                                  // Bo dibujado una vez: rankings y juegos
 // Medidas corporales (silueta por zonas, perímetros y pliegues): módulo aparte,
 // recibe sbReq/T/Card por props para que este fichero solo cambie en 3 sitios.
 import { SelectorMedidas, MedidasCorporales } from "./MedidasCorporales";
@@ -11,7 +11,7 @@ import { SelectorMedidas, MedidasCorporales } from "./MedidasCorporales";
 // en Mac/Windows «./Cafeina» encontraba cafeina.js (comprobar_mayusculas.py).
 const CicloPeso = React.lazy(() => import("./CicloPeso.jsx").then(m => ({ default: m.CicloPeso })));
 const GraficaPeso = React.lazy(() => import("./GraficaPeso.jsx"));
-const JuegoOveja = React.lazy(() => import("./JuegoOveja.jsx"));
+const DueloOvejas = React.lazy(() => import("./DueloOvejas.jsx"));
 const FotoPlatoInicio = React.lazy(() => import("./FotoPlato.jsx").then(m => ({ default: m.FotoPlato })));   // 📸 en Inicio
 const PlanTab = React.lazy(() => import("./PlanTab.jsx"));
 const Gimnasios = React.lazy(() => import("./Gimnasios.jsx"));   // landing /gimnasios
@@ -55,7 +55,7 @@ const Creatina = React.lazy(() => import("./Creatina.jsx").then(m => ({ default:
 // Tras pintar, se piden en segundo plano: el service worker los guarda y sin red siguen abriendo.
 if (typeof window !== "undefined") {
   const _precargar = () => setTimeout(() => {
-    [() => import("./PlanTab.jsx"), () => import("./GraficaPeso.jsx"), () => import("./JuegoOveja.jsx"), () => import("./QuizModal.jsx"), () => import("./CicloPeso.jsx"), () => import("./Cafeina.jsx"), () => import("./Creatina.jsx")]
+    [() => import("./PlanTab.jsx"), () => import("./GraficaPeso.jsx"), () => import("./DueloOvejas.jsx"), () => import("./QuizModal.jsx"), () => import("./CicloPeso.jsx"), () => import("./Cafeina.jsx"), () => import("./Creatina.jsx")]
       .forEach(f => { try { f().catch(() => {}); } catch {} });
   }, 4000);
   if (document.readyState === "complete") _precargar(); else window.addEventListener("load", _precargar, { once: true });
@@ -2495,6 +2495,7 @@ export const jfx = (nombre) => {
       rival:    [[330,0,0.07,"square",0.05],[440,0.07,0.09,"square",0.05]],
       carta:    [[660,0,0.06,"triangle",0.06]],
       golpe:    [[150,0,0.05,"sawtooth",0.08],[85,0.05,0.10,"sawtooth",0.07]],
+      acierto:  [[520,0,0.05,"triangle",0.05]],
       cura:     [[523,0,0.06,"sine",0.05],[784,0.06,0.09,"sine",0.05]],
       victoria: [[523,0,0.09,"square",0.05],[659,0.09,0.09,"square",0.05],[784,0.18,0.14,"square",0.06]],
       derrota:  [[330,0,0.12,"square",0.05],[220,0.12,0.18,"square",0.05]],
@@ -2535,12 +2536,7 @@ function AvatarRankBo({ color, equipados, nivel = 1, isMe = false, size = 38 }) 
   );
 }
 
-// ─── Bo para los juegos: `lado` en unidades del juego, `escala` = resolución del lienzo ───
-export const boJuego = (colorId, equipados, estado, lado, escala) =>
-  boLienzo(COLORES.find(c => c.id === colorId) || COLORES[0], Array.isArray(equipados) ? equipados : [], estado, lado, escala);
-
-// El juego de la oveja vive en src/JuegoOveja.jsx desde el 10-nov (MAESTRO-2026-1234): se carga
-// aparte, al abrir la zona de juego, y no con la app.
+// El único juego es el Duelo de Ovejas (src/DueloOvejas.jsx, 27-dic-2026): se carga aparte, al pulsar Jugar.
 
 
 // ─── Desplegable reutilizable del modal de personalización ───────────────────
@@ -7574,6 +7570,7 @@ export function GBHApp(){
   const registrandoRef=useRef(false);     // candado: una partida se registra UNA vez
   const [ptsHoy,setPtsHoy]=useState(0);
   const [ptsSemana,setPtsSemana]=useState(0);
+  const atrasDueloRef=useRef(null);
   const arrancarJuegoRef=useRef(null);
   // ── La regla de 30 s del servidor, hecha visible ───────────────────────────
   // registrar_partida_juego rechaza (`demasiado_rapido`) toda partida registrada
@@ -11477,20 +11474,20 @@ export function GBHApp(){
       {cafeinaAbierta&&<React.Suspense fallback={null}><Cafeina profile={profile} weights={weights} medicacion={suplPlan} lang={lang} t={t} T={T} sfx={sfx} onClose={()=>setCafeinaAbierta(false)}/></React.Suspense>}
       {creatinaAbierta&&<React.Suspense fallback={null}><Creatina profile={profile} weights={weights} medicacion={suplPlan} tipoDieta={creatinaDatos.tipoDieta} sumaPliegues={creatinaDatos.sumaPliegues} lang={lang} t={t} T={T} sfx={sfx} onClose={()=>setCreatinaAbierta(false)}/></React.Suspense>}
       {zonaJuego&&(
-        <div style={{position:"fixed",inset:0,zIndex:9000,background:T.bg,display:"flex",flexDirection:"column"}}><Atras cerrar={cerrarZonaJuego}/>
-          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"calc(14px + env(safe-area-inset-top, 0px)) 16px 8px"}}>
-            <div style={{fontWeight:900,fontSize:16,color:T.g2}}>{tx("🐑 Zona de juego")}</div>
-            <button onClick={cerrarZonaJuego} style={{width:38,height:38,borderRadius:12,background:"rgba(255,255,255,0.07)",border:"1.5px solid rgba(255,255,255,0.12)",color:T.cr,fontSize:16,cursor:"pointer"}}>✕</button>
+        <div style={{position:"fixed",inset:0,zIndex:9000,background:T.bg,display:"flex",flexDirection:"column"}}><Atras cerrar={()=>{ if(!(atrasDueloRef.current&&atrasDueloRef.current())) cerrarZonaJuego(); }}/>
+          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"calc(8px + env(safe-area-inset-top, 0px)) 16px 8px"}}>
+            <div style={{fontWeight:900,fontSize:16,color:T.g2}}>{tx("Duelo de Ovejas")}</div>
+            <button aria-label={tx("Cerrar")} onClick={cerrarZonaJuego} style={{width:38,height:38,borderRadius:12,background:"rgba(255,255,255,0.07)",border:"1.5px solid rgba(255,255,255,0.12)",color:T.cr,fontSize:16,cursor:"pointer"}}>✕</button>
           </div>
           <div style={{flex:1,display:"flex",flexDirection:"column",minHeight:0}}>
             <div style={{flex:1,display:"flex",flexDirection:"column",minHeight:0,width:"100%"}}>
               <React.Suspense fallback={<div style={{flex:1}}/>}>
-              <JuegoOveja color={boColor} equipados={boEquipados} nombre={boNombre} perfilId={profile?.id}
-                partidasProp={partidasRestantes} puntosHoy={ptsHoy} puntosSemana={ptsSemana}
+              <DueloOvejas nombre={fn||boNombre} perfilId={profile?.id} lang={lang}
+                partidasProp={partidasRestantes} puntosSemana={ptsSemana}
                 onFinPartida={finPartida} onPagarYJugar={pagarYJugar}
                 esperaSeg={esperaJugar} cargandoPartidas={!partidasListas}
                 scoreRef={scoreVivoRef} onScoreVivo={(p)=>{ if(p!==null) anotarPuntos(p); }}
-                onSalir={()=>setZonaJuego(false)} arrancarRef={arrancarJuegoRef}/>
+                arrancarRef={arrancarJuegoRef} atrasRef={atrasDueloRef}/>
               </React.Suspense>
             </div>
           </div>
@@ -12023,7 +12020,7 @@ export function GBHApp(){
                 return(
                   <div style={{display:"flex",justifyContent:"center",gap:8,flexWrap:"wrap",marginTop:6}}>
                     {chip("retos",()=>setShowChallenges(true),allClaimed?"✓":"🎯",lang==='en'?'Challenges':'Retos',anyDone,claimCount)}
-                    {chip("juegos",()=>{ cargarPartidasHoy(); setZonaJuego(true); },"🎮",lang==='en'?'Games':'Juegos',false,0)}
+                    {chip("juegos",()=>{ cargarPartidasHoy(); setZonaJuego(true); },"⚔️",lang==='en'?'Play':'Jugar',false,0)}
                     {chip("bo",()=>setPanelBo(true),"🎨",boNombre,false,0)}
                   </div>
                 );

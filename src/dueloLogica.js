@@ -15,7 +15,7 @@ export const HEROES = [
   { id: "azucar", nombre: "Barón Azúcar", W: "#FFB3D1", w: "#E98AB2", bandas: ["#FF9CC8", "#FFFFFF", "#FF9CC8", "#FFFFFF", "#FF9CC8"], ropa: ["chisteraazucar", "bigoteazucar", "capaazucar"], bola: ["#FF7DB0", "#C93A77", "#fff"], ui: ["#F0609A", "#B93A70"] },
   { id: "brasa", nombre: "Rey Brasa", W: "#3A2E30", w: "#251C1E", bandas: ["#3A2E30", "#FF6A1A", "#3A2E30", "#FFB52E", "#3A2E30"], ropa: ["cuernosbrasa", "grietasbrasa", "rocasbrasa"], bola: ["#FF6A1A", "#8E2A05", "#FFE6A8"], ui: ["#F0641E", "#A83A08"] },
   { id: "tempano", nombre: "Reina Témpano", W: "#CDEBFA", w: "#8CC6E8", bandas: ["#FFFFFF", "#CDEBFA", "#8CC6E8"], ropa: ["coronatempano", "antifaztempano", "capatempano"], bola: ["#7CC4EC", "#2F78A8", "#fff"], ui: ["#4AA5D8", "#2A6F9C"] },
-].map(h => ({ ataque: "andanada", defensa: "muro", ...PROPIOS[h.id], ...h }));
+].map(h => ({ ...PROPIOS[h.id], ...h }));
 export const heroe = (id) => HEROES.find(h => h.id === id) || HEROES[0];
 
 // ── Piezas de poder. `usa(p, yo, el)` cambia la partida; añadir un poder = añadir una entrada.
@@ -61,10 +61,6 @@ export const PODERES = {
   brotes: { dice: "Voy sembrando brócolis por el campo, hasta tres a la vez. Paso por encima, me lo como y recupero vida. ¡Ojo, que mi rival puede pisotearlos!",
     nombre: "Brotes", icono: "🥦", espera: 10, pasivo: true,
     usa(p, yo) { if (p.brotes.filter(b => b.lado === yo.lado).length >= BROTE.max) return false; brota(p, yo); } },
-  andanada: { nombre: "Andanada", icono: "🧶", espera: 8, provisional: true,
-    usa(p, yo) { for (const a of [-.34, -.17, 0, .17, .34]) lanza(p, yo, a, 1.15, 4); } },
-  muro: { nombre: "Muro de paja", icono: "🌾", espera: 13, provisional: true,
-    usa(p, yo) { for (const d of [-62, 0, 62]) p.muros.push({ lado: yo.lado, x: Math.max(32, Math.min(ANCHO - 32, yo.x + d)), y: p.mitad + (yo.lado ? 50 : -50), t: 7, v: 3 }); } },
 };
 
 export const PIE = 26, ZONA = { freno: .5 }, MAGMA = { max: 3, dano: 1, abre: .3 },
@@ -152,7 +148,7 @@ const cerca = (p, y, m = 130) => { const [a, c] = pies(p); return [Math.max(a, M
 const lado = (n, h, y) => ({ lado: n, h, x: ANCHO / 2, y, vx: 0, vy: 0, mira: n ? Math.PI : 0, burbuja: 0, magma: h.defensa === "magma" ? MAGMA.max : 0, glucosa: 0, aturdido: 0, pegado: 0, suelto: 0, arde: 0, tic: 0, sana: 0, zarza: 0, pincho: 0, frio: 0, friot: 0, helado: 0, inmune: 0, preso: false, vida: VIDA, tiro: .5 + n * .1, ataque: 3, defensa: 5, golpe: 9, dispara: 9, obj: null });
 // arriba/mitad/abajo: alturas del campo en unidades del juego
 export function creaPartida({ yo, rival, arriba = 60, mitad = 340, abajo = 620, nivel = .5, azar = Math.random }) {
-  return { t: 0, arriba, mitad, abajo, nivel, azar, bolas: [], muros: [], gomas: [], rayos: [], rastros: [], rv: 0, nieves: [], hielos: [], brotes: [], copias: [], ev: [], fin: null,
+  return { t: 0, arriba, mitad, abajo, nivel, azar, bolas: [], gomas: [], rayos: [], rastros: [], rv: 0, nieves: [], hielos: [], brotes: [], copias: [], ev: [], fin: null,
     j: [lado(0, heroe(rival), (arriba + mitad) / 2 - 10), lado(1, heroe(yo), (mitad + abajo) / 2 + 20)], bot: { t: 0, fallo: 0, x: ANCHO / 2, y: 0, esquiva: 0 } };
 }
 function lanza(p, yo, ang = 0, vel = 1, dano = R.dano) {
@@ -291,7 +287,6 @@ export function paso(p, h, obj) {
     if (toca(yo)) { m.x0 = 1; p.ev.push({ k: "parte", x: m.x, y: m.y }); return; } // contra su propia dueña se rompe y ya está
     if (!(e.helado > 0) && toca(e)) { m.x0 = 1; p.ev.push({ k: "nieve", n: e.lado, x: m.x, y: m.y, q: m.nivel }); enfria(p, e, m.nivel, true); }
   });
-  for (const m of p.muros) m.t -= h;
   // Una bola del caos se deshace al chocar con cualquier otra, y se lleva a la otra por delante
   p.bolas.forEach((b, i) => { if (!b.x0) for (let k = i + 1; k < p.bolas.length; k++) { const o = p.bolas[k]; if (!o.x0 && (b.caos || o.caos) && Math.hypot(b.x - o.x, b.y - o.y) < 21 && b.choca !== o && o.choca !== b) { const dura = (w, s) => { if (!w.caos && !w.dura && p.j[w.lado].h.defensa === "escarcha" && (p.j[w.lado].duras = (p.j[w.lado].duras || 0) + 1) % HIELO.una === 0) { w.dura = 1; w.choca = s; } else w.x0 = 1; }; dura(b, o); dura(o, b); p.ev.push({ k: "choque", x: (b.x + o.x) / 2, y: (b.y + o.y) / 2, lado: b.lado }); break; } } });
   for (const b of p.bolas) {
@@ -301,8 +296,6 @@ export function paso(p, h, obj) {
     if (b.caos && (b.y < p.arriba + 12 || b.y > p.abajo - 12)) { b.vy *= -1; b.y = Math.max(p.arriba + 12, Math.min(p.abajo - 12, b.y)); }
     if (b.y < p.arriba - 20 || b.y > p.abajo + 20) { b.x0 = 1; pega(p, b, b.x, b.y); continue; }
     // El chicle atrapa las bolas del caos que pasan por encima
-    const m = p.muros.find(m => m.t > 0 && m.v > 0 && m.lado !== b.lado && Math.abs(m.x - b.x) < 36 && Math.abs(m.y - b.y) < 20);
-    if (m) { m.v--; b.x0 = 1; p.ev.push({ k: "muro", x: b.x, y: b.y, roto: !m.v, lado: b.lado }); continue; }
     // Las del caos atraviesan los muñecos de nieve y los rompen
     // Cualquier bola de lana que da en un muñeco lo desvía. La de Cometa rebota también y sigue; la de Témpano lo atraviesa y
     // le repone un nivel; las demás se quedan ahí. `b.dio` y `b.antes` evitan que lo golpee dos veces seguidas al rozarlo
@@ -328,7 +321,7 @@ export function paso(p, h, obj) {
       if (b.lado !== e.lado && p.j[b.lado].h.defensa === "escarcha") enfria(p, e);
     }
   }
-  p.bolas = p.bolas.filter(b => !b.x0); p.muros = p.muros.filter(m => m.t > 0 && m.v > 0); if (p.gomas.some(q => q.x0)) p.gomas = p.gomas.filter(q => !q.x0); p.rayos = p.rayos.filter(r => r.t > 0); if (p.rastros.some(t => t.x0)) p.rastros = p.rastros.filter(t => !t.x0); p.brotes = p.brotes.filter(b => !b.x0); p.nieves = p.nieves.filter(m => !m.x0);
+  p.bolas = p.bolas.filter(b => !b.x0); if (p.gomas.some(q => q.x0)) p.gomas = p.gomas.filter(q => !q.x0); p.rayos = p.rayos.filter(r => r.t > 0); if (p.rastros.some(t => t.x0)) p.rastros = p.rastros.filter(t => !t.x0); p.brotes = p.brotes.filter(b => !b.x0); p.nieves = p.nieves.filter(m => !m.x0);
   p.copias = p.copias.filter(c => { if (c.vida > 0) return true; p.ev.push({ k: "adios", n: c.lado, x: c.x, y: c.y }); return false; });
   const [r, y] = p.j;
   if (!r.vida || !y.vida || p.t >= R.limite) p.fin = { gana: y.vida > r.vida, empate: y.vida === r.vida };

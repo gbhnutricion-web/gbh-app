@@ -105,5 +105,3 @@ export const urlEnredadera = (() => {
 // Bola de lana 40×40 en los colores de quien la lanza.
 export const urlBola = (a, b, borde) => svg(40, 40, `<circle cx="20" cy="20" r="18.500" fill="${borde}"/><circle cx="20" cy="20" r="16" fill="${a}"/>
 <g fill="none" stroke="${b}" stroke-width="2.600" stroke-linecap="round"><path d="M7 15c8-7 18-8 26 0M5 21c9-7 21-8 30 0M8 28c7-5 17-6 24-1"/><path d="M14 7c-4 8-4 17 0 26M22 5c-3 4-4 8-4 12" opacity=".65"/></g><ellipse cx="14" cy="12" rx="4" ry="2.500" fill="#fff" opacity=".55" transform="rotate(-35 14 12)"/>`);
-// Bala de paja 64×44 (el muro de reserva).
-export const urlPaja = svg(64, 44, `<ellipse cx="32" cy="39" rx="31" ry="5" fill="#000" opacity=".18"/><rect x="2" y="6" width="60" height="33" rx="8" fill="#D9A02E"/><rect x="2" y="4" width="60" height="28" rx="8" fill="#F5C84C"/><g stroke="#E0AC35" stroke-width="2.500" stroke-linecap="round"><path d="M9 12h12M26 10h14M46 13h9M12 20h16M34 21h18M8 27h11M27 27h14"/></g><path d="M20 4v35M44 4v35" stroke="#B4552D" stroke-width="3.500"/>`);
