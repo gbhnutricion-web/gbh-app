@@ -18,6 +18,7 @@ import { claveMemoriaCambio, elegirPlatoMenu, elegirRecetaCambio, guardarMemoria
 import { costePorRacion, racionesDeLaLista, textosCajaRacion } from "./raciones";
 import { fusionarPlanes, persistirCelda } from "./celdaPlan";
 import { abrirCompraApple } from "./CompraApple"; // compra de Apple del Estándar en iOS (PEND-2026-319, 11-nov-2026)
+import { seguirEsperando } from './esperaPlan.js';
 import { BotonCompartirReceta, EnlaceAnual, ES_ANDROID_NATIVO, ES_IOS_NATIVO, ES_NATIVO, GBHApp, GBH_GEN_TOKEN, GBH_SERVER_URL, GBH_WHATSAPP, MiniListaCompra, OverlayGenerando, PLAN_CUMPL, PLAN_DIAS, PLAN_DIAS_F, PLAN_TIPO_BG, PLAN_TIPO_COLOR, PLAN_TOMAS, PLAN_TOMA_IC, PlanConfig, REDUCED_MOTION, SUPL_IC, SeguimientoView, Sheep, T, _fmtCompra, abrirCheckoutStripe, agregarListaCompra, alpha, boIA, boIAConsentir, boRegistrar, costeListaItems, costeRecetaJS, emojiPlato, enqueue, escalarIngredientesJS, escalon, eurES, fusionarIngredientesJS, getSesion, apuntarVisto, entrenosSabidos, guardarKcalAjustadas, guardarObjetivo, leerVistos, interpretarRechazados, leerRecetarioCompleto, lsGet, lsSet, menuEtiqueta, menuEtiquetaCorta, normSupl, racionEtiqueta, racionTextoJS, recetaRechazadaJS, sbDirect, sbReq, suplHechosKey, suplTrasToma, toKey, txtWebAndroid, setPerfilActualId } from "./App.jsx";
 import { precioEstandar } from "./precioEstandar.js";
 import { avisoGenerada, esConjunta, filtroPlanPareja, planDeLaPareja } from "./parejaSemana.js"; // la misma semana para los dos (24-dic-2026)
@@ -403,7 +404,8 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
       // Sin esto, si el servidor se cuelga la promesa no resuelve nunca y el
       // botón se queda en "Generando…" para siempre con las gemas ya cobradas.
       const ctrl=new AbortController();
-      const tId=setTimeout(()=>ctrl.abort(), 75000); // 75 s
+      let agotado=false;
+      const tId=setTimeout(()=>{ agotado=true; ctrl.abort(); }, 75000); // 75 s
       let resp=null;
       try{
         resp=await fetch(GBH_SERVER_URL.replace(/\/$/,'')+'/generar',{
@@ -427,20 +429,27 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
 
       // Dar margen a que Supabase refleje el plan y recargar.
       await new Promise(r=>setTimeout(r,1500));
-      const recargados = await recargarPlanes();
+      let recargados = await recargarPlanes();
       // VERIFICACIÓN REAL: ¿hay una semana nueva? Esto manda sobre el fetch:
       // si el servidor respondió pero la app perdió la respuesta, igualmente
       // detectamos el plan y NO cobramos de más ni dejamos colgado el botón.
       // Éxito si: (a) el servidor respondió OK, o (b) detectamos un plan nuevo
       // en Supabase — ya sea una semana superior (primera generación) o la
       // misma semana con una fecha_gen distinta (REGENERACIÓN).
+      const esNuevo = (t) => (t?.semana!=null && t.semana>semanaPrevia)
+        || (t?.fecha_gen!=null && String(t.fecha_gen)!==fechaGenPrevia)
+        || (t?.plan_json!=null && JSON.stringify(t.plan_json)!==planJsonPrevio);
+      // Servidor con cola: el menú puede acabar pasados los 75 s. Se mira la base ~1 min más antes de
+      // darlo por fallido (27-dic-2026).
+      if(!resp && !esNuevo(recargados?.[0])){
+        const tarde = await seguirEsperando({agotado, dormir:ms=>new Promise(r=>setTimeout(r,ms)),
+          mirar:async()=>{ const l=await recargarPlanes(); return esNuevo(l?.[0]) ? l : null; }});
+        if(tarde) recargados = tarde;
+      }
       const top = Array.isArray(recargados) ? recargados[0] : null;
-      const semanaSuperior = top?.semana!=null && top.semana>semanaPrevia;
-      const fechaDistinta  = top?.fecha_gen!=null && String(top.fecha_gen)!==fechaGenPrevia;
-      const planJsonDistinto = top?.plan_json!=null && JSON.stringify(top.plan_json)!==planJsonPrevio;
       // Cualquiera de las tres señales = se generó un plan nuevo (regeneración
       // incluida). El plan_json siempre cambia al regenerar (recetas nuevas).
-      const planNuevo = semanaSuperior || fechaDistinta || planJsonDistinto;
+      const planNuevo = esNuevo(top);
       if((resp && resp.ok) || planNuevo){
         exito=true;
         if(top?.fecha_gen) lsSet(`gbh:pesovisto:${profile.id}`, String(top.fecha_gen));   // el peso ya se ha mirado para esta semana
@@ -772,17 +781,10 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
   const recetasCacheRef = React.useRef(null);
   const normNombre = (s)=>(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
 
-  const RECIPES_CACHE_KEY = 'gbh:recipes_cache_v2';
-  const RECIPES_CACHE_TTL = 24*60*60*1000; // 24 h
+  // El recetario se guarda en IndexedDB (almacenRecetario.js): en localStorage ya no cabía.
   async function cargarRecetasCache(){
     if(recetasCacheRef.current) return recetasCacheRef.current;
-    try{
-      const cached = JSON.parse(localStorage.getItem(RECIPES_CACHE_KEY)||'null');
-      if(cached?.ts && Date.now()-cached.ts < RECIPES_CACHE_TTL && cached.mapa && Object.keys(cached.mapa).length){
-        recetasCacheRef.current = cached.mapa;
-        return cached.mapa;
-      }
-    }catch{}
+    try{ localStorage.removeItem('gbh:recipes_cache_v2'); }catch{}   // la copia antigua ocupaba hasta 5 MB
     const todas = await leerRecetarioCompleto();   // en bloques: con limit=1000, desde la receta 1.001 el cambio no la vería
     const mapa = {};
     (todas||[]).forEach(r=>{
@@ -791,7 +793,6 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
     });
     if(Object.keys(mapa).length){
       recetasCacheRef.current = mapa;
-      try{ localStorage.setItem(RECIPES_CACHE_KEY, JSON.stringify({ts:Date.now(), mapa})); }catch{}
     }
     return mapa;
   }

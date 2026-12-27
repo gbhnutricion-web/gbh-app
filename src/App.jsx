@@ -49,6 +49,7 @@ import { AmbitoRanking, SinGimnasio, SinRedGimnasio, PocosEnGimnasio } from "./R
 import CodigoGimnasio from "./CodigoGimnasio.jsx"; // invitación del dueño de un gimnasio y sus socios
 import { prevision, fechaLarga } from "./prevision";                       // 📅 previsión de llegada al peso objetivo (3-dic-2026)
 import { leerTodo } from "./leerTodo";                                // recetas en bloques: PostgREST corta en 1.000 filas sin avisar (12-oct-2026)
+import { leerGuardado, guardar, recuentoPorCategoria } from './almacenRecetario.js';
 import { crearRegistro, instalarGlobales } from "./registroErrores";   // 🩹 fallos de la App a app_errores (4-dic-2026, PEND-2026-479)
 import { persistirCelda, fusionarPlanes } from "./celdaPlan";            // el plan se escribe por CELDAS: ya no pisa lo cambiado en otro dispositivo (15-oct-2026)
 const Cafeina = React.lazy(() => import("./Cafeina.jsx").then(m => ({ default: m.Cafeina })));
@@ -1666,8 +1667,10 @@ export const leerRecetarioCompleto = async () => {
   if(_recetarioPromesa) return _recetarioPromesa;
   _recetarioPromesa = (async ()=>{
     try{
+      const g = await leerGuardado();   // hasta 24 h en el dispositivo (27-dic-2026)
+      if(g) return (_recetarioCompleto = g);
       const d = await sbLeerTodo("recipes?select=*&order=id_receta.asc");
-      if(Array.isArray(d)) _recetarioCompleto = d;
+      if(Array.isArray(d)){ _recetarioCompleto = d; guardar(d); }
       return Array.isArray(d) ? d : null;
     } finally { _recetarioPromesa = null; }
   })();
@@ -10098,11 +10101,10 @@ export function GBHApp(){
     recCountsRef.current = true;
     (async()=>{
       try{
-        const data = await sbLeerTodo("recipes?select=tipo,categoria&order=id_receta.asc");
-        const rows = Array.isArray(data)?data:[];
-        const byId = {};
-        for(const cat of CATS_COMPLETO) byId[cat.id] = rows.filter(cat.match).length;
-        setRecCounts({total:rows.length, byId});
+        // La suma la hace la base: 21 filas en vez de 8.566 (27-dic-2026). Si faltara la vista, como antes.
+        let data = await sbReq("GET","recipes_recuento?select=tipo,categoria,n");
+        if(!Array.isArray(data) || !data.length) data = await sbLeerTodo("recipes?select=tipo,categoria&order=id_receta.asc");
+        setRecCounts(recuentoPorCategoria(Array.isArray(data)?data:[], CATS_COMPLETO));
       }catch(e){ recCountsRef.current=false; }  // reintentará al reentrar
     })();
   },[tab]);  // eslint-disable-line react-hooks/exhaustive-deps
