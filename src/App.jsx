@@ -1995,6 +1995,13 @@ const COLORES = [
   { id:"esqueleto", nombre:"Esqueleto", W:"#3E3E3E", w:"#2A2A2A", nivel:230, patron:"esqueleto", emoji:"💀", caraPropia:true },
   { id:"arcoiris", nombre:"Arcoíris", W:"#FDF6E3", w:"#E3D5B3", nivel:310, patron:"arcoiris", emoji:"🌈" },
   { id:"dorada",  nombre:"Dorada",    W:"#FFD84D", w:"#E0B000", nivel:400 },
+  // Héroes y villanos propios de GBH (27-dic-2026): abiertos a todos desde el nivel 1
+  { id:"brocoli", nombre:"Capitán Brócoli", W:"#6FBF5A", w:"#4E9A3E", nivel:1, emoji:"🥦", bandas:["#4DB04F", "#8FD07A", "#E3F2C1"] },
+  { id:"cometa", nombre:"Estela Cometa", W:"#3B4CB8", w:"#2A3796", nivel:1, emoji:"☄️", bandas:["#4A5BD0", "#7C5CE0", "#B98AE8"] },
+  { id:"marea", nombre:"Doña Marea", W:"#37C2CF", w:"#1FA9C4", nivel:1, emoji:"🌊", bandas:["#1FA9C4", "#6FDCE0", "#E4FAF8"] },
+  { id:"azucar", nombre:"Barón Azúcar", W:"#FFB3D1", w:"#E98AB2", nivel:1, emoji:"🍭", bandas:["#FF9CC8", "#FFFFFF", "#FF9CC8", "#FFFFFF", "#FF9CC8"] },
+  { id:"brasa", nombre:"Rey Brasa", W:"#3A2E30", w:"#251C1E", nivel:1, emoji:"🌋", bandas:["#3A2E30", "#FF6A1A", "#3A2E30", "#FFB52E", "#3A2E30"] },
+  { id:"tempano", nombre:"Reina Témpano", W:"#CDEBFA", w:"#8CC6E8", nivel:1, emoji:"❄️", bandas:["#FFFFFF", "#CDEBFA", "#8CC6E8"] },
   // ── 🏆 Selecciones Mundial 2026 (skins de bandera, disponibles desde Nv 1) ──
   // Se pintan como bandas horizontales sobre la lana (mismo mecanismo que Arcoíris).
   { id:"sel_arg", nombre:"Argentina",      emoji:"🇦🇷", nivel:1, mundial:true, W:"#75AADB", w:"#5E92C4", bandas:["#75AADB","#FFFFFF","#75AADB"] },
@@ -2235,10 +2242,34 @@ const ACCESORIOS = [
     [7,0,"G"],[8,0,"P"],[7,1,"P"],[8,1,"G"] ]},
   { id:"colaunicornio", zona:"cola", set:"unicornio", nombre:"Cola de unicornio", emoji:"🌈", nivel:420, px:[
     [0,10,"R"],[1,10,"M"],[0,11,"G"],[1,11,"P"],[0,12,"T"],[1,12,"M"] ]},
+  { id:"cascobrocoli", zona:"cabeza", set:"brocoli", nombre:"Casco de brócoli", emoji:"🥦", nivel:1, px:[] },
+  { id:"antifazhoja", zona:"cara", set:"brocoli", nombre:"Antifaz de hoja", emoji:"🍃", nivel:1, px:[] },
+  { id:"capahoja", zona:"espalda", set:"brocoli", nombre:"Capa de hoja", emoji:"🍃", nivel:1, px:[] },
+  { id:"cascocometa", zona:"cabeza", set:"cometa", nombre:"Casco de cometa", emoji:"☄️", nivel:1, px:[] },
+  { id:"visorcometa", zona:"cara", set:"cometa", nombre:"Visor espacial", emoji:"🥽", nivel:1, px:[] },
+  { id:"capacometa", zona:"espalda", set:"cometa", nombre:"Capa de la noche", emoji:"🌠", nivel:1, px:[] },
+  { id:"crestamarea", zona:"cabeza", set:"marea", nombre:"Cresta de ola", emoji:"🌊", nivel:1, px:[] },
+  { id:"antifazola", zona:"cara", set:"marea", nombre:"Antifaz de ola", emoji:"🐚", nivel:1, px:[] },
+  { id:"capaola", zona:"espalda", set:"marea", nombre:"Capa de mar", emoji:"💧", nivel:1, px:[] },
+  { id:"chisteraazucar", zona:"cabeza", set:"azucar", nombre:"Chistera de caramelo", emoji:"🍭", nivel:1, px:[] },
+  { id:"bigoteazucar", zona:"cara", set:"azucar", nombre:"Bigote de caramelo", emoji:"🍬", nivel:1, px:[] },
+  { id:"capaazucar", zona:"espalda", set:"azucar", nombre:"Capa de caramelo", emoji:"🎀", nivel:1, px:[] },
+  { id:"cuernosbrasa", zona:"cuernos", set:"brasa", nombre:"Cuernos de lava", emoji:"🌋", nivel:1, px:[] },
+  { id:"grietasbrasa", zona:"cara", set:"brasa", nombre:"Grietas de lava", emoji:"🔥", nivel:1, px:[] },
+  { id:"rocasbrasa", zona:"espalda", set:"brasa", nombre:"Rocas de volcán", emoji:"🪨", nivel:1, px:[] },
+  { id:"coronatempano", zona:"cabeza", set:"tempano", nombre:"Corona de hielo", emoji:"🧊", nivel:1, px:[] },
+  { id:"antifaztempano", zona:"cara", set:"tempano", nombre:"Antifaz de escarcha", emoji:"❄️", nivel:1, px:[] },
+  { id:"capatempano", zona:"espalda", set:"tempano", nombre:"Capa de nieve", emoji:"❄️", nivel:1, px:[] },
 ];
 
 // ─── Conjuntos temáticos: visten varias zonas de golpe ───────────────────────
 const CONJUNTOS = [
+  { id:"brocoli", nombre:"Capitán Brócoli", emoji:"🥦", piezas:["cascobrocoli", "antifazhoja", "capahoja"], color:"brocoli" },
+  { id:"cometa", nombre:"Estela Cometa", emoji:"☄️", piezas:["cascocometa", "visorcometa", "capacometa"], color:"cometa" },
+  { id:"marea", nombre:"Doña Marea", emoji:"🌊", piezas:["crestamarea", "antifazola", "capaola"], color:"marea" },
+  { id:"azucar", nombre:"Barón Azúcar", emoji:"🍭", piezas:["chisteraazucar", "bigoteazucar", "capaazucar"], color:"azucar" },
+  { id:"brasa", nombre:"Rey Brasa", emoji:"🌋", piezas:["cuernosbrasa", "grietasbrasa", "rocasbrasa"], color:"brasa" },
+  { id:"tempano", nombre:"Reina Témpano", emoji:"❄️", piezas:["coronatempano", "antifaztempano", "capatempano"], color:"tempano" },
   { id:"chef", nombre:"Chef", emoji:"👨‍🍳", piezas:["gorrochef","panuelochef"] },
   { id:"vaquero", nombre:"Vaquero", emoji:"🤠", piezas:["sombrerovaquero","bandana"] },
   { id:"payaso", nombre:"Payaso", emoji:"🤡", piezas:["peluca","narizpayaso","lazolunares"] },
