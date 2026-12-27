@@ -3439,10 +3439,17 @@ function getBoEstadoInicio(streak, dietDone, allDone, sleepDone, hora){
 // ─── Speech bubble ─────────────────────────────────────────────────────────
 // `onClick` y `pista` solo llegan con Bo encendido (profiles.bo_activo): el bocadillo abre
 // «Pregúntale a Bo». Bo en sí NO se toca: sus 5 toques son la puerta de administración.
-function Bubble({msg,onClick,pista}){
+// `onQuitar`: la X que lo esconde (27-dic-2026). Se recupera en Tú → Ajustes → Mensajes de Bo.
+function Bubble({msg,onClick,pista,onQuitar,txQuitar}){
   return(
     <div onClick={onClick} role={onClick?"button":undefined} data-bo-bocadillo={onClick?"":undefined} style={{background:T.cr,borderRadius:22,padding:"11px 18px",maxWidth:230,position:"relative",boxShadow:"0 6px 20px rgba(0,0,0,0.45)",border:`3px solid ${T.au1}`,animation:"popIn 0.4s cubic-bezier(0.34,1.56,0.64,1)",cursor:onClick?"pointer":"default"}}>
       <p style={{fontSize:13,fontWeight:800,color:"#2A1800",lineHeight:1.45,textAlign:"center",margin:0,fontFamily:"'Nunito',sans-serif"}}>{msg}</p>
+      {onQuitar&&<button type="button" data-quitar-globo aria-label={txQuitar} title={txQuitar} onClick={(e)=>{ e.stopPropagation(); onQuitar(); }}
+        style={{position:"absolute",top:-24,right:-24,width:44,height:44,padding:0,border:"none",background:"none",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>
+        <span aria-hidden="true" style={{width:26,height:26,boxSizing:"border-box",borderRadius:"50%",background:T.cr,border:`2.5px solid ${T.au1}`,color:"#2A1800",display:"flex",alignItems:"center",justifyContent:"center",boxShadow:"0 2px 6px rgba(0,0,0,0.4)"}}>
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"/></svg>
+        </span>
+      </button>}
       {pista&&<p style={{fontSize:11,fontWeight:900,color:"#7A5200",lineHeight:1.3,textAlign:"center",margin:"5px 0 0",fontFamily:"'Nunito',sans-serif"}}>{pista}</p>}
       <div style={{position:"absolute",bottom:-17,left:"50%",transform:"translateX(-50%)",width:0,height:0,borderLeft:"13px solid transparent",borderRight:"13px solid transparent",borderTop:`17px solid ${T.au1}`}}/>
       <div style={{position:"absolute",bottom:-12,left:"50%",transform:"translateX(-50%)",width:0,height:0,borderLeft:"10px solid transparent",borderRight:"10px solid transparent",borderTop:`12px solid ${T.cr}`}}/>
@@ -6453,6 +6460,8 @@ export function GBHApp(){
   useEffect(()=>alLlegarIngles(()=>setInglesListo(x=>x+1)),[]);
   useEffect(()=>{ if(lang==="en"&&!TRANS.en) cargarIngles().then(ok=>{ if(ok) setInglesListo(x=>x+1); }); },[lang]);
   const [muted,   setMuted]   = useState(()=>lsGet("gbh:mute",false));
+  const [globoBo, setGloboBo] = useState(()=>lsGet("gbh:globoBo",true)!==false);   // bocadillo de Bo en Inicio: se quita con su X
+  const ponGlobo = (v)=>{ setGloboBo(v); lsSet("gbh:globoBo",v); };
   const sfx = (name,...args) => { if(!muted){ SFX[name]?.(...args); if(HAPTIC_DE_SFX[name]) haptic(HAPTIC_DE_SFX[name]); } };
   // En iOS, la app ve el perfil por vistaTienda (el Estándar como gratis). setProfile sigue escribiendo
   // el estado de verdad; ningún camino escribe `plan` en la base salvo las degradaciones, que piden
@@ -10272,6 +10281,7 @@ export function GBHApp(){
       k === "gbh:lastEmail" ||
       k === "gbh:userPhoto" ||
       k === "gbh:mute" ||
+      k === "gbh:globoBo" ||
       k === "gbh:lang" ||
       k === "gbh:idioma" ||
       k.startsWith("gbh:tlog:") ||
@@ -11954,11 +11964,11 @@ export function GBHApp(){
           <div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:14,paddingTop:4,paddingBottom:18}}>
 
             {/* Fila: el bocadillo de Bo (6-oct-2026: la diana y el sonido ya no van a los lados) */}
-            <div style={{display:"flex",alignItems:"center",width:"100%",gap:8,paddingLeft:4,paddingRight:4}}>
+            {globoBo&&<div style={{display:"flex",alignItems:"center",width:"100%",gap:8,paddingLeft:4,paddingRight:4}}>
 
               {/* Bocadillo centrado */}
               <div style={{flex:1,display:"flex",justifyContent:"center"}}>
-                <Bubble msg={(()=>{
+                <Bubble onQuitar={()=>{ sfx("tap"); ponGlobo(false); }} txQuitar={lang==='en'?"Hide Bo's messages":'Quitar los mensajes de Bo'} msg={(()=>{
                   const base = getBubbleMsg(profile?.name||"",streak,expr,lang);
                   const pj = PERSONALIDADES.find(q=>q.id===boPersonalidad);
                   const cs = (pj && pj.coletillas) || [];
@@ -11970,9 +11980,7 @@ export function GBHApp(){
                     ?(lang==='en'?'💬 Shall I help you find something? Tap me':'💬 ¿Te ayudo a encontrar algo? Tócame')
                     :(lang==='en'?'💬 Ask me':'💬 Pregúntame')):null}/>
               </div>
-
-              
-            </div>
+            </div>}
 
             {/* 🐑 Bo — la mascota personalizable sustituye al avatar genérico */}
             <style>{`
@@ -13139,7 +13147,7 @@ export function GBHApp(){
           onCerrar={()=>setBoInicio(false)}/>}
         {tab==="tu"&&<TuTab profile={profile} lang={lang} sfx={sfx} T={T} lv={lv} xp={xp} streak={streak} badges={badges.length} userPhoto={userPhoto}
           onPerfil={()=>setShowPhotoPicker(true)} avisosOn={avisosOn} onAvisos={()=>setShowAvisos(true)}
-          muted={muted} onMute={()=>{ const nm=!muted; setMuted(nm); lsSet("gbh:mute",nm); if(!nm) SFX.tap(); }} switchLang={switchLang}/>}
+          muted={muted} onMute={()=>{ const nm=!muted; setMuted(nm); lsSet("gbh:mute",nm); if(!nm) SFX.tap(); }} globoBo={globoBo} onGlobo={()=>ponGlobo(!globoBo)} switchLang={switchLang}/>}
         {tab==="afiliados"&&esDuenoGym&&<React.Suspense fallback={<div style={{minHeight:240}}/>}><Afiliados panel={panelGym} lang={lang} T={T} sfx={sfx}/></React.Suspense>}
       </LimiteSeccion>
       </div>
@@ -13437,7 +13445,7 @@ function SelectorProgreso({vista,setVista,lang,T}){
     </div>
   );
 }
-function TuTab({profile,lang,sfx,T,lv,xp,streak,badges,userPhoto,onPerfil,avisosOn,onAvisos,muted,onMute,switchLang}){
+function TuTab({profile,lang,sfx,T,lv,xp,streak,badges,userPhoto,onPerfil,avisosOn,onAvisos,muted,onMute,globoBo,onGlobo,switchLang}){
   const EN=lang==='en';
   const fila=(icono,titulo,sub,onClick,derecha)=>(
     <button onClick={()=>{ sfx&&sfx("tap"); onClick&&onClick(); }} style={{width:"100%",boxSizing:"border-box",display:"flex",alignItems:"center",gap:12,background:T.bgWood,border:`2px solid ${T.bW}`,borderRadius:16,padding:"12px 14px",marginBottom:8,textAlign:"left",cursor:"pointer",boxShadow:"0 3px 0 rgba(0,0,0,0.35)",fontFamily:"inherit"}}>
@@ -13467,6 +13475,7 @@ function TuTab({profile,lang,sfx,T,lv,xp,streak,badges,userPhoto,onPerfil,avisos
       {seccion(EN?'Settings':'Ajustes')}
       {avisosOn&&fila("🔔",EN?'Notifications':'Avisos',EN?'Meals, water and weigh-in':'Comidas, agua y pesaje',onAvisos)}
       {fila(muted?"🔇":"🔊",EN?'Sounds':'Sonidos',muted?(EN?'Off · tap to turn on':'Apagados · toca para encender'):(EN?'On · tap to mute':'Encendidos · toca para silenciar'),onMute,muted?"○":"●")}
+      {fila("💬",EN?"Bo's messages":'Mensajes de Bo',globoBo?(EN?'Shown on Home · tap to hide':'Se ven en Inicio · toca para quitarlos'):(EN?'Hidden · tap to show them':'Quitados · toca para verlos'),onGlobo,globoBo?"●":"○")}
       <div style={{display:"flex",alignItems:"center",flexWrap:"wrap",gap:10,background:T.bgWood,border:`2px solid ${T.bW}`,borderRadius:16,padding:"10px 14px",marginBottom:8,boxShadow:"0 3px 0 rgba(0,0,0,0.35)"}}>
         <span style={{fontSize:22,lineHeight:1}}>🌐</span>
         <span style={{flex:1,minWidth:70,fontSize:14,fontWeight:900,color:T.t1,fontFamily:"'Nunito',sans-serif"}}>{EN?'Language':'Idioma'}</span>

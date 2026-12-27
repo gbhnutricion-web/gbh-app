@@ -2953,4 +2953,8 @@ export default {
 "+# to this game  ·  # in a row": "+# für dieses Spiel  ·  # in Folge",
 "Please sign in again. Your diamond is back.": "Melde dich bitte neu an. Dein Diamant ist zurück.",
 "Opening...": "Wird geöffnet ...",
+"Hide Bo's messages": "Bos Nachrichten ausblenden",
+"Bo's messages": "Bos Nachrichten",
+"Shown on Home · tap to hide": "Auf der Startseite sichtbar · zum Ausblenden tippen",
+"Hidden · tap to show them": "Ausgeblendet · zum Einblenden tippen",
 };

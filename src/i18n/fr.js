@@ -2953,4 +2953,8 @@ export default {
 "Pâté": "Pâté",
 "Soy sauce": "Sauce soja",
 "Spices and herbs": "Épices et herbes",
+"Hide Bo's messages": "Masquer les messages de Bo",
+"Bo's messages": "Messages de Bo",
+"Shown on Home · tap to hide": "Visibles sur l'accueil · touche pour les masquer",
+"Hidden · tap to show them": "Masqués · touche pour les afficher",
 };
