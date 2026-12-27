@@ -49,7 +49,7 @@ export const PODERES = {
   burbuja: { dice: "Mi burbuja para dos golpes por mí. Cuando estalla, mi rival y yo recuperamos antes la habilidad, y al rato me soplo otra. Pero si me la pinchan las espinas de Brócoli, solo él la recupera antes.",
     nombre: "Burbuja de jabón", icono: "🫧", espera: 14, pasivo: true,
     usa(p, yo) { if (yo.burbuja > 0) return false; yo.burbuja = BURBUJA.aguanta; } },
-  pegote: { dice: "Mis bolas dejan un charquito de chicle donde golpean, y ahí se queda. Si mi rival lo pisa, se pega al suelo. Si lo piso yo, me lo como: corro más y disparo más seguido. Pero si me paso de dulce, me empacho y me mareo.",
+  pegote: { dice: "Mis bolas dejan un charquito de chicle donde golpean, y ahí se queda. Si mi rival lo pisa, se pega al suelo. Si lo piso yo, me lo como: corro más, disparo más seguido y entro en calor. Pero si me paso de dulce, me empacho y me mareo.",
     nombre: "Bolas de chicle", icono: "🍬", espera: 1, pasivo: true },
   magma: { dice: "Llevo hasta tres placas de magma. Cada una para un golpe y lo devuelve con tres bolas de fuego. Con el tiempo me crece otra.",
     nombre: "Escudo de magma", icono: "🌋", espera: 15, pasivo: true,
@@ -87,7 +87,7 @@ export const PIE = 26, ZONA = { freno: .5 }, MAGMA = { max: 3, dano: 1, abre: .3
   // Tras soltarse, el rival tiene `libre` segundos sin volver a pegarse
   GOMA = { chica: { rx: 19, ry: 14, dano: 2, pega: .6, sube: 14 }, grande: { rx: 40, ry: 28, dano: 4, pega: 1.4, sube: 30 }, cuaja: .8, avisa: .8, junta: 24, libre: 1.4 },
   // Glucosa del Barón Azúcar, de 0 a 100: cada charco la sube, baja sola y, al llenarse, lo deja aturdido
-  DULCE = { baja: 5, corre: .5, dispara: .9, aturde: 1.2 };
+  DULCE = { baja: 5, corre: .5, dispara: .9, aturde: 1.2, templa: .5 };
 // Cuatro rayos en cruz (abajo, derecha, arriba, izquierda), sin apuntar. `dio` es común: un golpe por objetivo y cruz
 function cruz(p, yo, tipo) { const dio = []; for (let i = 0; i < 4; i++) p.rayos.push({ lado: yo.lado, x: yo.x, y: yo.y, a: i * Math.PI / 2, i, carga: RAYO.carga, t: RAYO.dura, dio, tipo }); }
 // Al salir la cruceta, cada brazo deja sus tramos hasta el borde. No se repiten donde el dueño ya tiene uno
@@ -229,7 +229,7 @@ export function paso(p, h, obj) {
       continue;
     }
     if (!engoma(q, j) || j.aturdido > 0) continue;
-    q.x0 = 1; j.glucosa += q.m.sube; const pasa = j.glucosa >= 100; if (pasa) { j.glucosa = 100; j.aturdido = DULCE.aturde; }
+    q.x0 = 1; j.glucosa += q.m.sube; if (j.helado <= 0) j.frio = Math.max(0, j.frio - DULCE.templa); /* el chicle quita el hielo, también el suyo */ const pasa = j.glucosa >= 100; if (pasa) { j.glucosa = 100; j.aturdido = DULCE.aturde; }
     p.ev.push({ k: pasa ? "empacho" : "dulce", n: j.lado, x: j.x, y: j.y });
   }
   // Rayos en cruz: siguen a la oveja mientras cargan y, al salir, se quedan donde estén
