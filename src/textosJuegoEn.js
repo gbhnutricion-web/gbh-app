@@ -88,6 +88,12 @@ const TEXTOS = {
   "Orejas de conejo": "Rabbit ears", "Orejas de zorro": "Fox ears", "Oveja clásica GBH": "Classic GBH sheep", "Pajarita": "Bow tie", "Parche pirata": "Pirate patch", "Payaso": "Clown",
   "Pañuelo de cocina": "Kitchen neckerchief", "Peluca de colores": "Rainbow wig", "Penachos de búho": "Owl tufts", "Pico de búho": "Owl beak", "Pirata": "Pirate", "Policía": "Police",
   "Ricachón": "Tycoon", "Sombrero de mago": "Wizard hat", "Sombrero vaquero": "Cowboy hat", "Tricornio": "Tricorne", "Unicornio": "Unicorn", "Vaquero": "Cowboy", "Zorro": "Fox", "Ángel": "Angel",
+  "Capitán Brócoli": "Captain Broccoli", "Casco de brócoli": "Broccoli helmet", "Antifaz de hoja": "Leaf mask", "Capa de hoja": "Leaf cape",
+  "Estela Cometa": "Stella Comet", "Casco de cometa": "Comet helmet", "Visor espacial": "Space visor", "Capa de la noche": "Night-sky cape",
+  "Doña Marea": "Lady Tide", "Cresta de ola": "Wave crest", "Antifaz de ola": "Wave mask", "Capa de mar": "Sea cape",
+  "Barón Azúcar": "Baron Sugar", "Chistera de caramelo": "Candy top hat", "Bigote de caramelo": "Candy moustache", "Capa de caramelo": "Candy cape",
+  "Rey Brasa": "King Ember", "Cuernos de lava": "Lava horns", "Grietas de lava": "Lava cracks", "Rocas de volcán": "Volcano rocks",
+  "Reina Témpano": "Queen Icicle", "Corona de hielo": "Ice crown", "Antifaz de escarcha": "Frost mask", "Capa de nieve": "Snow cape",
   "Optimista": "Optimist", "Gruñona": "Grumpy", "Melancólica": "Melancholic", "Teatrera": "Drama queen",
   // Coletillas del carácter
   "¡Y recuerda: tú puedes con esto y con más! 💪": "And remember: you can handle this and more! 💪",
