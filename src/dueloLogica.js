@@ -35,7 +35,7 @@ export const PODERES = {
     nombre: "Multiverso", icono: "👯", espera: 13,
     usa(p, yo) { const s = yo.x > ANCHO / 2 ? -1 : 1; p.copias.push({ ...lado(yo.lado, yo.h, yo.y), x: yo.x + s * 70, mira: yo.mira, vida: COPIA.vida, t: COPIA.dura, tiro: .4, copia: true, ir: null, fallo: 0, piensa: 0 }); } },
   submarino: { dice: "Tomo aire un segundo, apunto y suelto una ola larga y estrecha que cruza el campo. Hace mucho daño, retrasa la habilidad de mi rival y apaga la lava que pille por delante. Con las enredaderas no puede.",
-    nombre: "Viaje submarino", icono: "🌊", espera: 11.5, usa(p, yo) { p.rayos.push({ cono: true, lado: yo.lado, x: yo.x, y: yo.y, a: yo.mira, i: 0, carga: CONO.avisa, t: CONO.dura, dio: [] }); } },
+    nombre: "Viaje submarino", icono: "🌊", espera: 10.5, usa(p, yo) { p.rayos.push({ cono: true, lado: yo.lado, x: yo.x, y: yo.y, a: yo.mira, i: 0, carga: CONO.avisa, t: CONO.dura, dio: [] }); } },
   llamas: { dice: "¡Arrodillaos! Lanzo fuego en cuatro direcciones y la lava se queda en el suelo: a mi rival lo quema cada vez que la pisa y a mí me cura. Además, arrasa las enredaderas. Solo la ola de Marea la apaga.",
     nombre: "Columna de llamas", icono: "🔥", espera: 10, usa(p, yo) { cruz(p, yo, "lava"); } },
   nevada: { dice: "Suelto dos muñecos de nieve que se deslizan a toda velocidad, rebotan en las paredes y en la lana, y hielan a mi rival si lo pillan. Dejan escarcha en el suelo y, mientras pasan sobre ella, no se derriten. Solo el chicle me la estropea.",
@@ -46,7 +46,7 @@ export const PODERES = {
         const r = (.35 + p.azar() * .87), u = p.azar() < .5 ? -1 : 1, v = p.azar() < .5 ? -1 : 1; // nunca en horizontal ni en vertical puras
         ya.push({ x, y }); p.nieves.push({ lado: el.lado, x, y, vx: u * Math.cos(r) * NIEVE.vel, vy: v * Math.sin(r) * NIEVE.vel, hx: x, hy: y, nivel: HIELO.max, t: NIEVE.cada, sale: NIEVE.sale, fija: false }); }
       const m = p.nieves.filter(q => q.lado === el.lado); if (m.length > NIEVE.max) m.slice(0, -NIEVE.max).forEach(q => { q.x0 = 1; }); } },
-  burbuja: { dice: "Mi burbuja para dos golpes por mí. Cuando estalla, mi rival y yo recuperamos antes la habilidad, y al rato me soplo otra.",
+  burbuja: { dice: "Mi burbuja para dos golpes por mí. Cuando estalla, mi rival y yo recuperamos antes la habilidad, y al rato me soplo otra. Pero si me la pinchan las espinas de Brócoli, solo él la recupera antes.",
     nombre: "Burbuja de jabón", icono: "🫧", espera: 14, pasivo: true,
     usa(p, yo) { if (yo.burbuja > 0) return false; yo.burbuja = BURBUJA.aguanta; } },
   pegote: { dice: "Mis bolas dejan un charquito de chicle donde golpean, y ahí se queda. Si mi rival lo pisa, se pega al suelo. Si lo piso yo, me lo como: corro más y disparo más seguido. Pero si me paso de dulce, me empacho y me mareo.",
@@ -72,7 +72,7 @@ export const PIE = 26, ZONA = { freno: .5 }, MAGMA = { max: 3, dano: 1, abre: .3
   // Piedra, papel, tijera: la lava no se rompe al pisarla y quema las enredaderas; el cono de Marea apaga la lava, pero no puede con las enredaderas.
   // `dano` = el golpe al lanzarla. Lava: quien la pisa arde `resto` segundos más, a 1 cada `cada`; su dueño se cura 1 cada `sana`.
   // Enredadera: pincha `pincha` como mucho cada `cada` y frena `pega` segundos
-  LAVA = { dano: 5, cada: 1.1, resto: .8, sana: 3 }, ZARZA = { dano: 5, pincha: 2.4, cada: .5, pega: .6 }, TRAMO = { paso: 18, junta: 13, pie: 21, quema: 24 }, BROTE = { max: 3, cura: 12 }, COPIA = { vida: 18, dura: 5.2 }, CAOS = { max: 10, gracia: .5 }, BURBUJA = { aguanta: 8, adelanta: 3 }, RAYO = { carga: .35, dura: .4, ancho: 14, roba: 2.5 },
+  LAVA = { dano: 5, cada: 1.1, resto: .8, sana: 3 }, ZARZA = { dano: 5, pincha: 2.4, cada: .5, pega: .6 }, TRAMO = { paso: 18, junta: 13, pie: 21, quema: 24 }, BROTE = { max: 3, cura: 12 }, COPIA = { vida: 18, dura: 5.2 }, CAOS = { max: 10, gracia: .5 }, BURBUJA = { aguanta: 8, adelanta: 3, espina: 8, tarda: 4 }, RAYO = { carga: .35, dura: .4, ancho: 14, roba: 2.5 },
   // Viaje submarino: un cono estrecho y larguísimo. Avisa `avisa` segundos siguiendo al enemigo y los últimos `fija` ya no se mueve
   CONO = { sale: 60, avisa: 1, fija: .45, dura: .45, base: 13, abre: .09, dano: 14 },
   // Escarcha: cada disparo que hiere sube un nivel y frena `freno` más (andar y disparar). Con `max` en `plazo` segundos
@@ -133,10 +133,10 @@ function brota(p, yo) { // en su mitad y lejos de la oveja: hay que ir a por él
 }
 // Todo el daño pasa por aquí: primero lo para la burbuja. Al romperse, los DOS adelantan su poder de botón
 // y Marea empieza a contar para la siguiente. Devuelve lo que ha llegado a la vida.
-function hiere(p, e, q) {
+function hiere(p, e, q, espina) {
   if (e.burbuja > 0) {
     if ((e.burbuja -= q) > 0) { p.ev.push({ k: "bloquea", n: e.lado, x: e.x, y: e.y }); return 0; }
-    e.burbuja = 0; e.defensa = PODERES[e.h.defensa].espera; for (const j of p.j) j.ataque = Math.max(0, j.ataque - BURBUJA.adelanta);
+    e.burbuja = 0; e.defensa = PODERES[e.h.defensa].espera + (espina ? BURBUJA.tarda : 0); for (const j of p.j) if (!espina || j !== e) j.ataque = Math.max(0, j.ataque - BURBUJA.adelanta); // si la revienta una espina, solo lo aprovecha Brócoli
     p.ev.push({ k: "pop", n: e.lado, x: e.x, y: e.y }); return 0;
   }
   if (e.magma > 0) { // cada bola para un golpe entero y salta en tres hacia donde mira
@@ -255,7 +255,7 @@ export function paso(p, h, obj) {
     j.pincho -= h; if (j.zarza <= 0) continue;
     if (!j.preso0 && !j.preso) p.ev.push({ k: "atrapa", n: j.lado, x: j.x, y: j.y });
     j.zarza -= h; j.preso = true;
-    if (roto && j.pincho <= 0) { j.pincho = ZARZA.cada; const q = hiere(p, j, ZARZA.pincha); if (q) { j.golpe = Math.min(j.golpe, .1); p.ev.push({ k: "roba", n: j.lado, x: j.x, y: j.y, q }); } }
+    if (roto && j.pincho <= 0) { j.pincho = ZARZA.cada; const q = hiere(p, j, ZARZA.pincha * (j.burbuja > 0 ? BURBUJA.espina : 1), true); if (q) { j.golpe = Math.min(j.golpe, .1); p.ev.push({ k: "roba", n: j.lado, x: j.x, y: j.y, q }); } }
   }
   for (const j of p.j) {
     if (j.arde <= 0) { j.tic = 0; continue; }
