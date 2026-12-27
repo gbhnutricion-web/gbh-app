@@ -312,7 +312,7 @@ ${ojo("l",104)}${ojo("d",156)}
   const n = x => Math.round(x*100)/100;
   let pintado = null, puesto = [], orj = [74,110,1], piel = null;
   function pinta() {
-    const y = v.salto + v.y, S = Math.sin(giro), C = Math.cos(giro), tn = Math.atan2(S,C);
+    const y = (v.salto||0) + v.y, S = Math.sin(giro), C = Math.cos(giro), tn = Math.atan2(S,C);
     const capa = (k,z,f) => { const d = q[z<-.2?"atras":f]; if (q[k].parentNode!==d) d.appendChild(q[k]); };
     const plano = (k,R,m) => { const al = Math.asin(m/R), a = Math.max(tn-al,-Math.PI/2), b = Math.min(tn+al,Math.PI/2), ve = b>a+.02; q[k].style.display = ve?"":"none"; return ve ? [130+R*(Math.sin(a)+Math.sin(b))/2, R*(Math.sin(b)-Math.sin(a))/(2*m)] : [130,0]; };
     const lado = c => { const k = Math.max(-1,Math.min(1,c*1.8)); return Math.abs(k)<.32 ? (k<0?-.32:.32) : k; }, L = n(lado(C));
