@@ -2,8 +2,8 @@
 // Las reglas están en dueloLogica.js y los dibujos en dueloSuelos.js; aquí solo se pinta y se toca.
 import { crearBo } from "./boBola.js";
 import { urlBo, lienzo } from "./boImagen.js";
-import { ANCHO, HEROES, PIE, PODERES, R, ZONA, COPIA, BURBUJA, RAYO, DULCE, CHICLE, MAGMA, LAVA, HIELO, NIEVE, creaPartida, heroe, paso, topeY, usaPoder } from "./dueloLogica.js";
-import { urlBola, urlBrote, urlChicle, urlDulce, urlEnredadera, urlHielo, urlNieve, urlMagma, urlPaja, urlSuelo } from "./dueloSuelos.js";
+import { ANCHO, HEROES, PIE, PODERES, R, ZONA, COPIA, BURBUJA, RAYO, CONO, DULCE, CHICLE, MAGMA, LAVA, HIELO, NIEVE, creaPartida, heroe, paso, topeY, usaPoder } from "./dueloLogica.js";
+import { urlBola, urlBrote, urlChicle, urlDulce, urlEnredadera, urlHielo, urlNieve, urlMagma, urlPaja, urlCampo } from "./dueloSuelos.js";
 import { urlTitulo, urlVs } from "./dueloTitulos.js";
 
 // El rayo que parte la pantalla del VS: de arriba a la izquierda a abajo a la derecha, en % de la pantalla.
@@ -18,8 +18,8 @@ const CSS = `
 .dl-e:before{content:"";position:absolute;inset:auto 0 0;height:62%;background:linear-gradient(transparent,var(--f) 62%);z-index:1}.dl-e>*{z-index:2}.dl-e>.dl-r{z-index:0}
 .dl-n{position:relative;display:block;width:min(82%,340px);height:auto;margin:0 auto 6px;animation:dl-ti .4s cubic-bezier(.2,1.6,.5,1)}
 @keyframes dl-re{from{transform:scale(1.12);opacity:.2}}@keyframes dl-ti{from{transform:scale(1.5);opacity:0}}
-.dl-p{position:relative;display:flex;gap:8px;padding:8px 16px 10px}.dl-p>div{flex:1;border:2px solid #dfe9dc;border-radius:14px;padding:8px 10px;font-size:13px;font-weight:800;line-height:1.25;display:flex;gap:8px;align-items:center;background:#fff}
-.dl-p b{font-size:22px;line-height:1}.dl-p small{display:block;font-size:11px;font-weight:700;color:#5b6f61}
+.dl-p{position:relative;display:flex;gap:8px;padding:8px 16px 10px}.dl-p>button{flex:1;text-align:left;color:inherit;border:2px solid #dfe9dc;border-bottom-width:4px;border-radius:14px;padding:8px 10px;font-size:13px;font-weight:800;line-height:1.25;display:flex;gap:8px;align-items:center;background:#fff}
+.dl-p img{width:46px;height:46px;border-radius:12px;flex:none;margin:-2px 0 -2px -3px}.dl-p small{display:block;font-size:11px;font-weight:700;color:#5b6f61}
 .dl-g{position:relative;display:grid;grid-template-columns:repeat(6,1fr);gap:6px;padding:2px 12px 12px}
 .dl-g button{padding:0;border:2px solid #dfe9dc;border-bottom-width:4px;border-radius:14px;background:#fff;aspect-ratio:1;overflow:hidden}
 .dl-g img{width:100%;height:100%;display:block}.dl-g button[aria-pressed=true]{border-color:var(--c);background:color-mix(in srgb,var(--c) 18%,#fff)}
@@ -35,7 +35,7 @@ const CSS = `
 .dl-w{position:absolute;left:50%;top:50%;width:min(44%,190px);transform:translate(-50%,-50%);visibility:hidden;pointer-events:none}.dl-w.ya{visibility:visible;animation:dl-wi .42s .16s cubic-bezier(.2,1.5,.5,1) backwards,dl-wo .9s .7s ease-in-out infinite alternate}
 @keyframes dl-wi{from{transform:translate(-50%,-50%) scale(4) rotate(-20deg);opacity:0}}@keyframes dl-wo{to{transform:translate(-50%,-50%) scale(1.07)}}
 .dl-h{position:absolute;right:10px;bottom:10px;display:flex;gap:10px}
-.dl-h button{position:relative;width:66px;height:66px;border-radius:20px;border:0;color:#fff;background:var(--c);box-shadow:0 5px 0 var(--o);font-size:38px;line-height:1;padding:0;overflow:hidden;touch-action:none}
+.dl-h button{position:relative;width:66px;height:66px;border-radius:20px;border:0;color:#fff;background:var(--c);box-shadow:0 5px 0 var(--o);font-size:38px;line-height:1;padding:0;overflow:hidden;touch-action:none}.dl-h img{width:100%;height:100%;display:block;pointer-events:none}
 .dl-h i{position:absolute;inset:0;background:rgba(10,30,18,.62);transform-origin:top;font-style:normal;pointer-events:none}.dl-h u{position:absolute;inset:0;font-weight:900;font-size:26px;line-height:66px;text-decoration:none;text-align:center;pointer-events:none}
 .dl-h .pas{border-radius:50%;box-shadow:inset 0 0 0 4px rgba(255,255,255,.55);pointer-events:none;font-size:34px}
 .dl-h .hel{box-shadow:0 5px 0 #2F78A8,inset 0 0 0 4px #fff}.dl-h .hel:after{content:"❄️";position:absolute;inset:0;line-height:66px;font-size:36px;background:#8FD6FA}
@@ -44,6 +44,13 @@ const CSS = `
 .dl-f>div{background:#fafdf6;border-radius:26px 26px 0 0;padding:16px 0 4px;display:flex;flex-direction:column;animation:dl-up .35s cubic-bezier(.2,1.3,.5,1)}
 .dl-f svg{height:190px;aspect-ratio:300/296;margin:-96px auto 0;overflow:visible}.dl-f h2{margin:4px 16px 2px;text-align:center;font-size:26px;font-weight:900}.dl-f p{margin:0 20px 16px;text-align:center;font-weight:700;color:#1e5c33;font-size:15px}
 @keyframes dl-in{from{opacity:0}}@keyframes dl-up{from{transform:translateY(60%)}}
+.dl-x{position:absolute;inset:0;z-index:9!important;display:flex;flex-direction:column;justify-content:flex-end;background:linear-gradient(transparent 38%,rgba(6,18,12,.72) 58%);animation:dl-in .2s}
+.dl-x>div{position:relative;margin:0 14px 18px;background:#fff;border-radius:24px;padding:18px 16px 16px;animation:dl-po .32s cubic-bezier(.2,1.5,.5,1);transform-origin:50% 0}
+.dl-x>div:before{content:"";position:absolute;left:50%;top:-19px;margin-left:-16px;border:16px solid transparent;border-top-width:0;border-bottom:20px solid #fff}
+.dl-x header{display:flex;gap:12px;align-items:center;padding-right:40px}.dl-x header img{width:76px;height:76px;border-radius:18px;flex:none}.dl-x h3{margin:0;font-size:21px;font-weight:900;line-height:1.15}.dl-x small{display:block;margin-top:3px;font-size:13px;font-weight:800;color:#5b6f61}
+.dl-x p{margin:14px 2px 16px;font-size:16.5px;line-height:1.45;font-weight:600}.dl-x .dl-b{width:100%;margin:0 0 5px}
+.dl-x .c{position:absolute;right:10px;top:10px;width:44px;height:44px;border:0;border-radius:50%;background:#eef4ec;color:#1e5c33;font-size:20px;font-weight:900;line-height:1;padding:0}
+@keyframes dl-po{from{transform:scale(.7);opacity:0}}
 @media(prefers-reduced-motion:reduce){.dl *{animation:none!important}}`;
 
 const NS = "http://www.w3.org/2000/svg";
@@ -72,20 +79,33 @@ export function montaDuelo(raiz, op = {}) {
   if (!document.getElementById("dl-css")) { const s = document.createElement("style"); s.id = "dl-css"; s.textContent = CSS; document.head.appendChild(s); }
   const caja = nodo('<div class="dl"></div>'); raiz.appendChild(caja);
   let ultimo = null, vivo = true, limpia = () => {}, mio = heroe(op.heroe || HEROES[Math.floor(Math.random() * 6)].id).id;
-  const pantalla = (n) => { limpia(); limpia = () => {}; caja.replaceChildren(n); return n; };
+  const pantalla = (n) => { if (cierra) cierra(); limpia(); limpia = () => {}; caja.replaceChildren(n); return n; };
 
   const arte = op.arte || ((id) => `/duelo/${id}.webp`);   // retratos 3D del vídeo, 630×1120
+  const icono = op.icono || ((k) => `/duelo/poder-${k}.webp`);   // 160×160
+  // El héroe cuenta su poder: bocadillo que sale de su retrato. Se cierra con la X, el botón, tocando fuera, Escape o atrás().
+  let cierra = null;
+  function cuenta(k, e, vuelve) {
+    if (cierra) cierra();
+    const h = heroe(mio), id = h[k], o = PODERES[id];
+    const v = nodo(`<div class="dl-x" role="dialog" aria-modal="true" aria-label="${o.nombre}"><div><header><img alt="" src="${icono(id)}"><div><h3>${o.nombre}</h3><small>${o.pasivo ? "Pasivo · actúa solo" : `Habilidad · cada ${o.espera} segundos`}</small></div></header><p>«${o.dice || ""}»</p><button class="dl-b">Entendido</button><button class="c" aria-label="Cerrar">✕</button></div></div>`);
+    const tecla = (ev) => { if (ev.key === "Escape") { ev.stopPropagation(); cierra(); } else if (ev.key === "Tab") { ev.preventDefault(); const b = [...v.querySelectorAll("button")]; b[document.activeElement === b[0] ? 1 : 0].focus(); } };
+    cierra = () => { cierra = null; document.removeEventListener("keydown", tecla, true); v.remove(); if (vuelve && vuelve.isConnected) vuelve.focus({ preventScroll: true }); };
+    v.onclick = (ev) => { if (ev.target === v || ev.target.closest("button")) cierra(); };
+    document.addEventListener("keydown", tecla, true); e.appendChild(v); son("carta"); v.querySelector(".dl-b").focus({ preventScroll: true });
+  }
   // ── 1 · Elegir héroe ──
   function elige() {
     const e = pantalla(nodo('<div class="dl-e"><img class="dl-r" alt=""><img class="dl-n"><div class="dl-p"></div><div class="dl-g" role="group" aria-label="Elige tu héroe"></div><button class="dl-b">¡A duelo!</button></div>'));
     const [, , p, g, b] = e.children;
     const pon = () => {
-      const h = heroe(mio), q = (k, t) => { const o = PODERES[h[k]]; return `<div><b>${o.icono}</b><span>${o.nombre}<small>${t}${o.provisional ? " (provisional)" : ""}</small></span></div>`; };
+      const h = heroe(mio), q = (k, t) => { const o = PODERES[h[k]]; return `<button data-k="${k}" aria-label="${o.nombre}: qué hace"><img alt="" src="${icono(h[k])}"><span>${o.nombre}<small>${t} ⓘ</small></span></button>`; };
       e.style.setProperty("--c", h.ui[0]); e.style.setProperty("--o", h.ui[1]); e.style.setProperty("--f", FICHA[h.id][0]);
       // nodos nuevos para que la entrada se repita con cada héroe
       const r = nodo('<img class="dl-r" alt="">'), n = nodo('<img class="dl-n" width="720" height="316">'); r.src = arte(h.id); n.src = urlTitulo(h.id); n.alt = h.nombre;
       e.children[0].replaceWith(r); e.children[1].replaceWith(n);
-      p.innerHTML = ["ataque", "defensa"].map(k => q(k, PODERES[h[k]].pasivo ? "Pasivo" : PODERES[h[k]].provisional ? (k === "ataque" ? "Ataque" : "Defensa") : "Habilidad")).join("");
+      p.innerHTML = ["ataque", "defensa"].map(k => q(k, PODERES[h[k]].pasivo ? "Pasivo" : "Habilidad")).join("");
+      p.querySelectorAll("button").forEach(x => { x.onclick = () => cuenta(x.dataset.k, e, x); });
       [...g.children].forEach(x => x.setAttribute("aria-pressed", x.dataset.h === mio));
     };
     for (const h of HEROES) {
@@ -124,7 +144,7 @@ export function montaDuelo(raiz, op = {}) {
 
   // ── 3 · El campo ──
   function campo(m, el, rival) {
-    const e = pantalla(nodo(`<div style="position:absolute;inset:0"><canvas></canvas><div class="dl-h" style="--c:${m.ui[0]};--o:${m.ui[1]}">${["ataque", "defensa"].map(k => `<button data-k="${k}"${PODERES[m[k]].pasivo ? ' class="pas" tabindex="-1"' : ""} aria-label="${PODERES[m[k]].nombre}">${PODERES[m[k]].icono}<i></i><u></u></button>`).join("")}</div></div>`));
+    const e = pantalla(nodo(`<div style="position:absolute;inset:0"><canvas></canvas><div class="dl-h" style="--c:${m.ui[0]};--o:${m.ui[1]}">${["ataque", "defensa"].map(k => `<button data-k="${k}"${PODERES[m[k]].pasivo ? ' class="pas" tabindex="-1"' : ""} aria-label="${PODERES[m[k]].nombre}"><i></i><u></u><img alt="" src="${icono(m[k])}"></button>`).join("")}</div></div>`));
     const cv = e.firstChild, ctx = cv.getContext("2d", { alpha: false }), W = ANCHO;
     const caj = caja.getBoundingClientRect(), k = caj.width / W, H = caj.height / k, D = Math.min(window.devicePixelRatio || 1, 2.5) * k;
     cv.width = Math.round(W * D); cv.height = Math.round(H * D);
@@ -140,18 +160,11 @@ export function montaDuelo(raiz, op = {}) {
     const cola = []; for (const mal of [0, 1]) for (const i of [0, 1, 15, 2, 14, 3, 13, 4, 12, 5, 11, 6, 10, 7, 9, 8]) { if (!mal) cola.push([1, (i + 8) % VISTAS, 0]); cola.push([0, i, mal]); }
     for (let i = 0; i < 6; i++) cola.push([0, i], [1, i]);
     vista(1, 8); vista(0, 0); const pinceles = setInterval(() => { const v = cola.shift(); if (v) (v.length > 2 ? vista : mareada)(...v); else clearInterval(pinceles); }, 24);
-    // Fondo: los dos suelos, una vez
+    // Fondo: un campo neutral al azar, el mismo para las dos, pintado una vez
     const fondo = document.createElement("canvas"); fondo.width = cv.width; fondo.height = cv.height;
     const f = fondo.getContext("2d"); f.scale(D, D); f.fillStyle = "#0F4A2A"; f.fillRect(0, 0, W, H);
-    // Un solo campo: arriba el suelo del rival y abajo el mío, fundidos sin línea entre medias
-    const M = 80, carga = (h) => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = urlSuelo(h.id); });
-    const cubre = (c, i, y, al) => { if (!i) return; const s = Math.max(1, al / 360); c.save(); c.beginPath(); c.rect(0, y, W, al); c.clip(); c.drawImage(i, (W - 360 * s) / 2, y, 360 * s, 360 * s); c.restore(); };
-    Promise.all([carga(el), carga(m)]).then(([a, b]) => {
-      cubre(f, a, arriba, mitad + M - arriba);
-      const t = document.createElement("canvas"), c = t.getContext("2d"); t.width = cv.width; t.height = cv.height; c.scale(D, D); cubre(c, b, mitad - M, abajo - mitad + M);
-      const g = c.createLinearGradient(0, mitad - M, 0, mitad + M); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "#000"); c.globalCompositeOperation = "destination-in"; c.fillStyle = g; c.fillRect(0, 0, W, H);
-      f.drawImage(t, 0, 0, W, H);
-    });
+    const suelo = new Image(); suelo.onload = () => { const s = Math.max(W / 360, (abajo - arriba) / 640); f.save(); f.beginPath(); f.rect(0, arriba, W, abajo - arriba); f.clip(); f.drawImage(suelo, (W - 360 * s) / 2, arriba, 360 * s, 640 * s); f.restore(); };
+    suelo.src = urlCampo(op.campo ?? Math.random() * 99 | 0);
 
     const pelusas = [], textos = []; let tiembla = 0, cuenta = 1.5, fin = 0, aviso = 0, raf = 0, ant = 0, resto = 0, pausa = false, oido = 3;
     const obj = { x: p.j[1].x, y: p.j[1].y }, [alto, bajo] = topeY(p); let dedo = null;
@@ -232,8 +245,21 @@ export function montaDuelo(raiz, op = {}) {
         ctx.fillStyle = `rgba(${T},.45)`; ctx.beginPath(); ctx.ellipse(z.x, z.y, ZONA.rx * k, ZONA.ry * k, 0, 0, 7); ctx.fill(); if (z.lado) letra("!", z.x, z.y, 34, "#fff", "#8E1414"); return; }
       const c = Math.min(1, ((z.dura || ZONA.dura) - z.t) / .22, z.t / .35); ctx.globalAlpha = Math.max(0, Math.min(1, c * 1.4)); pon(z.chicle ? dib.chicle : dib.planta, z.x - 50 * c, z.y - 40 * c, 100 * c, 77 * c); ctx.globalAlpha = 1;
     };
+    // Cono de Marea: primero se marca en el suelo y se va llenando; luego sale la ola
+    const cono = (r) => {
+      const borde = (y, q = 0) => CONO.base + y * CONO.abre + q, cuna = (l, q = 0) => { ctx.beginPath(); ctx.moveTo(-borde(20, q), 20 - q); ctx.lineTo(-borde(l, q), l); ctx.quadraticCurveTo(0, l + borde(l, q) * .7, borde(l, q), l); ctx.lineTo(borde(20, q), 20 - q); ctx.closePath(); };
+      ctx.save(); ctx.beginPath(); ctx.rect(0, arriba, W, abajo - arriba); ctx.clip(); ctx.translate(r.x, r.y); ctx.rotate(-r.a); ctx.lineJoin = "round";
+      if (r.carga > 0) { const T = r.lado ? "28,127,194" : "214,40,40", fijo = r.carga < CONO.fija, l = quieto ? .5 : .5 + .5 * Math.sin(p.t * (fijo ? 34 : 14));
+        cuna(800); ctx.fillStyle = `rgba(${T},${.2 + l * .14})`; ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.stroke(); ctx.lineWidth = 3; ctx.strokeStyle = `rgb(${T})`; ctx.stroke();
+        cuna(20 + 700 * (1 - r.carga / CONO.avisa)); ctx.fillStyle = `rgba(${T},.42)`; ctx.fill(); ctx.restore(); return; }
+      const u = 1 - r.t / CONO.dura, l = 60 + 760 * Math.min(1, u / .3), v = Math.min(1, r.t / .13); ctx.globalAlpha = v;
+      for (const [q, c] of [[4, "#fff"], [1, "#1C7FC2"], [-4, "#3FB0E6"]]) { cuna(l, q); ctx.fillStyle = c; ctx.fill(); }
+      ctx.lineCap = "round"; for (let i = 0; i < 12; i++) { const y = 40 + (i * 66 + (quieto ? 0 : p.t * 520)) % 780; if (y > l) continue; const b = borde(y, -7); ctx.lineWidth = 3 + y * .008; ctx.strokeStyle = i % 2 ? "#E9FBFF" : "#8FDCF7"; ctx.beginPath(); ctx.moveTo(-b, y - b * .35); ctx.quadraticCurveTo(0, y + b * .75, b, y - b * .35); ctx.stroke(); }
+      ctx.restore();
+    };
     // Rayo de agua: línea de puntería mientras carga y luego un chorro que ondula
     const rayo = (r) => {
+      if (r.cono) return cono(r);
       ctx.save(); ctx.beginPath(); ctx.rect(0, arriba, W, abajo - arriba); ctx.clip(); ctx.translate(r.x, r.y); ctx.rotate(-r.a); ctx.lineCap = "round";
       if (r.carga > 0) { ctx.setLineDash([4, 14]); ctx.lineWidth = 6; ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.beginPath(); ctx.moveTo(0, 28); ctx.lineTo(0, 800); ctx.stroke(); ctx.restore(); return; }
       const f = Math.min(1, r.t / .12, (RAYO.dura - r.t) / .05 + .3), a = RAYO.ancho * f;
@@ -325,6 +351,6 @@ export function montaDuelo(raiz, op = {}) {
     }
   }
   elige();
-  return { destruye() { vivo = false; limpia(); caja.remove(); }, caja, _campo: (a, b) => campo(heroe(a), heroe(b), { id: null, nombre: "Rival de prueba" }), get _p() { return ultimo; } };
+  return { atras() { if (!cierra) return false; cierra(); return true; }, destruye() { if (cierra) cierra(); vivo = false; limpia(); caja.remove(); }, caja, _campo: (a, b) => campo(heroe(a), heroe(b), { id: null, nombre: "Rival de prueba" }), get _p() { return ultimo; } };
 }
 

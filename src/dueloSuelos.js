@@ -7,7 +7,7 @@ const en = (x, y, e, g, r = 0) => `<g transform="translate(${x} ${y}) rotate(${r
 const veces = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join("");
 
 // Reparto regular con un poco de desorden: llena el suelo sin amontonar ni dejar calvas.
-const reparte = (r, nx, ny, f) => veces(nx * ny, i => f((i % nx + .5 + ((i / nx | 0) % 2 ? .25 : -.25) + (r() - .5) * .5) * W / nx, ((i / nx | 0) + .5 + (r() - .5) * .5) * H / ny, i));
+const reparte = (r, nx, ny, f, H = 360) => veces(nx * ny, i => f((i % nx + .5 + ((i / nx | 0) % 2 ? .25 : -.25) + (r() - .5) * .5) * W / nx, ((i / nx | 0) + .5 + (r() - .5) * .5) * H / ny, i));
 const flor = (c) => `${veces(5, i => `<circle cy="-3.200" r="2.500" fill="${c}" transform="rotate(${i * 72})"/>`)}<circle r="2" fill="#FFD23E"/>`;
 const caramelo = `<g fill="#FF9DC2"><path d="M-9 0l-9-7q3 7 0 14zM9 0l9-7q-3 7 0 14z"/><circle r="10"/></g><path d="M-6-6q6 3 4 14M1-9q6 5 4 16" fill="none" stroke="#FFE3EE" stroke-width="2.600" stroke-linecap="round"/>`;
 const copo = `<path d="M0-7V7M-6-3.500L6 3.500M-6 3.500L6-3.500" stroke="#fff" stroke-width="1.800" stroke-linecap="round"/>`;
@@ -59,6 +59,24 @@ const SUELOS = {
 
 const svg = (w, h, d, extra = "") => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"${extra}>${d}</svg>`);
 const urls = {};
+// ── Campos neutrales (27-dic-2026) ── El terreno no es de ninguna de las dos: toca uno al azar en cada partida.
+// Tonos apagados que no usa ningún poder (ni verde, ni rosa, ni naranja, ni azul, ni blanco), para que sus marcas resalten.
+const A = 640;
+const CAMPOS = [
+  // Tierra batida
+  (r) => `<rect width="${W}" height="${A}" fill="#B8906A"/>${reparte(r, 3, 7, (x, y) => `<ellipse cx="${x}" cy="${y}" rx="${46 + r() * 26}" ry="${17 + r() * 9}" fill="#C09872"/>`, A)}
+    ${reparte(r, 6, 12, (x, y) => `<path d="M${x - 9} ${y}q9 ${2 + r() * 4} 18 0" fill="none" stroke="#AB845F" stroke-width="2.400" stroke-linecap="round"/>`, A)}${reparte(r, 7, 13, (x, y, i) => i % 3 ? "" : `<ellipse cx="${x}" cy="${y}" rx="${2.500 + r() * 2}" ry="${2 + r()}" fill="#A07A57"/>`, A)}`,
+  // Adoquín
+  (r) => `<rect width="${W}" height="${A}" fill="#A39D92"/>${veces(16, f => veces(8, i => `<rect x="${i * 52 - 26 * (f % 2) - 4}" y="${f * 40 + 2}" width="48" height="36" rx="10" fill="${["#B4AEA2", "#B0AA9E", "#B9B3A8"][r() * 3 | 0]}"/>`))}`,
+  // Tablas de madera
+  (r) => `<rect width="${W}" height="${A}" fill="#D3AC7C"/>${veces(16, f => { const y = f * 40, c = 40 + r() * 280; return `<rect y="${y}" width="${W}" height="40" fill="${["#D3AC7C", "#D8B285", "#CFA776"][f % 3]}"/><path d="M0 ${y}H${W}M${c} ${y}v40" stroke="#BF9763" stroke-width="2.200"/><path d="M${c - 150} ${y + 14}q40 5 90 0M${c + 40} ${y + 27}q50-5 100 0" fill="none" stroke="#C69F6C" stroke-width="1.800" stroke-linecap="round"/>`; })}`,
+  // Suelo de goma de gimnasio
+  (r) => `<rect width="${W}" height="${A}" fill="#6A6E78"/>${veces(6, f => veces(4, i => (f + i) % 2 ? `<rect x="${i * 120 - 60}" y="${f * 120 - 40}" width="120" height="120" fill="#70747E"/>` : ""))}${reparte(r, 13, 24, (x, y, i) => `<circle cx="${x}" cy="${y}" r="${.9 + r() * 1.200}" fill="${i % 3 ? "#7D818B" : "#5D616B"}"/>`, A)}`,
+  // Paja seca
+  (r) => `<rect width="${W}" height="${A}" fill="#DCC78C"/>${reparte(r, 3, 7, (x, y) => `<ellipse cx="${x}" cy="${y}" rx="${44 + r() * 26}" ry="${16 + r() * 9}" fill="#E2CF98"/>`, A)}
+    ${reparte(r, 9, 17, (x, y, i) => `<path d="M-8 0q8-3 16 0" transform="translate(${x} ${y}) rotate(${r() * 180})" fill="none" stroke="${i % 3 ? "#CDB677" : "#EDDFB4"}" stroke-width="2.200" stroke-linecap="round"/>`, A)}`,
+];
+export const urlCampo = (i) => svg(W, A, CAMPOS[i % CAMPOS.length](azar(1013 + i % CAMPOS.length * 97)));
 export const urlSuelo = (id) => urls[id] || (urls[id] = svg(W, H, (SUELOS[id] || SUELOS.brocoli)(azar(id.length * 7919 + 13))));
 
 // Brote de brócoli que cura, 44×48: contorno blanco para que se vea sobre cualquier suelo.
