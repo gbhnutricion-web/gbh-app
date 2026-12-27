@@ -2948,4 +2948,8 @@ export default {
 "Hi Alejandro,\n\n# members of {x} have signed up and we would like more places.\n\nHow many people we expect: \nContact phone:": "Hallo Alejandro,\n\nbei {x} haben sich schon # Mitglieder angemeldet, und wir möchten mehr Plätze.\n\nErwartete Personenzahl: \nTelefonnummer:",
 "{x} invites you to GBH Nutrition (Growth Builds Habits), your weekly meal plan: {y}\nIf you sign up in the app, enter this code: {z}": "{x} lädt dich zu GBH Ernährung (Growth Builds Habits) ein, deinem wöchentlichen Essensplan: {y}\nWenn du dich in der App anmeldest, gib diesen Code ein: {z}",
 "Max 5 MB": "Maximal 5 MB",
+"Hide Bo's messages": "Bos Nachrichten ausblenden",
+"Bo's messages": "Bos Nachrichten",
+"Shown on Home · tap to hide": "Auf der Startseite sichtbar · zum Ausblenden tippen",
+"Hidden · tap to show them": "Ausgeblendet · zum Einblenden tippen",
 };
