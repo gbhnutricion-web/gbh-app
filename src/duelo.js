@@ -2,8 +2,8 @@
 // Las reglas están en dueloLogica.js y los dibujos en dueloSuelos.js; aquí solo se pinta y se toca.
 import { crearBo } from "./boBola.js";
 import { urlBo, lienzo } from "./boImagen.js";
-import { ANCHO, HEROES, PIE, PODERES, R, ZONA, COPIA, BURBUJA, RAYO, CONO, DULCE, CHICLE, HIELO, NIEVE, creaPartida, heroe, paso, topeY } from "./dueloLogica.js";
-import { urlBola, urlBrote, urlChicle, urlDulce, urlHielo, urlNieve, urlMagma, urlPaja, urlCampo } from "./dueloSuelos.js";
+import { ANCHO, HEROES, PIE, PODERES, R, GOMA, COPIA, BURBUJA, RAYO, CONO, DULCE, HIELO, NIEVE, creaPartida, heroe, paso, topeY } from "./dueloLogica.js";
+import { urlBola, urlBrote, urlChicle, urlHielo, urlNieve, urlMagma, urlPaja, urlCampo } from "./dueloSuelos.js";
 import { urlTitulo, urlVs } from "./dueloTitulos.js";
 
 // El rayo que parte la pantalla del VS: de arriba a la izquierda a abajo a la derecha, en % de la pantalla.
@@ -151,7 +151,7 @@ export function montaDuelo(raiz, op = {}) {
     const img = (u, w, h) => lienzo(u, w, h, D), bw = L * 1.36, bh = L * 1.342;
     const dib = {
       b: [img(urlBola(...el.bola), 26, 26), img(urlBola(...m.bola), 26, 26)], paja: img(urlPaja, 64, 44),
-      cYo: img(cara(m), 44, 44), cEl: img(cara(el), 44, 44), brote: img(urlBrote, 44, 48), dulce: img(urlDulce, 52, 40), nieve: img(urlNieve, 66, 73), hielo: img(urlHielo, L * 1.2, L * 1.24), magma: img(urlMagma, 30, 30), chicle: img(urlChicle, 120, 92),
+      cYo: img(cara(m), 44, 44), cEl: img(cara(el), 44, 44), brote: img(urlBrote, 44, 48), nieve: img(urlNieve, 66, 73), hielo: img(urlHielo, L * 1.2, L * 1.24), magma: img(urlMagma, 30, 30), chicle: img(urlChicle, 120, 92),
     };
     // Cada oveja en 16 giros; se pintan de una en una durante el VS y la cuenta para no dar tirones
     const giros = [{}, {}], vista = (n, i, mal) => { const k = i + (mal ? "t" : ""), g = giros[n]; return g[k] || (g[k] = img(boCampo(n ? m : el, i * 2 * Math.PI / VISTAS, mal ? "triste" : "feliz"), bw, bh)); };
@@ -182,16 +182,20 @@ export function montaDuelo(raiz, op = {}) {
     const pon = (o, x, y, w, h) => { if (o.c) ctx.drawImage(o.c, x, y, w, h); };
     const letra = (t, x, y, px, c, borde, al = "center") => { ctx.font = `900 ${px}px Nunito, system-ui, sans-serif`; ctx.textAlign = al; ctx.textBaseline = "middle"; if (borde) { ctx.lineWidth = px * .28; ctx.lineJoin = "round"; ctx.strokeStyle = borde; ctx.strokeText(t, x, y); } ctx.fillStyle = c; ctx.fillText(t, x, y); };
     const pildora = (x, y, w, h, c) => { const r = h / 2; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + r, y + r, r, 1.571, 4.712); ctx.arc(x + w - r, y + r, r, 4.712, 1.571); ctx.fill(); };
-    const barra = (x, y, w, j, nombre) => { const v = j.vida, dulce = j.h.defensa === "caramelos";
+    const barra = (x, y, w, j, nombre) => { const v = j.vida, dulce = j.h.defensa === "pegote";
       if (dulce) { // glucosa: fina y rosa, sobre la vida; late en blanco cuando el siguiente caramelo ya empacha
-        const q = j.turbo ? 1 : j.glucosa / 100, ojo = !j.turbo && (j.aturdido > 0 || j.glucosa + DULCE.sube >= 100); pildora(x, y - 9, w, 8, ojo && Math.sin(p.t * 14) > 0 ? "#fff" : "#4A1230"); if (q > .02) pildora(x + 1.5, y - 7.5, Math.max(5, (w - 3) * q), 5, j.turbo ? "#FFD84A" : "#FF5FA8"); }
+        const q = j.glucosa / 100, ojo = j.aturdido > 0 || j.glucosa + GOMA.grande.sube >= 100; pildora(x, y - 9, w, 8, ojo && Math.sin(p.t * 14) > 0 ? "#fff" : "#4A1230"); if (q > .02) pildora(x + 1.5, y - 7.5, Math.max(5, (w - 3) * q), 5, "#FF5FA8"); }
       letra(nombre, x + 2, y - (dulce ? 17 : 11), 13, "#fff", null, "left"); pildora(x, y, w, 15, "#0a2e1a"); const g = v / 100, c = g > .5 ? "#4dc97a" : g > .25 ? "#FFC928" : "#F05A4F"; if (v > 0) { pildora(x + 2, y + 2, Math.max(11, (w - 4) * g), 11, c); } letra(String(Math.ceil(v)), x + w - 8, y + 8, 11, "#fff", "rgba(10,46,26,.55)", "right"); };
+    // Escarcha del suelo: tres edades, cada una más fina que la anterior, hasta que se funde
+    const escarcha = () => { if (!p.hielos.length) return; ctx.save(); ctx.lineCap = "round"; ctx.lineJoin = "round";
+      const tira = (w, c, dy) => { for (let k = 0; k < 3; k++) { ctx.beginPath(); for (const q of p.hielos) { const f = q.t / NIEVE.suelo; if ((f > .85 ? 2 : f > .65 ? 1 : 0) !== k) continue; ctx.moveTo(q.ax, q.ay + dy); ctx.lineTo(q.x, q.y + dy); } ctx.lineWidth = w * [1, .7, .35][k]; ctx.strokeStyle = c; ctx.stroke(); } };
+      tira(34, "#7CC4EC", 2); tira(28, "#D8F1FE", 0); ctx.setLineDash([3, 15]); tira(9, "#fff", -3); ctx.restore(); };
     // Muñecos: se balancean al andar y se derriten desde abajo, hundiéndose poco a poco en su propio charco
     const nieve = (m) => { {
-      const c = Math.max(.05, 1 - m.sale / NIEVE.sale), b = quieto ? 0 : Math.sin(p.t * 6 + m.x * .02) * .05, w = 1 - (m.nivel - 1 + m.t / NIEVE.cada) / HIELO.max;
+      const c = Math.max(.05, 1 - m.sale / NIEVE.sale), b = quieto ? 0 : m.vx / NIEVE.vel * .2 + Math.sin(p.t * 14) * .04, w = 1 - (m.nivel - 1 + m.t / NIEVE.cada) / HIELO.max;
       m.q = m.q == null ? w : m.q + (w - m.q) * .15; const q = m.q, r = (14 + q * 14) * c, hondo = q * 40, y = m.y + 2;
       const o = (rx, ry, f, l) => { ctx.beginPath(); ctx.ellipse(m.x, y, rx, ry, 0, 0, 7); ctx.fillStyle = f; ctx.fill(); if (l) { ctx.lineWidth = 2.5; ctx.strokeStyle = l; ctx.stroke(); } };
-      o(r, r * .3, "#8FD6FA", "#24567D"); if (q > .06) o(16 * c, 5 * c, "#fff");
+      o(r, r * .3, m.fija ? "#fff" : "#8FD6FA", "#24567D"); if (q > .06) o(16 * c, 5 * c, "#fff");
       ctx.save(); ctx.beginPath(); ctx.rect(m.x - 60, y - 100, 120, 100); ctx.ellipse(m.x, y, 17, 5, 0, 0, 3.1416); ctx.clip();
       ctx.translate(m.x, y + hondo); ctx.rotate(b); pon(dib.nieve, -26 * c, -53 * c, 53 * c, 58 * c); ctx.restore(); } };
     // Oveja mareada: siempre de cara, con los ojos en espiral dando vueltas
@@ -211,13 +215,13 @@ export function montaDuelo(raiz, op = {}) {
       const re = Math.max(0, 1 - j.dispara / .16) * 4, g = Math.max(0, 1 - j.golpe / .28), sx = 1 + g * .16, sy = 1 - g * .16;
       ctx.fillStyle = "rgba(0,0,0,.2)"; ctx.beginPath(); ctx.ellipse(j.x, j.y + L * .43, L * .36 - b * .5, L * .1, 0, 0, 7); ctx.fill();
       if (n && !j.copia) { ctx.lineWidth = 6; ctx.strokeStyle = "rgba(10,46,26,.45)"; ctx.beginPath(); ctx.ellipse(j.x, j.y + L * .43, L * .44, L * .15, 0, 0, 7); ctx.stroke(); ctx.lineWidth = 3; ctx.strokeStyle = "#fff"; ctx.stroke(); } // aro: esta es la mía
-      if (j.turbo) { const l = quieto ? .5 : (p.t * 2.2) % 1; ctx.lineWidth = 5; for (const k of [l, (l + .5) % 1]) { ctx.strokeStyle = `rgba(255,95,168,${1 - k})`; ctx.beginPath(); ctx.ellipse(j.x, j.y + L * .4, L * (.35 + k * .4), L * (.12 + k * .16), 0, 0, 7); ctx.stroke(); } }
       // Bolas de magma: giran alrededor, unas por detrás y otras por delante
       const magma = (de) => { for (let i = 0; i < j.magma; i++) { const a = (quieto ? .5 : p.t * 2.6) + i * 2 * Math.PI / j.magma, s = Math.sin(a); if (s > 0 === de) { const r = 18 + s * 3; pon(dib.magma, j.x + Math.cos(a) * L * .62 - r / 2, j.y + L * .06 + s * L * .24 - r / 2, r, r); } } };
       magma(false);
       if (j.inmune > 0) { ctx.lineWidth = 5; ctx.lineCap = "round"; for (const [w, c] of [[8, "#fff"], [4, "#F08A1E"]]) { ctx.lineWidth = w; ctx.strokeStyle = c; ctx.beginPath(); ctx.ellipse(j.x, j.y + L * .4, L * .5, L * .17, 0, -1.571, -1.571 + 6.283 * j.inmune / HIELO.inmune); ctx.stroke(); } } // calor: lo que le queda de inmunidad
       // Flecha en el suelo: hacia dónde mira y dispara
       if (!ido) { ctx.save(); ctx.translate(j.x + sm * L * .68, j.y + L * .04 + cm * L * .7); ctx.rotate(-j.mira); ctx.beginPath(); ctx.moveTo(-8, -4); ctx.lineTo(0, 7); ctx.lineTo(8, -4); ctx.lineTo(0, 0); ctx.closePath(); ctx.lineJoin = "round"; ctx.lineWidth = 5; ctx.strokeStyle = "#fff"; ctx.stroke(); ctx.fillStyle = j.h.ui[1]; ctx.fill(); ctx.restore(); }
+      if (j.pegado > 0) pon(dib.chicle, j.x - 34, j.y + L * .45 - 30, 68, 52);
       ctx.save(); ctx.translate(j.x - sm * re, j.y + L * .45 - b - cm * re); ctx.rotate(j.aturdido > 0 && !quieto ? Math.sin(p.t * 4.2) * .16 : j.helado > 0 ? 0 : Math.max(-.2, Math.min(.2, j.vx * .0011))); ctx.scale(sx, sy);
       if (j.copia) ctx.globalAlpha = j.t < 1.5 ? .35 + .35 * Math.abs(Math.sin(j.t * 9)) : .72;
       if (g > .4 && Math.floor(j.golpe * 30) % 2) ctx.globalAlpha = .55;
@@ -233,13 +237,12 @@ export function montaDuelo(raiz, op = {}) {
     };
     const muro = (n) => { for (const u of p.muros) if (u.lado === n) { ctx.globalAlpha = u.t < 1.2 ? .45 + .55 * Math.abs(Math.sin(u.t * 9)) : 1; const c = 1 - (3 - u.v) * .1; pon(dib.paja, u.x - 32 * c, u.y - 22 * c, 64 * c, 44 * c); ctx.globalAlpha = 1; } };
 
-    // Aviso de zona (roja, latiendo, con «!»), y luego el charco de chicle
-    const zona = (z) => {
-      const T = z.lado ? "214,40,40" : "240,96,154"; // rojo solo lo que me hace daño a mí
-      if (z.aviso > 0) { const k = 1 - z.aviso / ZONA.aviso, l = quieto ? .5 : .5 + .5 * Math.sin(p.t * 16);
-        ctx.fillStyle = `rgba(${T},${.2 + l * .16})`; ctx.beginPath(); ctx.ellipse(z.x, z.y, ZONA.rx, ZONA.ry, 0, 0, 7); ctx.fill(); ctx.lineWidth = 7; ctx.strokeStyle = "#fff"; ctx.stroke(); ctx.lineWidth = 3.5; ctx.strokeStyle = `rgb(${T})`; ctx.stroke();
-        ctx.fillStyle = `rgba(${T},.45)`; ctx.beginPath(); ctx.ellipse(z.x, z.y, ZONA.rx * k, ZONA.ry * k, 0, 0, 7); ctx.fill(); if (z.lado) letra("!", z.x, z.y, 34, "#fff", "#8E1414"); return; }
-      const c = Math.min(1, ((z.dura || ZONA.dura) - z.t) / .22, z.t / .35); ctx.globalAlpha = Math.max(0, Math.min(1, c * 1.4)); pon(dib.chicle, z.x - 50 * c, z.y - 40 * c, 100 * c, 77 * c); ctx.globalAlpha = 1;
+    // Chicle: los charcos grandes avisan antes de caer (rojo solo si me hacen daño a mí); los pequeños cuajan donde da la bola
+    const goma = (z) => { const { rx, ry } = z.m;
+      if (z.aviso > 0 && z.m === GOMA.grande) { const T = z.lado ? "240,96,154" : "214,40,40", k = 1 - z.aviso / GOMA.avisa, l = quieto ? .5 : .5 + .5 * Math.sin(p.t * 16);
+        ctx.fillStyle = `rgba(${T},${.2 + l * .16})`; ctx.beginPath(); ctx.ellipse(z.x, z.y, rx, ry, 0, 0, 7); ctx.fill(); ctx.lineWidth = 7; ctx.strokeStyle = "#fff"; ctx.stroke(); ctx.lineWidth = 3.5; ctx.strokeStyle = `rgb(${T})`; ctx.stroke();
+        ctx.fillStyle = `rgba(${T},.45)`; ctx.beginPath(); ctx.ellipse(z.x, z.y, rx * k, ry * k, 0, 0, 7); ctx.fill(); if (!z.lado) letra("!", z.x, z.y, 34, "#fff", "#8E1414"); return; }
+      const q = z.m === GOMA.grande, c = Math.min(1, (z.t - (q ? GOMA.avisa : 0)) / .22) * rx * 2.4; ctx.globalAlpha = z.aviso > 0 ? .55 : 1; if (c > 0) pon(dib.chicle, z.x - c / 2, z.y - c * .4, c, c * .77); ctx.globalAlpha = 1;
     };
     // Cono de Marea: primero se marca en el suelo y se va llenando; luego sale la ola
     const cono = (r) => {
@@ -277,11 +280,11 @@ export function montaDuelo(raiz, op = {}) {
       if (!p.rastros.length) return; ctx.drawImage(piso, 0, 0, W, H);
       if (!quieto) { ctx.fillStyle = "#FFF1A8"; ctx.beginPath(); p.rastros.forEach((t, i) => { if (t.tipo !== "lava" || i % 3) return; const q = (p.t * .8 + t.g) % 1, r = 3.6 * Math.sin(q * 3.14); ctx.moveTo(t.x + r, t.y); ctx.arc(t.x, t.y, r, 0, 7); }); ctx.fill(); }
     };
-    const brote = (b) => { const c = Math.min(1, b.t / .25), y = quieto ? 0 : Math.sin(b.t * 4) * 2; b.dulce ? pon(dib.dulce, b.x - 22 * c, b.y - 30 * c + y, 44 * c, 34 * c) : pon(dib.brote, b.x - 18 * c, b.y - 36 * c + y, 37 * c, 40 * c); };
+    const brote = (b) => { const c = Math.min(1, b.t / .25), y = quieto ? 0 : Math.sin(b.t * 4) * 2; pon(dib.brote, b.x - 18 * c, b.y - 36 * c + y, 37 * c, 40 * c); };
     function pinta(h) {
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(fondo, 0, 0);
       const te = !quieto && tiembla > 0 ? Math.sin(p.t * 90) * tiembla * 5 : 0; ctx.setTransform(D, 0, 0, D, te * D, 0);
-      rastros(); p.rayos.forEach(r => r.cono || rayo(r)); p.zonas.forEach(zona); p.brotes.forEach(brote);
+      rastros(); escarcha(); p.rayos.forEach(r => r.cono || rayo(r)); p.gomas.forEach(goma); p.brotes.forEach(brote);
       muro(0); muro(1);
       // Por orden de altura: quien está más abajo tapa a quien está detrás
       [...p.j, ...p.copias].map(j => [j.y + PIE, () => oveja(j.lado, j)]).concat(p.nieves.map(m => [m.y, () => nieve(m)])).sort((a, b) => a[0] - b[0]).forEach(o => o[1]()); p.rayos.forEach(r => r.cono && rayo(r));
@@ -304,12 +307,14 @@ export function montaDuelo(raiz, op = {}) {
       const c = heroe(p.j[v.k === "golpe" ? 1 - v.n : v.lado ?? 0].h.id).bola[0];
       if (v.k === "cura" && v.q > 0) { if (v.q > 2) { pelusa(v.x, v.y, "#8FE07A", 9); son("cura"); } textos.push({ x: v.x + (v.q > 2 ? 0 : Math.random() * 40 - 20), y: v.y - 40, s: "+" + v.q, t: 0, c: "#1a6b3c" }); }
       if (v.k === "marea") { pelusa(v.x, v.y, "#5CC8F2", 16); textos.push({ x: Math.max(80, Math.min(W - 80, v.x)), y: v.y - L * .6, s: "Poder +" + String(RAYO.roba).replace(".", ",") + " s", t: -.3, c: "#1C5F9B" }); }
-      if (v.k === "turbo") { pelusa(v.x, v.y, "#FFD84A", 14); textos.push({ x: Math.max(90, Math.min(W - 90, v.x)), y: v.y - L * .65, s: "¡A tope!", t: -.3, c: "#B93A70" }); }
+      if (v.k === "parte") pelusa(v.x, v.y - 20, "#FFFFFF", 16);
       if (v.k === "dulce") { pelusa(v.x, v.y, "#FF8FC2", 9); if (v.n) son("cura"); textos.push({ x: v.x, y: v.y - L * .5, s: "¡Ñam!", t: 0, c: "#B93A70" }); }
       if (v.k === "empacho") { pelusa(v.x, v.y, "#FF8FC2", 18); textos.push({ x: Math.max(80, Math.min(W - 80, v.x)), y: v.y - L * .65, s: "¡Empacho!", t: -.6, c: "#B3261E" }); son("golpe"); }
       if (v.k === "hiela") { pelusa(v.x, v.y, "#CDEBFA", 22); textos.push({ x: Math.max(90, Math.min(W - 90, v.x)), y: v.y - L * .7, s: "¡Congelado!", t: -.6, c: "#2F78A8" }); son("golpe"); if (v.n && navigator.vibrate) try { navigator.vibrate(60); } catch { /* sin vibración */ } }
       if (v.k === "nieve") { pelusa(v.x, v.y - 20, "#fff", 18); son("golpe"); if (v.q < HIELO.max) textos.push({ x: Math.max(90, Math.min(W - 90, v.x)), y: v.y - L * .9, s: `¡Frío +${v.q}!`, t: -.2, c: "#2F78A8" }); }
       if (v.k === "rompe") pelusa(v.x, v.y, v.tipo === "lava" ? "#FF7A1A" : "#5CC25B", 4);
+      if (v.k === "bota") pelusa(v.x, v.y - 6, "#fff", 4);
+      if (v.k === "arranca") pelusa(v.x, v.y, "#FF9CC8", 7);
       if (v.k === "gotea") pelusa(v.x, v.y, "#8FD6FA", 5);
       if (v.k === "rehace") pelusa(v.x, v.y - 20, "#fff", 8);
       if (v.k === "deshiela") pelusa(v.x, v.y, "#BDEBFF", 18);
@@ -320,7 +325,7 @@ export function montaDuelo(raiz, op = {}) {
       if (v.k === "choque") pelusa(v.x, v.y, c, 5);
       if (v.k === "adios") pelusa(v.x, v.y, "#B98AE8", 18);
       if (v.k === "roto") { pelusa(v.x, v.y, "#5CC25B", 9); son("golpe"); }
-      if (v.k === "roba") { textos.push({ x: v.x + Math.random() * 30 - 15, y: v.y - 22, s: "-" + (v.chicle ? CHICLE.dano : v.q || 1), t: .1, c: "#B3261E" }); pelusa(v.x, v.y + PIE, v.fuego ? "#FF7A1A" : v.chicle ? "#FF6FB5" : "#5CC25B", v.fuego ? 4 : 2); }
+      if (v.k === "roba") { textos.push({ x: v.x + Math.random() * 30 - 15, y: v.y - 22, s: "-" + Math.ceil(v.q || 1), t: .1, c: "#B3261E" }); pelusa(v.x, v.y + PIE, v.fuego ? "#FF7A1A" : v.chicle ? "#FF6FB5" : "#5CC25B", v.fuego ? 4 : 2); }
       if (v.k === "atrapa") { textos.push({ x: Math.max(70, Math.min(W - 70, v.x)), y: v.y - L * .5, s: v.chicle ? "¡Pegado!" : "¡Atrapado!", t: -.3, c: v.chicle ? "#B93A70" : "#1F6B2A" }); if (v.n && navigator.vibrate) try { navigator.vibrate(30); } catch { /* sin vibración */ } }
       if (v.k === "golpe") { pelusa(v.x, v.y, c, 7); textos.push({ x: v.x, y: v.y - 22, s: "-" + v.q, t: 0, c: v.n ? "#B3261E" : "#1a6b3c" }); if (v.n) { tiembla = .25; if (navigator.vibrate) try { navigator.vibrate(18); } catch { /* sin vibración */ } } son(v.n ? "golpe" : "acierto"); }
       if (v.k === "muro") pelusa(v.x, v.y, "#F5C84C", v.roto ? 12 : 4);
