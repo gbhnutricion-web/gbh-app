@@ -20,7 +20,7 @@ export function pausaBos() {
   return () => { jugando--; window.dispatchEvent(new Event("gbh:bos")); };
 }
 
-export function BoVivo({ estado = "feliz", equipados = [], lana, size = 200, quieto = false, girable = false, saluda = false, gesto = "", toque = false }) {
+export function BoVivo({ estado = "feliz", equipados = [], lana, size = 200, quieto = false, girable = false, saluda = false, gesto = "", toque = false, giro = null }) {
   const caja = useRef(null), svg = useRef(null), e = useRef({ n: 0 }).current;
   const fijo = quieto || (size < 80 && !gesto);
   const ropa = equipados.join(",");
@@ -68,6 +68,9 @@ export function BoVivo({ estado = "feliz", equipados = [], lana, size = 200, qui
   useEffect(() => { if (e.bo && e.lana !== lana) { e.lana = lana; e.bo.color(lana); if (girable && !fijo) e.bo.gesto("tocado"); } }, [lana]);
   useEffect(() => { if (e.bo && e.ropa !== ropa) { e.ropa = ropa; e.bo.ropa(equipados); if (girable && !fijo) e.bo.gesto("guino"); } }, [ropa]);
   useEffect(() => { if (toque && e.bo && !fijo) e.bo.gesto(AL_TOCAR[e.n++ % AL_TOCAR.length]); }, [toque]);
+
+  // Flechas de giro del editor: {n, v}, un empujón por cada n.
+  useEffect(() => { if (!giro || !e.bo) return; if (fijo) e.bo.gira(giro.v / 7, .1); else e.bo.impulso(giro.v); }, [giro && giro.n]);
 
   const bajar = (ev) => {
     e.arrastrado = false;

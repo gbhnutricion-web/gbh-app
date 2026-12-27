@@ -12,6 +12,7 @@ import { SelectorMedidas, MedidasCorporales } from "./MedidasCorporales";
 const CicloPeso = React.lazy(() => import("./CicloPeso.jsx").then(m => ({ default: m.CicloPeso })));
 const GraficaPeso = React.lazy(() => import("./GraficaPeso.jsx"));
 const DueloOvejas = React.lazy(() => import("./DueloOvejas.jsx"));
+const EditorBo = React.lazy(() => import("./EditorBo.jsx"));
 const FotoPlatoInicio = React.lazy(() => import("./FotoPlato.jsx").then(m => ({ default: m.FotoPlato })));   // 📸 en Inicio
 const PlanTab = React.lazy(() => import("./PlanTab.jsx"));
 const Gimnasios = React.lazy(() => import("./Gimnasios.jsx"));   // landing /gimnasios
@@ -1979,7 +1980,7 @@ const PAL = {
 };
 
 // ─── Colores de lana (desbloqueo por nivel) ──────────────────────────────────
-const COLORES = [
+export const COLORES = [
   { id:"blanca",  nombre:"Blanca",    W:"#FDF6E3", w:"#E3D5B3", nivel:1  },
   { id:"marron",  nombre:"Marrón",    W:"#9C6B3F", w:"#7D5330", nivel:12 },
   { id:"gris",    nombre:"Gris",      W:"#C9C9C9", w:"#A5A5A5", nivel:15 },
@@ -2025,7 +2026,7 @@ const COLORES = [
 ];
 
 // Fondo de la muestra del selector: bandera (bandas nítidas), arcoíris o color plano
-const swatchBg = (c) => {
+export const swatchBg = (c) => {
   if (c.bandas) {
     const n = c.bandas.length;
     return `linear-gradient(180deg,${c.bandas
@@ -2111,7 +2112,7 @@ const FACES = {
 };
 
 // ─── Accesorios (desbloqueo por nivel) ───────────────────────────────────────
-const ACCESORIOS = [
+export const ACCESORIOS = [
   // ── Piezas sueltas ──
   { id:"flor", zona:"cabeza", nombre:"Flor", emoji:"🌸", nivel:3, px:[
     [3,1,"P"],[5,1,"P"],[4,2,"P"],[4,1,"G"] ]},
@@ -2263,29 +2264,29 @@ const ACCESORIOS = [
 ];
 
 // ─── Conjuntos temáticos: visten varias zonas de golpe ───────────────────────
-const CONJUNTOS = [
-  { id:"brocoli", nombre:"Capitán Brócoli", emoji:"🥦", piezas:["cascobrocoli", "antifazhoja", "capahoja"], color:"brocoli" },
-  { id:"cometa", nombre:"Estela Cometa", emoji:"☄️", piezas:["cascocometa", "visorcometa", "capacometa"], color:"cometa" },
-  { id:"marea", nombre:"Doña Marea", emoji:"🌊", piezas:["crestamarea", "antifazola", "capaola"], color:"marea" },
-  { id:"azucar", nombre:"Barón Azúcar", emoji:"🍭", piezas:["chisteraazucar", "bigoteazucar", "capaazucar"], color:"azucar" },
-  { id:"brasa", nombre:"Rey Brasa", emoji:"🌋", piezas:["cuernosbrasa", "grietasbrasa", "rocasbrasa"], color:"brasa" },
-  { id:"tempano", nombre:"Reina Témpano", emoji:"❄️", piezas:["coronatempano", "antifaztempano", "capatempano"], color:"tempano" },
-  { id:"chef", nombre:"Chef", emoji:"👨‍🍳", piezas:["gorrochef","panuelochef"] },
-  { id:"vaquero", nombre:"Vaquero", emoji:"🤠", piezas:["sombrerovaquero","bandana"] },
-  { id:"payaso", nombre:"Payaso", emoji:"🤡", piezas:["peluca","narizpayaso","lazolunares"] },
-  { id:"policia", nombre:"Policía", emoji:"👮", piezas:["policia","aviador","corbata"] },
-  { id:"enfermeria", nombre:"Enfermería", emoji:"⚕️", piezas:["cofia","mascarilla","fonendo"] },
-  { id:"angel", nombre:"Ángel", emoji:"😇", piezas:["aureola","alitas"] },
-  { id:"pirata", nombre:"Pirata", emoji:"🏴‍☠️", piezas:["tricornio","parche","loro"] },
-  { id:"mago", nombre:"Mago", emoji:"🧙", piezas:["sombreromago","capaestrellas"] },
-  { id:"ricachon", nombre:"Ricachón", emoji:"🎩", piezas:["chistera","monoculo","pajarita"] },
-  { id:"clasica", nombre:"Oveja clásica GBH", emoji:"🐏", piezas:["carnero"], color:"verde" },
-  { id:"campeon", nombre:"Campeón GBH", emoji:"🥇", piezas:["corona","cinturon","capa"] },
-  { id:"burro", nombre:"Burro", emoji:"🫏", piezas:["orejasburro","colaburro"], color:"gris" },
-  { id:"conejo", nombre:"Conejo", emoji:"🐰", piezas:["orejasconejo","colaconejo"], color:"blanca" },
-  { id:"buho", nombre:"Búho verde", emoji:"🦉", piezas:["penachos","picobuho"], color:"verde" },
-  { id:"zorro", nombre:"Zorro", emoji:"🦊", piezas:["orejaszorro","colazorro"], color:"naranja" },
-  { id:"unicornio", nombre:"Unicornio", emoji:"🦄", piezas:["cuernounicornio","colaunicornio"], color:"arcoiris" },
+export const CONJUNTOS = [
+  { id:"brocoli", tema:"heroes", nombre:"Capitán Brócoli", emoji:"🥦", piezas:["cascobrocoli", "antifazhoja", "capahoja"], color:"brocoli" },
+  { id:"cometa", tema:"heroes", nombre:"Estela Cometa", emoji:"☄️", piezas:["cascocometa", "visorcometa", "capacometa"], color:"cometa" },
+  { id:"marea", tema:"heroes", nombre:"Doña Marea", emoji:"🌊", piezas:["crestamarea", "antifazola", "capaola"], color:"marea" },
+  { id:"azucar", tema:"heroes", nombre:"Barón Azúcar", emoji:"🍭", piezas:["chisteraazucar", "bigoteazucar", "capaazucar"], color:"azucar" },
+  { id:"brasa", tema:"heroes", nombre:"Rey Brasa", emoji:"🌋", piezas:["cuernosbrasa", "grietasbrasa", "rocasbrasa"], color:"brasa" },
+  { id:"tempano", tema:"heroes", nombre:"Reina Témpano", emoji:"❄️", piezas:["coronatempano", "antifaztempano", "capatempano"], color:"tempano" },
+  { id:"chef", tema:"oficios", nombre:"Chef", emoji:"👨‍🍳", piezas:["gorrochef","panuelochef"] },
+  { id:"vaquero", tema:"oficios", nombre:"Vaquero", emoji:"🤠", piezas:["sombrerovaquero","bandana"] },
+  { id:"payaso", tema:"personajes", nombre:"Payaso", emoji:"🤡", piezas:["peluca","narizpayaso","lazolunares"] },
+  { id:"policia", tema:"oficios", nombre:"Policía", emoji:"👮", piezas:["policia","aviador","corbata"] },
+  { id:"enfermeria", tema:"oficios", nombre:"Enfermería", emoji:"⚕️", piezas:["cofia","mascarilla","fonendo"] },
+  { id:"angel", tema:"personajes", nombre:"Ángel", emoji:"😇", piezas:["aureola","alitas"] },
+  { id:"pirata", tema:"personajes", nombre:"Pirata", emoji:"🏴‍☠️", piezas:["tricornio","parche","loro"] },
+  { id:"mago", tema:"personajes", nombre:"Mago", emoji:"🧙", piezas:["sombreromago","capaestrellas"] },
+  { id:"ricachon", tema:"personajes", nombre:"Ricachón", emoji:"🎩", piezas:["chistera","monoculo","pajarita"] },
+  { id:"clasica", tema:"originales", nombre:"Oveja clásica GBH", emoji:"🐏", piezas:["carnero"], color:"verde" },
+  { id:"campeon", tema:"originales", nombre:"Campeón GBH", emoji:"🥇", piezas:["corona","cinturon","capa"] },
+  { id:"burro", tema:"animales", nombre:"Burro", emoji:"🫏", piezas:["orejasburro","colaburro"], color:"gris" },
+  { id:"conejo", tema:"animales", nombre:"Conejo", emoji:"🐰", piezas:["orejasconejo","colaconejo"], color:"blanca" },
+  { id:"buho", tema:"animales", nombre:"Búho verde", emoji:"🦉", piezas:["penachos","picobuho"], color:"verde" },
+  { id:"zorro", tema:"animales", nombre:"Zorro", emoji:"🦊", piezas:["orejaszorro","colazorro"], color:"naranja" },
+  { id:"unicornio", tema:"animales", nombre:"Unicornio", emoji:"🦄", piezas:["cuernounicornio","colaunicornio"], color:"arcoiris" },
 ];
 
 // ─── Repositorio de mensajes ─────────────────────────────────────────────────
@@ -2390,7 +2391,7 @@ const MSGS_CONTEXTO = [
   "¡Hola Alejandro! ¿Listo para marcar el día? 🌱",
 ];
 
-const PERSONALIDADES = [
+export const PERSONALIDADES = [
   { id:"normal", nombre:"Normal", emoji:"🐑", nivel:1, coletillas:[] },
   { id:"optimista", nombre:"Optimista", emoji:"🌞", nivel:30, coletillas:[
     "¡Y recuerda: tú puedes con esto y con más! 💪",
@@ -2452,7 +2453,7 @@ const PERSONALIDADES = [
 
 
 // Zonas del cuerpo: un solo accesorio equipado por zona (intercambiables)
-const ZONAS = [
+export const ZONAS = [
   { id:"cabeza", nombre:"Cabeza", emoji:"🎩" },
   { id:"cuernos", nombre:"Cuernos", emoji:"🐏" },
   { id:"cara", nombre:"Cara", emoji:"🕶️" },
@@ -2538,306 +2539,6 @@ function AvatarRankBo({ color, equipados, nivel = 1, isMe = false, size = 38 }) 
 
 // El único juego es el Duelo de Ovejas (src/DueloOvejas.jsx, 27-dic-2026): se carga aparte, al pulsar Jugar.
 
-
-// ─── Desplegable reutilizable del modal de personalización ───────────────────
-// Definido a nivel de módulo (NO dentro del componente) para que React no lo
-// desmonte/remonte en cada render: antes eso causaba parpadeo y podía "comerse"
-// un toque rápido en móviles lentos. El estado abierto/cerrado vive en el padre.
-function Desple({ titulo, resumen, open, onToggle, children }) {
-  return (
-    <div style={{ marginTop:8 }}>
-      <button onClick={onToggle}
-        style={{ width:"100%", background: open ? alpha(T.g1,0.10) : "rgba(255,255,255,0.04)",
-          border:`2px solid ${open ? T.bG : "rgba(255,255,255,0.10)"}`, borderRadius:13,
-          color:T.cr, fontWeight:900, fontSize:12.5, padding:"10px 12px", cursor:"pointer",
-          fontFamily:"inherit", display:"flex", justifyContent:"space-between", alignItems:"center" }}>
-        <span>{titulo}</span>
-        <span style={{ fontSize:10.5, color:T.t3, fontWeight:800, display:"flex", gap:7, alignItems:"center" }}>
-          <span>{resumen}</span><span>{open ? "▲" : "▼"}</span>
-        </span>
-      </button>
-      {open && <div style={{ animation:"popIn .18s ease-out", marginTop:8, marginBottom:4 }}>{children}</div>}
-    </div>
-  );
-}
-
-// ─── 🎨 Personalización de Bo (modal a pantalla completa) ────────────────────
-function PersonalizacionBo({ nombre, setNombre, color, setColor, equipados, setEquipados, nivel, personalidad, setPersonalidad, onCerrar }) {
-  const [borrador, setBorrador] = useState(nombre);
-  const [verConjuntos, setVerConjuntos] = useState(false);
-  const [abiertos, setAbiertos] = useState({});
-  const nuevoMensaje = () => {};
-
-  const seccion = { fontSize:11.5, fontWeight:900, color:T.t3, letterSpacing:1, textTransform:"uppercase", margin:"14px 0 8px" };
-
-  const cambiarPersonalidad = (p) => {
-    if (nivel < p.nivel) return;
-    setPersonalidad(p.id);
-    setMensaje(nuevoMensaje(estado, p.id));
-  };
-
-  const resetear = () => {
-    setEquipados([]);
-    setColor("blanca");
-    setPersonalidad("normal");
-    setMensaje(nuevoMensaje(estado, "normal"));
-  };
-
-  const btn = (active) => ({
-    padding:"8px 12px", borderRadius:14, border:`2px solid ${active ? T.g1 : "rgba(255,255,255,0.12)"}`,
-    background: active ? alpha(T.g1,0.18) : "rgba(255,255,255,0.04)",
-    color: active ? T.g2 : T.t2, fontWeight:700, fontSize:13, cursor:"pointer",
-    fontFamily:"inherit", transition:"all .15s",
-  });
-
-  const toggle = (id) => setAbiertos(a => ({ ...a, [id]: !a[id] }));
-
-  const equiparConjunto = (c) => {
-    const piezas = c.piezas
-      .map(id => ACCESORIOS.find(a => a.id === id))
-      .filter(a => a && nivel >= a.nivel);
-    if (!piezas.length) return;
-    const yaPuesto = piezas.every(p => equipados.includes(p.id));
-    if (yaPuesto) {
-      // Segundo clic: desequipar el conjunto completo
-      setEquipados(eq => eq.filter(id => !piezas.some(p => p.id === id)));
-      return;
-    }
-    setEquipados(eq => {
-      const zonasNuevas = piezas.map(p => p.zona);
-      const resto = eq.filter(id => {
-        const a = ACCESORIOS.find(x => x.id === id);
-        if (!a) return false;
-        if (a.set) return false;               // fuera TODAS las piezas de conjuntos anteriores
-        return !zonasNuevas.includes(a.zona);  // piezas sueltas: swap normal por zona
-      });
-      return [...resto, ...piezas.map(p => p.id)];
-    });
-    if (c.color && nivel >= (COLORES.find(x => x.id === c.color)?.nivel || 999)) setColor(c.color);
-  };
-
-  const toggleAcc = (a) => {
-    if (nivel < a.nivel) return;
-    setEquipados(eq => eq.includes(a.id)
-      ? eq.filter(x => x !== a.id)                                    // desequipar
-      : [...eq.filter(id => ACCESORIOS.find(x => x.id === id)?.zona !== a.zona), a.id]); // swap en su zona
-  };
-  return (
-
-            <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,0.6)", zIndex:9000,
-              display:"flex", justifyContent:"center", alignItems:"flex-start",
-              overflowY:"auto", padding:"0" }}><Atras cerrar={onCerrar}/>
-              <div style={{ background:T.bg, width:"100%", maxWidth:420, minHeight:"100%",
-                animation:"popIn .2s ease-out", paddingBottom:0, display:"flex", flexDirection:"column" }}>
-                {/* Cabecera fija del modal */}
-                <div style={{ position:"sticky", top:0, zIndex:2, background:T.bg,
-                  display:"flex", justifyContent:"space-between", alignItems:"center",
-                  padding:"calc(16px + env(safe-area-inset-top, 0px)) 18px 16px", borderBottom:`1px solid rgba(255,255,255,0.08)` }}>
-                  <div style={{ fontWeight:900, fontSize:17, color:T.g2 }}>{tx("🎨 Personalizar a {n}",{n:nombre})}</div>
-                  <button onClick={() => onCerrar()}
-                    style={{ background:"rgba(255,255,255,0.08)", border:"none", color:T.wh,
-                      fontSize:18, cursor:"pointer", fontFamily:"inherit", fontWeight:900,
-                      borderRadius:12, width:38, height:38 }}>✕</button>
-                </div>
-
-                {/* Vista previa de la oveja en el modal */}
-                <div style={{ display:"flex", justifyContent:"center", padding:"14px 0 4px" }}>
-                  <Sheep estado="feliz" equipados={equipados} color={color} size={150} girable />
-                </div>
-
-                <div style={{ padding:"0 18px", flex:1 }}>
-              {/* Nombre (siempre visible) */}
-              <div style={seccion}>{tx("Nombre")}</div>
-              <div style={{ display:"flex", gap:8, marginBottom:12 }}>
-                <input value={nombre} maxLength={12}
-                  onChange={e => setNombre(e.target.value)}
-                  style={{ flex:1, background:"rgba(255,255,255,0.08)", border:`2px solid ${T.bG}`,
-                    borderRadius:12, color:T.wh, fontWeight:900, fontSize:15, padding:"9px 12px",
-                    fontFamily:"inherit", outline:"none", minWidth:0 }} />
-                <div style={{ display:"flex", alignItems:"center", fontSize:11.5, color:T.t3, fontWeight:700 }}>
-                  {tx("máx. 12")}
-                </div>
-              </div>
-
-              {/* Carácter (desplegable) */}
-              <Desple titulo={tx("🎭 Carácter")} open={!!abiertos.caracter} onToggle={() => toggle("caracter")}
-                resumen={tx((PERSONALIDADES.find(p => p.id === personalidad) || {}).nombre)}>
-                <div style={{ display:"flex", flexWrap:"wrap", gap:7 }}>
-                  {PERSONALIDADES.map(p => {
-                    const locked = nivel < p.nivel;
-                    const on = personalidad === p.id;
-                    return (
-                      <button key={p.id} onClick={() => cambiarPersonalidad(p)}
-                        style={{ ...btn(on), opacity: locked ? 0.45 : 1,
-                          cursor: locked ? "not-allowed" : "pointer", padding:"8px 10px" }}>
-                        {p.emoji} {tx(p.nombre)}
-                        <span style={{ fontSize:10, marginLeft:5, fontWeight:900,
-                          color: locked ? T.red : on ? T.g2 : T.au1 }}>
-                          {locked ? `🔒 ${p.nivel}` : p.nivel > 1 ? tx(`Nv ${p.nivel}`) : ""}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-                {personalidad !== "normal" && (
-                  <div style={{ fontSize:11, color:T.t3, marginTop:6, fontStyle:"italic" }}>
-                    {tx("El carácter añade coletillas a los mensajes de {n} — toca el bocadillo para probarlo.",{n:nombre})}
-                  </div>
-                )}
-              </Desple>
-
-              {/* Color y skins (desplegable) */}
-              <Desple titulo={tx("🎨 Color y skins")} open={!!abiertos.color} onToggle={() => toggle("color")}
-                resumen={tx((COLORES.find(c => c.id === color) || {}).nombre)}>
-                {(() => {
-                  const swatch = (c) => {
-                    const locked = nivel < c.nivel;
-                    const on = color === c.id;
-                    return (
-                      <button key={c.id} onClick={() => !locked && setColor(c.id)}
-                        title={tx(c.nombre)}
-                        style={{ width:52, borderRadius:14, border:`2.5px solid ${on ? T.au1 : "rgba(255,255,255,0.15)"}`,
-                          background:"rgba(255,255,255,0.04)", padding:"6px 0 4px", cursor: locked ? "not-allowed" : "pointer",
-                          opacity: locked ? 0.4 : 1, fontFamily:"inherit" }}>
-                        <div style={{ width:24, height:24, borderRadius:8, margin:"0 auto",
-                          background: swatchBg(c),
-                          border:`2px solid ${c.bandas ? "rgba(0,0,0,0.25)" : c.w}`, display:"flex", alignItems:"center",
-                          justifyContent:"center", fontSize:13 }}>{!c.bandas ? (c.emoji || "") : ""}</div>
-                        <div style={{ fontSize:9.5, fontWeight:800, color: locked ? T.red : on ? T.au1 : T.t2, marginTop:3,
-                          maxWidth:50, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
-                          {locked ? `🔒 ${c.nivel}` : (c.mundial ? `${c.emoji} ${tx(c.nombre)}` : tx(c.nombre.split(" ")[0]))}
-                        </div>
-                      </button>
-                    );
-                  };
-                  return (<>
-                    <div style={{ display:"flex", flexWrap:"wrap", gap:8 }}>
-                      {COLORES.filter(c => !c.mundial).map(swatch)}
-                    </div>
-                    <div style={{ fontSize:11, fontWeight:900, color:T.au1, letterSpacing:0.5,
-                      margin:"14px 0 8px", display:"flex", alignItems:"center", gap:6 }}>
-                      {tx("🏆 Selecciones · Mundial 2026")}
-                    </div>
-                    <div style={{ display:"flex", flexWrap:"wrap", gap:8 }}>
-                      {COLORES.filter(c => c.mundial).map(swatch)}
-                    </div>
-                    <div style={{ fontSize:11, color:T.t3, marginTop:8, fontStyle:"italic" }}>
-                      {tx("Viste a {n} con los colores de tu selección durante el Mundial. ⚽",{n:nombre})}
-                    </div>
-                  </>);
-                })()}
-              </Desple>
-
-              {/* Accesorios: una zona = un desplegable */}
-              {ZONAS.map(z => {
-                const items = ACCESORIOS.filter(a => a.zona === z.id);
-                if (!items.length) return null;
-                const equipado = items.find(a => equipados.includes(a.id));
-                const desbloq = items.filter(a => nivel >= a.nivel).length;
-                const minNivel = Math.min(...items.map(a => a.nivel));
-                // Resumen de cabecera: si hay algo puesto, se muestra; si no, progreso
-                // de desbloqueo (para que NO parezca desactivado/roto cuando aún no toca).
-                const resumen = equipado
-                  ? `${equipado.emoji} ${tx(equipado.nombre)}`
-                  : desbloq > 0
-                    ? tx(`${desbloq}/${items.length} · libre`)
-                    : tx(`🔒 desde Nv ${minNivel}`);
-                return (
-                  <Desple key={z.id} titulo={`${z.emoji} ${tx(z.nombre)}`}
-                    open={!!abiertos["z-" + z.id]} onToggle={() => toggle("z-" + z.id)}
-                    resumen={resumen}>
-                    {desbloq === 0 && (
-                      <div style={{ fontSize:11.5, color:T.t3, background:"rgba(255,255,255,0.04)",
-                        border:"1px dashed rgba(255,255,255,0.14)", borderRadius:10, padding:"8px 10px",
-                        marginBottom:8 }}>
-                        {tx("Aún no hay nada desbloqueado aquí. La primera pieza llega al")} <b style={{color:T.au1}}>{tx(`Nv ${minNivel}`)}</b> {tx("— sigue registrando para subir de nivel. 💪")}
-                      </div>
-                    )}
-                    <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 }}>
-                      {items.map(a => {
-                        const locked = nivel < a.nivel;
-                        const on = equipados.includes(a.id);
-                        return (
-                          <button key={a.id} onClick={() => toggleAcc(a)} style={{
-                            ...btn(on), opacity: locked ? 0.45 : 1, textAlign:"left",
-                            display:"flex", justifyContent:"space-between", alignItems:"center",
-                            cursor: locked ? "not-allowed" : "pointer", padding:"9px 10px",
-                          }}>
-                            <span style={{ fontSize:12.5 }}>{a.emoji} {tx(a.nombre)}</span>
-                            <span style={{ fontSize:10.5, color: locked ? T.red : T.au1, fontWeight:900 }}>
-                              {locked ? `🔒 ${a.nivel}` : on ? "✓" : tx(`Nv ${a.nivel}`)}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </Desple>
-                );
-              })}
-
-              {/* Conjuntos temáticos (desplegable, al final) */}
-              <button onClick={() => setVerConjuntos(v => !v)}
-                style={{ width:"100%", marginTop:16, background: verConjuntos ? alpha(T.pur,0.12) : "rgba(255,255,255,0.05)",
-                  border:`2px solid ${verConjuntos ? "${alpha(T.pur,0.4)}" : "rgba(255,255,255,0.12)"}`,
-                  borderRadius:14, color: verConjuntos ? T.pur : T.cr, fontWeight:900, fontSize:13.5,
-                  padding:"10px 0", cursor:"pointer", fontFamily:"inherit" }}>
-                {tx("🎭 Conjuntos completos")} {verConjuntos ? "▲" : "▼"}
-              </button>
-              {verConjuntos && (<div style={{ animation:"popIn .2s ease-out", marginTop:2 }}>
-              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 }}>
-                {CONJUNTOS.map(c => {
-                  const piezas = c.piezas.map(id => ACCESORIOS.find(a => a.id === id)).filter(Boolean);
-                  const desbloq = piezas.filter(p => nivel >= p.nivel).length;
-                  const completo = desbloq === piezas.length;
-                  const puesto = completo && piezas.every(p => equipados.includes(p.id));
-                  return (
-                    <button key={c.id} onClick={() => equiparConjunto(c)}
-                      style={{ ...btn(puesto), opacity: desbloq === 0 ? 0.4 : 1, textAlign:"left",
-                        display:"flex", justifyContent:"space-between", alignItems:"center",
-                        cursor: desbloq === 0 ? "not-allowed" : "pointer", padding:"9px 10px" }}>
-                      <span style={{ fontSize:12.5 }}>{c.emoji} {tx(c.nombre)}</span>
-                      <span style={{ fontSize:10.5, fontWeight:900,
-                        color: completo ? T.au1 : T.t3 }}>
-                        {desbloq}/{piezas.length}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              <div style={{ fontSize:11, color:T.t3, marginTop:6, marginBottom:4, fontStyle:"italic" }}>
-                {tx("Tocar un conjunto equipa sus piezas desbloqueadas. Todas son combinables entre sets.")}
-              </div>
-              </div>)}
-
-              {/* Reseteo a la oveja original */}
-              <button onClick={resetear}
-                style={{ width:"100%", marginTop:10, marginBottom:8, background:alpha(T.red,0.08),
-                  border:`2px solid ${alpha(T.red,0.3)}`, borderRadius:13, color:"#FF8A8A",
-                  fontWeight:900, fontSize:12.5, padding:"10px 0", cursor:"pointer",
-                  fontFamily:"inherit" }}>
-                {tx("↺ Restablecer oveja original")}
-              </button>
-                </div>
-
-                {/* Footer fijo: el botón de aplicar queda SIEMPRE visible y por encima
-                    del área segura de iOS (home indicator / barra inferior de Safari),
-                    para que en iPhone no se corte y se pueda pulsar siempre. */}
-                <div style={{ position:"sticky", bottom:0, zIndex:3, background:T.bg,
-                  padding:"12px 18px calc(12px + env(safe-area-inset-bottom, 0px))",
-                  borderTop:"1px solid rgba(255,255,255,0.08)",
-                  boxShadow:"0 -10px 22px -10px rgba(0,0,0,0.55)" }}>
-                  <button onClick={() => onCerrar()}
-                    style={{ width:"100%", background:`linear-gradient(180deg,${T.g2},${T.g1})`,
-                      border:"none", borderRadius:16, color:T.bg, fontWeight:900, fontSize:16,
-                      padding:"14px 0", cursor:"pointer", fontFamily:"inherit", boxShadow:`0 4px 0 ${T.g3}` }}>
-                    {tx("✓ Aplicar cambios")}
-                  </button>
-                </div>
-              </div>
-            </div>
-          
-  );
-}
 
 // ─── 🎉 Bienvenida de Bo (1ª vez): presentación y adopción con nombre propio ───
 // ─── EL TUTORIAL INTERACTIVO (ago-2026) ──────────────────────────────────────
@@ -11494,12 +11195,12 @@ export function GBHApp(){
         </div>
       )}
       {panelBo&&(
-        <PersonalizacionBo nombre={boNombre} setNombre={setBoNombre}
+        <React.Suspense fallback={null}><EditorBo nombre={boNombre} setNombre={setBoNombre}
           color={boColor} setColor={setBoColor}
           equipados={boEquipados} setEquipados={setBoEquipados}
           personalidad={boPersonalidad} setPersonalidad={setBoPersonalidad}
           nivel={boNivel}
-          onCerrar={()=>{ setPanelBo(false); guardarBo(); }}/>
+          onCerrar={()=>{ setPanelBo(false); guardarBo(); }}/></React.Suspense>
       )}
       {/* 12-sep-2026 (orden de Alejandro): el modal del PIN ESPERA a que termine
           el tutorial. Antes se pintaba encima del alta nueva a los 700 ms, con
