@@ -2,8 +2,8 @@
 // Las reglas están en dueloLogica.js y los dibujos en dueloSuelos.js; aquí solo se pinta y se toca.
 import { crearBo } from "./boBola.js";
 import { urlBo, lienzo } from "./boImagen.js";
-import { ANCHO, HEROES, PIE, PODERES, R, ZONA, COPIA, BURBUJA, RAYO, DULCE, MAGMA, LAVA, creaPartida, heroe, paso, usaPoder } from "./dueloLogica.js";
-import { urlBola, urlBrote, urlChicle, urlDulce, urlEnredadera, urlGrieta, urlMagma, urlPaja, urlSuelo } from "./dueloSuelos.js";
+import { ANCHO, HEROES, PIE, PODERES, R, ZONA, COPIA, BURBUJA, RAYO, DULCE, MAGMA, LAVA, HIELO, NIEVE, creaPartida, heroe, paso, usaPoder } from "./dueloLogica.js";
+import { urlBola, urlBrote, urlChicle, urlDulce, urlEnredadera, urlGrieta, urlHielo, urlNieve, urlMagma, urlPaja, urlSuelo } from "./dueloSuelos.js";
 import { urlTitulo, urlVs } from "./dueloTitulos.js";
 
 // El rayo que parte la pantalla del VS: de arriba a la izquierda a abajo a la derecha, en % de la pantalla.
@@ -38,6 +38,7 @@ const CSS = `
 .dl-h button{position:relative;width:66px;height:66px;border-radius:20px;border:0;color:#fff;background:var(--c);box-shadow:0 5px 0 var(--o);font-size:38px;line-height:1;padding:0;overflow:hidden;touch-action:none}
 .dl-h i{position:absolute;inset:0;background:rgba(10,30,18,.62);transform-origin:top;font-style:normal;pointer-events:none}.dl-h u{position:absolute;inset:0;font-weight:900;font-size:26px;line-height:66px;text-decoration:none;text-align:center;pointer-events:none}
 .dl-h .pas{border-radius:50%;box-shadow:inset 0 0 0 4px rgba(255,255,255,.55);pointer-events:none;font-size:34px}
+.dl-h .hel{box-shadow:0 5px 0 #2F78A8,inset 0 0 0 4px #fff}.dl-h .hel:after{content:"❄️";position:absolute;inset:0;line-height:66px;font-size:36px;background:#8FD6FA}
 .dl-h .ok{animation:dl-ok .45s}@keyframes dl-ok{40%{transform:scale(1.14)}}
 .dl-f{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;background:rgba(10,30,18,.55);animation:dl-in .25s}
 .dl-f>div{background:#fafdf6;border-radius:26px 26px 0 0;padding:16px 0 4px;display:flex;flex-direction:column;animation:dl-up .35s cubic-bezier(.2,1.3,.5,1)}
@@ -53,9 +54,10 @@ const FICHA = { brocoli: ["#0E3A1C", .5, .34], cometa: ["#15103F", .48, .4], mar
 const cara = (h) => urlBo(lana(h), h.ropa, "feliz", "cara");
 // Bo girado hacia donde mira (0 = de frente, π = de espaldas, se le ve la capa).
 const VISTAS = 16;
-function boCampo(h, giro, estado = "feliz") {
+function boCampo(h, giro, estado = "feliz", espiral = null) {
   const s = document.createElementNS(NS, "svg"), b = crearBo(s, { estado, quieto: true, color: lana(h), ropa: h.ropa });
   b.pose(giro); b.para();
+  if (espiral != null) ["l", "d"].forEach((l, i) => { const q = (k) => s.querySelector(`[data-p="${k}${l}"]`); q("iris").style.display = "none"; q("esp").style.display = "inline"; q("esp").setAttribute("transform", `translate(${i ? 156 : 104} 126) rotate(${(i ? 1 : -1) * espiral})`); });
   s.setAttribute("viewBox", "-20 -34 300 296"); s.setAttribute("width", 300); s.setAttribute("height", 296);
   const so = s.querySelector('[data-p="sombra"]'); if (so) so.remove();
   s.querySelectorAll("*").forEach(n => { if (n.style && n.style.display === "none") n.remove(); });
@@ -83,7 +85,7 @@ export function montaDuelo(raiz, op = {}) {
       // nodos nuevos para que la entrada se repita con cada héroe
       const r = nodo('<img class="dl-r" alt="">'), n = nodo('<img class="dl-n" width="720" height="316">'); r.src = arte(h.id); n.src = urlTitulo(h.id); n.alt = h.nombre;
       e.children[0].replaceWith(r); e.children[1].replaceWith(n);
-      p.innerHTML = ["ataque", "defensa"].map(k => q(k, PODERES[h[k]].pasivo ? "Pasivo" : PODERES[h[k]].provisional ? (k === "ataque" ? "Ataque" : "Defensa") : "Botón")).join("");
+      p.innerHTML = ["ataque", "defensa"].map(k => q(k, PODERES[h[k]].pasivo ? "Pasivo" : PODERES[h[k]].provisional ? (k === "ataque" ? "Ataque" : "Defensa") : "Habilidad")).join("");
       [...g.children].forEach(x => x.setAttribute("aria-pressed", x.dataset.h === mio));
     };
     for (const h of HEROES) {
@@ -131,12 +133,13 @@ export function montaDuelo(raiz, op = {}) {
     const img = (u, w, h) => lienzo(u, w, h, D), bw = L * 1.36, bh = L * 1.342;
     const dib = {
       b: [img(urlBola(...el.bola), 26, 26), img(urlBola(...m.bola), 26, 26)], paja: img(urlPaja, 64, 44),
-      cYo: img(cara(m), 44, 44), cEl: img(cara(el), 44, 44), grieta: img(urlGrieta, W, 70), brote: img(urlBrote, 44, 48), dulce: img(urlDulce, 52, 40), magma: img(urlMagma, 30, 30), planta: img(urlEnredadera, 120, 92), chicle: img(urlChicle, 120, 92),
+      cYo: img(cara(m), 44, 44), cEl: img(cara(el), 44, 44), grieta: img(urlGrieta, W, 70), brote: img(urlBrote, 44, 48), dulce: img(urlDulce, 52, 40), nieve: img(urlNieve, 66, 73), hielo: img(urlHielo, L * 1.2, L * 1.24), magma: img(urlMagma, 30, 30), planta: img(urlEnredadera, 120, 92), chicle: img(urlChicle, 120, 92),
     };
     // Cada oveja en 16 giros; se pintan de una en una durante el VS y la cuenta para no dar tirones
     const giros = [{}, {}], vista = (n, i, mal) => { const k = i + (mal ? "t" : ""), g = giros[n]; return g[k] || (g[k] = img(boCampo(n ? m : el, i * 2 * Math.PI / VISTAS, mal ? "triste" : "feliz"), bw, bh)); };
     const cola = []; for (const mal of [0, 1]) for (const i of [0, 1, 15, 2, 14, 3, 13, 4, 12, 5, 11, 6, 10, 7, 9, 8]) { if (!mal) cola.push([1, (i + 8) % VISTAS, 0]); cola.push([0, i, mal]); }
-    vista(1, 8); vista(0, 0); const pinceles = setInterval(() => { const v = cola.shift(); if (v) vista(...v); else clearInterval(pinceles); }, 24);
+    for (let i = 0; i < 6; i++) cola.push([0, i], [1, i]);
+    vista(1, 8); vista(0, 0); const pinceles = setInterval(() => { const v = cola.shift(); if (v) (v.length > 2 ? vista : mareada)(...v); else clearInterval(pinceles); }, 24);
     // Fondo: los dos suelos, una vez
     const fondo = document.createElement("canvas"); fondo.width = cv.width; fondo.height = cv.height;
     const f = fondo.getContext("2d"); f.scale(D, D); f.fillStyle = "#0F4A2A"; f.fillRect(0, 0, W, H);
@@ -169,18 +172,39 @@ export function montaDuelo(raiz, op = {}) {
       if (dulce) { // glucosa: fina y rosa, sobre la vida; late en blanco cuando el siguiente caramelo ya empacha
         const q = j.turbo ? 1 : j.glucosa / 100, ojo = !j.turbo && (j.aturdido > 0 || j.glucosa + DULCE.sube >= 100); pildora(x, y - 9, w, 8, ojo && Math.sin(p.t * 14) > 0 ? "#fff" : "#4A1230"); if (q > .02) pildora(x + 1.5, y - 7.5, Math.max(5, (w - 3) * q), 5, j.turbo ? "#FFD84A" : "#FF5FA8"); }
       letra(nombre, x + 2, y - (dulce ? 17 : 11), 13, "#fff", null, "left"); pildora(x, y, w, 15, "#0a2e1a"); const g = v / 100, c = g > .5 ? "#4dc97a" : g > .25 ? "#FFC928" : "#F05A4F"; if (v > 0) { pildora(x + 2, y + 2, Math.max(11, (w - 4) * g), 11, c); } letra(String(Math.ceil(v)), x + w - 8, y + 8, 11, "#fff", "rgba(10,46,26,.55)", "right"); };
+    // Los cuatro niveles de escarcha, en la oveja y en los muñecos; parpadean cuando van a bajar
+    // Muñecos: se balancean al andar y se derriten desde abajo, hundiéndose poco a poco en su propio charco
+    const nieves = (n, de) => { for (const m of p.nieves) if (m.lado === n && m.y > p.j[n].y + PIE === de) {
+      const c = Math.max(.05, 1 - m.sale / NIEVE.sale), b = quieto ? 0 : Math.sin(p.t * 6 + m.x * .02) * .05, w = 1 - (m.nivel - 1 + m.t / NIEVE.cada) / HIELO.max;
+      m.q = m.q == null ? w : m.q + (w - m.q) * .15; const q = m.q, r = (17 + q * 17) * c, hondo = q * 50, y = m.y + 2;
+      const o = (rx, ry, f, l) => { ctx.beginPath(); ctx.ellipse(m.x, y, rx, ry, 0, 0, 7); ctx.fillStyle = f; ctx.fill(); if (l) { ctx.lineWidth = 2.5; ctx.strokeStyle = l; ctx.stroke(); } };
+      o(r, r * .3, "#8FD6FA", "#24567D"); if (q > .06) o(20 * c, 6.5 * c, "#fff");
+      ctx.save(); ctx.beginPath(); ctx.rect(m.x - 60, y - 100, 120, 100); ctx.ellipse(m.x, y, 21, 6, 0, 0, 3.1416); ctx.clip();
+      ctx.translate(m.x, y + hondo); ctx.rotate(b); pon(dib.nieve, -33 * c, -66 * c, 66 * c, 73 * c); ctx.restore(); } };
+    // Oveja mareada: siempre de cara, con los ojos en espiral dando vueltas
+    const mareada = (n, i) => { const g = giros[n], k = "m" + i; return g[k] || (g[k] = img(boCampo(n ? m : el, 0, "mareado", i * 60), bw, bh)); };
+    // Escarcha: la oveja se va azulando y el hielo le sube desde las pezuñas, un cuarto por nivel
+    const tinta = document.createElement("canvas"), tx2 = tinta.getContext("2d");
+    const helada = (o, q) => { if (!o.c || q < .02) return o; const w = o.c.width, h = o.c.height; if (tinta.width !== w || tinta.height !== h) { tinta.width = w; tinta.height = h; }
+      tx2.globalCompositeOperation = "source-over"; tx2.clearRect(0, 0, w, h); tx2.drawImage(o.c, 0, 0); tx2.globalCompositeOperation = "source-atop";
+      tx2.fillStyle = `rgba(70,170,240,${.34 * q})`; tx2.fillRect(0, 0, w, h);
+      const y = h * (.97 - .85 * q), g = tx2.createLinearGradient(0, y - h * .14, 0, h); g.addColorStop(0, "rgba(90,185,245,0)"); g.addColorStop(.3, "rgba(105,195,248,.5)"); g.addColorStop(1, "rgba(200,238,255,.66)"); tx2.fillStyle = g; tx2.fillRect(0, 0, w, h);
+      return { c: tinta }; };
     const oveja = (n, j = p.j[n]) => {
       const b = quieto ? 0 : Math.abs(Math.sin(p.t * 7 + n)) * Math.min(1, .25 + Math.abs(j.vx) / 160) * 6, sm = Math.sin(j.mira), cm = Math.cos(j.mira);
       let o = vista(n, ((Math.round(j.mira / (2 * Math.PI) * VISTAS) % VISTAS) + VISTAS) % VISTAS, !n && j.vida < 30); if (o.c) j.ult = o; else o = j.ult || o;
+      const ido = !j.copia && (j.aturdido > 0 || j.helado > 0); if (ido) { const q = mareada(n, quieto ? 0 : Math.floor(p.t * 9) % 6); if (q.c) o = q; }
+      const fr = j.helado > 0 ? .4 : j.frio / HIELO.max * (j.friot < 1.2 && !quieto ? .72 + .28 * Math.sin(p.t * 14) : 1); j.fq = (j.fq || 0) + (fr - (j.fq || 0)) * .16; o = helada(o, j.fq);
       const re = Math.max(0, 1 - j.dispara / .16) * 4, g = Math.max(0, 1 - j.golpe / .28), sx = 1 + g * .16, sy = 1 - g * .16;
       ctx.fillStyle = "rgba(0,0,0,.2)"; ctx.beginPath(); ctx.ellipse(j.x, j.y + L * .43, L * .36 - b * .5, L * .1, 0, 0, 7); ctx.fill();
       if (j.turbo) { const l = quieto ? .5 : (p.t * 2.2) % 1; ctx.lineWidth = 5; for (const k of [l, (l + .5) % 1]) { ctx.strokeStyle = `rgba(255,95,168,${1 - k})`; ctx.beginPath(); ctx.ellipse(j.x, j.y + L * .4, L * (.35 + k * .4), L * (.12 + k * .16), 0, 0, 7); ctx.stroke(); } }
       // Bolas de magma: giran alrededor, unas por detrás y otras por delante
       const magma = (de) => { for (let i = 0; i < j.magma; i++) { const a = (quieto ? .5 : p.t * 2.6) + i * 2 * Math.PI / j.magma, s = Math.sin(a); if (s > 0 === de) { const r = 25 + s * 4; pon(dib.magma, j.x + Math.cos(a) * L * .62 - r / 2, j.y + L * .06 + s * L * .24 - r / 2, r, r); } } };
       magma(false);
+      if (j.inmune > 0) { ctx.lineWidth = 5; ctx.lineCap = "round"; for (const [w, c] of [[8, "#fff"], [4, "#F08A1E"]]) { ctx.lineWidth = w; ctx.strokeStyle = c; ctx.beginPath(); ctx.ellipse(j.x, j.y + L * .4, L * .5, L * .17, 0, -1.571, -1.571 + 6.283 * j.inmune / HIELO.inmune); ctx.stroke(); } } // calor: lo que le queda de inmunidad
       // Flecha en el suelo: hacia dónde mira y dispara
-      ctx.save(); ctx.translate(j.x + sm * L * .68, j.y + L * .04 + cm * L * .7); ctx.rotate(-j.mira); ctx.beginPath(); ctx.moveTo(-10, -5); ctx.lineTo(0, 9); ctx.lineTo(10, -5); ctx.lineTo(0, 0); ctx.closePath(); ctx.lineJoin = "round"; ctx.lineWidth = 5; ctx.strokeStyle = "#fff"; ctx.stroke(); ctx.fillStyle = j.h.ui[1]; ctx.fill(); ctx.restore();
-      ctx.save(); ctx.translate(j.x - sm * re, j.y + L * .45 - b - cm * re); ctx.rotate(Math.max(-.2, Math.min(.2, j.vx * .0011))); ctx.scale(sx, sy);
+      if (!ido) { ctx.save(); ctx.translate(j.x + sm * L * .68, j.y + L * .04 + cm * L * .7); ctx.rotate(-j.mira); ctx.beginPath(); ctx.moveTo(-10, -5); ctx.lineTo(0, 9); ctx.lineTo(10, -5); ctx.lineTo(0, 0); ctx.closePath(); ctx.lineJoin = "round"; ctx.lineWidth = 5; ctx.strokeStyle = "#fff"; ctx.stroke(); ctx.fillStyle = j.h.ui[1]; ctx.fill(); ctx.restore(); }
+      ctx.save(); ctx.translate(j.x - sm * re, j.y + L * .45 - b - cm * re); ctx.rotate(j.aturdido > 0 && !quieto ? Math.sin(p.t * 4.2) * .16 : j.helado > 0 ? 0 : Math.max(-.2, Math.min(.2, j.vx * .0011))); ctx.scale(sx, sy);
       if (j.copia) ctx.globalAlpha = j.t < 1.5 ? .35 + .35 * Math.abs(Math.sin(j.t * 9)) : .72;
       if (g > .4 && Math.floor(j.golpe * 30) % 2) ctx.globalAlpha = .55;
       pon(o, -bw / 2, -bh * .955, bw, bh); ctx.restore(); magma(true);
@@ -190,6 +214,7 @@ export function montaDuelo(raiz, op = {}) {
         ctx.save(); ctx.globalAlpha = f; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(j.x, y, r, 0, 7); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#fff"; ctx.stroke();
         ctx.lineWidth = 5; ctx.lineCap = "round"; ctx.beginPath(); ctx.arc(j.x, y, r * .8, 3.6, 4.5); ctx.stroke(); ctx.restore(); }
       if (j.aturdido > 0) for (let i = 0; i < 4; i++) { const a = (quieto ? 0 : p.t * 5) + i * 1.571; ctx.globalAlpha = Math.sin(a) < 0 ? .7 : 1; letra(i % 2 ? "★" : "🍬", j.x + Math.cos(a) * L * .4, j.y - L * .46 + Math.sin(a) * L * .1, i % 2 ? 22 : 18, "#FFC928", i % 2 ? "#7A2A00" : null); ctx.globalAlpha = 1; }
+      if (j.helado > 0) { const s = quieto || j.helado > .5 ? 0 : Math.sin(p.t * 60) * 2, c = Math.min(1, (HIELO.dura - j.helado) / .12 + .4); pon(dib.hielo, j.x - L * .6 * c + s, j.y + L * .55 - L * 1.24 * c, L * 1.2 * c, L * 1.24 * c); }
       if (j.copia) { pildora(j.x - 25, j.y - L * .6, 50, 9, "#0a2e1a"); pildora(j.x - 23, j.y - L * .6 + 2, Math.max(5, 46 * j.vida / COPIA.vida), 5, "#B98AE8"); }
     };
     const muro = (n) => { for (const u of p.muros) if (u.lado === n) { ctx.globalAlpha = u.t < 1.2 ? .45 + .55 * Math.abs(Math.sin(u.t * 9)) : 1; const c = 1 - (3 - u.v) * .1; pon(dib.paja, u.x - 32 * c, u.y - 22 * c, 64 * c, 44 * c); ctx.globalAlpha = 1; } };
@@ -222,7 +247,7 @@ export function montaDuelo(raiz, op = {}) {
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(fondo, 0, 0);
       const te = !quieto && tiembla > 0 ? Math.sin(p.t * 90) * tiembla * 5 : 0; ctx.setTransform(D, 0, 0, D, te * D, 0);
       pon(dib.grieta, 0, mitad - 34, W, 70); p.lavas.forEach(lava); p.zonas.forEach(zona); p.brotes.forEach(brote);
-      muro(0); for (const c of p.copias) if (!c.lado) oveja(0, c); oveja(0); muro(1); for (const c of p.copias) if (c.lado) oveja(1, c); oveja(1); p.rayos.forEach(rayo);
+      muro(0); for (const c of p.copias) if (!c.lado) oveja(0, c); nieves(0, false); oveja(0); nieves(0, true); muro(1); for (const c of p.copias) if (c.lado) oveja(1, c); nieves(1, false); oveja(1); nieves(1, true); p.rayos.forEach(rayo);
       for (const b of p.bolas) { ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.g); const z = b.dano > R.dano ? 30 : 25; pon(dib.b[b.lado], -z / 2, -z / 2, z, z); ctx.restore(); }
       for (const q of pelusas) { q.t += h; q.x += q.vx * h; q.y += q.vy * h; ctx.globalAlpha = Math.max(0, 1 - q.t / .45); ctx.fillStyle = q.c; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 7); ctx.fill(); }
       ctx.globalAlpha = 1; while (pelusas.length && pelusas[0].t > .45) pelusas.shift();
@@ -237,6 +262,7 @@ export function montaDuelo(raiz, op = {}) {
     }
     const bots = {}; const botones = () => bot.forEach(b => {
       const c = b.dataset.k, q = PODERES[m[c]], v = q.pasivo && (!q.usa || p.j[1].burbuja > 0 || p.j[1].magma >= MAGMA.max) ? 0 : Math.min(q.espera, p.j[1][c]), s = Math.ceil(v); if (bots[c] === undefined) bots[c] = 1;
+      b.classList.toggle("hel", !q.pasivo && p.j[1].helado > 0);
       b.children[0].style.transform = `scaleY(${v / q.espera})`; const t = s ? String(s) : ""; if (b.children[1].textContent !== t) { b.children[1].textContent = t; b.classList.toggle("ok", !s); }
     });
     const sucesos = () => { for (const v of p.ev) {
@@ -246,6 +272,11 @@ export function montaDuelo(raiz, op = {}) {
       if (v.k === "turbo") { pelusa(v.x, v.y, "#FFD84A", 14); textos.push({ x: Math.max(90, Math.min(W - 90, v.x)), y: v.y - L * .65, s: "¡A tope!", t: -.3, c: "#B93A70" }); }
       if (v.k === "dulce") { pelusa(v.x, v.y, "#FF8FC2", 9); if (v.n) son("cura"); textos.push({ x: v.x, y: v.y - L * .5, s: "¡Ñam!", t: 0, c: "#B93A70" }); }
       if (v.k === "empacho") { pelusa(v.x, v.y, "#FF8FC2", 18); textos.push({ x: Math.max(80, Math.min(W - 80, v.x)), y: v.y - L * .65, s: "¡Empacho!", t: -.6, c: "#B3261E" }); son("golpe"); }
+      if (v.k === "hiela") { pelusa(v.x, v.y, "#CDEBFA", 22); textos.push({ x: Math.max(90, Math.min(W - 90, v.x)), y: v.y - L * .7, s: "¡Congelado!", t: -.6, c: "#2F78A8" }); son("golpe"); if (v.n && navigator.vibrate) try { navigator.vibrate(60); } catch { /* sin vibración */ } }
+      if (v.k === "nieve") { pelusa(v.x, v.y - 20, "#fff", 18); son("golpe"); if (v.q < HIELO.max) textos.push({ x: Math.max(90, Math.min(W - 90, v.x)), y: v.y - L * .9, s: `¡Frío +${v.q}!`, t: -.2, c: "#2F78A8" }); }
+      if (v.k === "gotea") pelusa(v.x, v.y, "#8FD6FA", 5);
+      if (v.k === "rehace") pelusa(v.x, v.y - 20, "#fff", 8);
+      if (v.k === "deshiela") pelusa(v.x, v.y, "#BDEBFF", 18);
       if (v.k === "magma") { pelusa(v.x, v.y, "#FF6A1A", 14); son("golpe"); }
       if (v.k === "llamas") { tiembla = .2; son("golpe"); }
       if (v.k === "bloquea") pelusa(v.x, v.y - L * .3, "#BDEBFF", 4);

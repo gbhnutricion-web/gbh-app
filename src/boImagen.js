@@ -9,6 +9,7 @@ const JUEGO = {
   corre1: { giro: .62, p: { bo: .32, bw: 17, plx: -16, ply: -3, plr: 24, pdx: -14, pdy: -15, pdr: 16, lr: 62, dr: 8, lx: 4, dx: 2, el: -6, er: 8, r: 3 } },
   corre2: { giro: .62, p: { bo: .32, bw: 17, plx: 14, ply: -15, plr: -18, pdx: 16, pdy: -3, pdr: -22, lr: 8, dr: 62, lx: 2, dx: 4, el: 8, er: -6, r: 5 } },
   salta: { giro: .62, p: { bo: .9, bw: 21, bs: 1, ce: 5, lr: 128, dr: 128, ly: -44, dy: -44, plr: 26, pdr: 26, ply: -8, pdy: -8, el: 30, er: 30, sy: 1.05, sx: .97, r: -5 } },
+  mareado: { giro: 0, p: { ol: 1.05, od: 1.05, ce: 5, ca: 8, bw: 15, bo: .5, bs: -.5, co: .25, el: -14, er: -14, lr: 58, dr: 58 } },
 };
 for (const k in JUEGO) ESTADOS_BO[k] = JUEGO[k].p;
 
