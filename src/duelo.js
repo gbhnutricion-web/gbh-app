@@ -2,8 +2,8 @@
 // Las reglas están en dueloLogica.js y los dibujos en dueloSuelos.js; aquí solo se pinta y se toca.
 import { crearBo } from "./boBola.js";
 import { urlBo, lienzo } from "./boImagen.js";
-import { ANCHO, HEROES, PIE, PODERES, R, ZONA, COPIA, BURBUJA, RAYO, CONO, DULCE, CHICLE, MAGMA, LAVA, HIELO, NIEVE, creaPartida, heroe, paso, topeY, usaPoder } from "./dueloLogica.js";
-import { urlBola, urlBrote, urlChicle, urlDulce, urlEnredadera, urlHielo, urlNieve, urlMagma, urlPaja, urlCampo } from "./dueloSuelos.js";
+import { ANCHO, HEROES, PIE, PODERES, R, ZONA, COPIA, BURBUJA, RAYO, CONO, DULCE, CHICLE, HIELO, NIEVE, creaPartida, heroe, paso, topeY } from "./dueloLogica.js";
+import { urlBola, urlBrote, urlChicle, urlDulce, urlHielo, urlNieve, urlMagma, urlPaja, urlCampo } from "./dueloSuelos.js";
 import { urlTitulo, urlVs } from "./dueloTitulos.js";
 
 // El rayo que parte la pantalla del VS: de arriba a la izquierda a abajo a la derecha, en % de la pantalla.
@@ -34,12 +34,10 @@ const CSS = `
 .dl-l{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}.dl-l.ya{animation:dl-lu .5s .12s ease-out}@keyframes dl-lu{0%{opacity:.95}}
 .dl-w{position:absolute;left:50%;top:50%;width:min(44%,190px);transform:translate(-50%,-50%);visibility:hidden;pointer-events:none}.dl-w.ya{visibility:visible;animation:dl-wi .42s .16s cubic-bezier(.2,1.5,.5,1) backwards,dl-wo .9s .7s ease-in-out infinite alternate}
 @keyframes dl-wi{from{transform:translate(-50%,-50%) scale(4) rotate(-20deg);opacity:0}}@keyframes dl-wo{to{transform:translate(-50%,-50%) scale(1.07)}}
-.dl-h{position:absolute;right:10px;bottom:10px;display:flex;gap:10px}
-.dl-h button{position:relative;width:66px;height:66px;border-radius:20px;border:0;color:#fff;background:var(--c);box-shadow:0 5px 0 var(--o);font-size:38px;line-height:1;padding:0;overflow:hidden;touch-action:none}.dl-h img{width:100%;height:100%;display:block;pointer-events:none}
-.dl-h i{position:absolute;inset:0;background:rgba(10,30,18,.62);transform-origin:top;font-style:normal;pointer-events:none}.dl-h u{position:absolute;inset:0;font-weight:900;font-size:26px;line-height:66px;text-decoration:none;text-align:center;pointer-events:none}
-.dl-h .pas{border-radius:50%;box-shadow:inset 0 0 0 4px rgba(255,255,255,.55);pointer-events:none;font-size:34px}
-.dl-h .hel{box-shadow:0 5px 0 #2F78A8,inset 0 0 0 4px #fff}.dl-h .hel:after{content:"❄️";position:absolute;inset:0;line-height:66px;font-size:36px;background:#8FD6FA}
-.dl-h .ok{animation:dl-ok .45s}@keyframes dl-ok{40%{transform:scale(1.14)}}
+.dl-h{position:absolute;right:10px;bottom:8px;width:74px;height:74px;border-radius:50%;overflow:hidden;background:var(--o);box-shadow:0 0 0 3px #fff,0 4px 0 3px rgba(0,0,0,.25);pointer-events:none;font-size:46px;line-height:74px;text-align:center}
+.dl-h img{position:absolute;inset:0;width:100%;height:100%}.dl-h .va{filter:blur(2.5px) grayscale(.55) brightness(.6);transform:scale(1.08)}.dl-h .ll{clip-path:inset(100% 0 0 0)}
+.dl-h.hel:after{content:"❄️";position:absolute;inset:0;background:rgba(143,214,250,.8)}
+.dl-h.ok{animation:dl-ok .45s}@keyframes dl-ok{40%{transform:scale(1.14)}}
 .dl-f{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;background:rgba(10,30,18,.55);animation:dl-in .25s}
 .dl-f>div{background:#fafdf6;border-radius:26px 26px 0 0;padding:16px 0 4px;display:flex;flex-direction:column;animation:dl-up .35s cubic-bezier(.2,1.3,.5,1)}
 .dl-f svg{height:190px;aspect-ratio:300/296;margin:-96px auto 0;overflow:visible}.dl-f h2{margin:4px 16px 2px;text-align:center;font-size:26px;font-weight:900}.dl-f p{margin:0 20px 16px;text-align:center;font-weight:700;color:#1e5c33;font-size:15px}
@@ -144,7 +142,7 @@ export function montaDuelo(raiz, op = {}) {
 
   // ── 3 · El campo ──
   function campo(m, el, rival) {
-    const e = pantalla(nodo(`<div style="position:absolute;inset:0"><canvas></canvas><div class="dl-h" style="--c:${m.ui[0]};--o:${m.ui[1]}">${["ataque", "defensa"].map(k => `<button data-k="${k}"${PODERES[m[k]].pasivo ? ' class="pas" tabindex="-1"' : ""} aria-label="${PODERES[m[k]].nombre}"><i></i><u></u><img alt="" src="${icono(m[k])}"></button>`).join("")}</div></div>`));
+    const e = pantalla(nodo(`<div style="position:absolute;inset:0"><canvas></canvas><div class="dl-h" role="img" aria-label="${PODERES[m.ataque].nombre}" style="--c:${m.ui[0]};--o:${m.ui[1]}"><img class="va" alt="" src="${icono(m.ataque)}"><img class="ll" alt="" src="${icono(m.ataque)}"></div></div>`));
     const cv = e.firstChild, ctx = cv.getContext("2d", { alpha: false }), W = ANCHO;
     const caj = caja.getBoundingClientRect(), k = caj.width / W, H = caj.height / k, D = Math.min(window.devicePixelRatio || 1, 2.5) * k;
     cv.width = Math.round(W * D); cv.height = Math.round(H * D);
@@ -153,7 +151,7 @@ export function montaDuelo(raiz, op = {}) {
     const img = (u, w, h) => lienzo(u, w, h, D), bw = L * 1.36, bh = L * 1.342;
     const dib = {
       b: [img(urlBola(...el.bola), 26, 26), img(urlBola(...m.bola), 26, 26)], paja: img(urlPaja, 64, 44),
-      cYo: img(cara(m), 44, 44), cEl: img(cara(el), 44, 44), brote: img(urlBrote, 44, 48), dulce: img(urlDulce, 52, 40), nieve: img(urlNieve, 66, 73), hielo: img(urlHielo, L * 1.2, L * 1.24), magma: img(urlMagma, 30, 30), planta: img(urlEnredadera, 120, 92), chicle: img(urlChicle, 120, 92),
+      cYo: img(cara(m), 44, 44), cEl: img(cara(el), 44, 44), brote: img(urlBrote, 44, 48), dulce: img(urlDulce, 52, 40), nieve: img(urlNieve, 66, 73), hielo: img(urlHielo, L * 1.2, L * 1.24), magma: img(urlMagma, 30, 30), chicle: img(urlChicle, 120, 92),
     };
     // Cada oveja en 16 giros; se pintan de una en una durante el VS y la cuenta para no dar tirones
     const giros = [{}, {}], vista = (n, i, mal) => { const k = i + (mal ? "t" : ""), g = giros[n]; return g[k] || (g[k] = img(boCampo(n ? m : el, i * 2 * Math.PI / VISTAS, mal ? "triste" : "feliz"), bw, bh)); };
@@ -176,10 +174,8 @@ export function montaDuelo(raiz, op = {}) {
     cv.onpointermove = (ev) => { if (!dedo || ev.pointerId !== dedo.id) return; const [x, y] = pt(ev);
       obj.x = Math.max(R.margen, Math.min(W - R.margen, obj.x + (x - dedo.x) * 1.25)); obj.y = Math.max(alto, Math.min(bajo, obj.y + (y - dedo.y) * 1.25)); dedo.x = x; dedo.y = y; };
     cv.onpointerup = cv.onpointercancel = (ev) => { if (dedo && ev.pointerId === dedo.id) dedo = null; };
-    const bot = [...e.querySelectorAll(".dl-h button")];
-    const lanzaPoder = (c) => { if (cuenta <= 0 && usaPoder(p, 1, c)) son("cura"); };
-    bot.forEach(b => { b.onpointerdown = (ev) => { ev.preventDefault(); lanzaPoder(b.dataset.k); }; b.onclick = () => lanzaPoder(b.dataset.k); });
-    const tecla = (ev) => { const d = { ArrowLeft: [-34, 0], ArrowRight: [34, 0], ArrowUp: [0, -34], ArrowDown: [0, 34] }[ev.key]; if (d) { obj.x = Math.max(R.margen, Math.min(W - R.margen, obj.x + d[0])); obj.y = Math.max(alto, Math.min(bajo, obj.y + d[1])); ev.preventDefault(); } if (ev.key === "1") lanzaPoder("ataque"); if (ev.key === "2") lanzaPoder("defensa"); };
+    const circulo = e.querySelector(".dl-h"), nitida = circulo.lastElementChild;
+    const tecla = (ev) => { const d = { ArrowLeft: [-34, 0], ArrowRight: [34, 0], ArrowUp: [0, -34], ArrowDown: [0, 34] }[ev.key]; if (d) { obj.x = Math.max(R.margen, Math.min(W - R.margen, obj.x + d[0])); obj.y = Math.max(alto, Math.min(bajo, obj.y + d[1])); ev.preventDefault(); } };
     window.addEventListener("keydown", tecla);
     const oculta = () => { pausa = document.hidden; ant = 0; }; document.addEventListener("visibilitychange", oculta);
 
@@ -237,13 +233,13 @@ export function montaDuelo(raiz, op = {}) {
     };
     const muro = (n) => { for (const u of p.muros) if (u.lado === n) { ctx.globalAlpha = u.t < 1.2 ? .45 + .55 * Math.abs(Math.sin(u.t * 9)) : 1; const c = 1 - (3 - u.v) * .1; pon(dib.paja, u.x - 32 * c, u.y - 22 * c, 64 * c, 44 * c); ctx.globalAlpha = 1; } };
 
-    // Aviso de zona (roja, latiendo, con «!»), y luego la enredadera que crece y se marchita
+    // Aviso de zona (roja, latiendo, con «!»), y luego el charco de chicle
     const zona = (z) => {
-      const T = z.lado ? "214,40,40" : z.chicle ? "240,96,154" : "46,140,70"; // rojo solo lo que me hace daño a mí
+      const T = z.lado ? "214,40,40" : "240,96,154"; // rojo solo lo que me hace daño a mí
       if (z.aviso > 0) { const k = 1 - z.aviso / ZONA.aviso, l = quieto ? .5 : .5 + .5 * Math.sin(p.t * 16);
         ctx.fillStyle = `rgba(${T},${.2 + l * .16})`; ctx.beginPath(); ctx.ellipse(z.x, z.y, ZONA.rx, ZONA.ry, 0, 0, 7); ctx.fill(); ctx.lineWidth = 7; ctx.strokeStyle = "#fff"; ctx.stroke(); ctx.lineWidth = 3.5; ctx.strokeStyle = `rgb(${T})`; ctx.stroke();
         ctx.fillStyle = `rgba(${T},.45)`; ctx.beginPath(); ctx.ellipse(z.x, z.y, ZONA.rx * k, ZONA.ry * k, 0, 0, 7); ctx.fill(); if (z.lado) letra("!", z.x, z.y, 34, "#fff", "#8E1414"); return; }
-      const c = Math.min(1, ((z.dura || ZONA.dura) - z.t) / .22, z.t / .35); ctx.globalAlpha = Math.max(0, Math.min(1, c * 1.4)); pon(z.chicle ? dib.chicle : dib.planta, z.x - 50 * c, z.y - 40 * c, 100 * c, 77 * c); ctx.globalAlpha = 1;
+      const c = Math.min(1, ((z.dura || ZONA.dura) - z.t) / .22, z.t / .35); ctx.globalAlpha = Math.max(0, Math.min(1, c * 1.4)); pon(dib.chicle, z.x - 50 * c, z.y - 40 * c, 100 * c, 77 * c); ctx.globalAlpha = 1;
     };
     // Cono de Marea: primero se marca en el suelo y se va llenando; luego sale la ola
     const cono = (r) => {
@@ -252,36 +248,43 @@ export function montaDuelo(raiz, op = {}) {
       if (r.carga > 0) { const T = r.lado ? "28,127,194" : "214,40,40", fijo = r.carga < CONO.fija, l = quieto ? .5 : .5 + .5 * Math.sin(p.t * (fijo ? 34 : 14));
         cuna(800); ctx.fillStyle = `rgba(${T},${.2 + l * .14})`; ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.stroke(); ctx.lineWidth = 3; ctx.strokeStyle = `rgb(${T})`; ctx.stroke();
         cuna(20 + 700 * (1 - r.carga / CONO.avisa)); ctx.fillStyle = `rgba(${T},.42)`; ctx.fill(); ctx.restore(); return; }
-      const u = 1 - r.t / CONO.dura, l = 60 + 760 * Math.min(1, u / .3), v = Math.min(1, r.t / .13); ctx.globalAlpha = v;
+      const u = 1 - r.t / CONO.dura, l = CONO.sale + 760 * Math.min(1, u / .3), v = Math.min(1, r.t / .13); ctx.globalAlpha = v;
       for (const [q, c] of [[4, "#fff"], [1, "#1C7FC2"], [-4, "#3FB0E6"]]) { cuna(l, q); ctx.fillStyle = c; ctx.fill(); }
       ctx.lineCap = "round"; for (let i = 0; i < 12; i++) { const y = 40 + (i * 66 + (quieto ? 0 : p.t * 520)) % 780; if (y > l) continue; const b = borde(y, -7); ctx.lineWidth = 3 + y * .008; ctx.strokeStyle = i % 2 ? "#E9FBFF" : "#8FDCF7"; ctx.beginPath(); ctx.moveTo(-b, y - b * .35); ctx.quadraticCurveTo(0, y + b * .75, b, y - b * .35); ctx.stroke(); }
       ctx.restore();
     };
-    // Rayo de agua: línea de puntería mientras carga y luego un chorro que ondula
+    // Brazo de una cruceta: línea de puntos mientras carga y luego el fuego o la enredadera que sale disparada
     const rayo = (r) => {
       if (r.cono) return cono(r);
-      ctx.save(); ctx.beginPath(); ctx.rect(0, arriba, W, abajo - arriba); ctx.clip(); ctx.translate(r.x, r.y); ctx.rotate(-r.a); ctx.lineCap = "round";
-      if (r.carga > 0) { ctx.setLineDash([4, 14]); ctx.lineWidth = 6; ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.beginPath(); ctx.moveTo(0, 28); ctx.lineTo(0, 800); ctx.stroke(); ctx.restore(); return; }
-      const f = Math.min(1, r.t / .12, (RAYO.dura - r.t) / .05 + .3), a = RAYO.ancho * f;
-      for (const [w, c, am] of r.fuego ? [[2.3, "#fff", 4], [2, "#C62A0A", 5], [1.35, "#FF7A1A", 6], [.6, "#FFE27A", 7]] : [[2.3, "#fff", 3], [1.9, "#1C7FC2", 3], [1.25, "#5CC8F2", 4], [.5, "#E9FBFF", 5]]) { ctx.lineWidth = a * w; ctx.strokeStyle = c; ctx.beginPath(); for (let y = 20; y < 800; y += 14) ctx.lineTo(quieto ? 0 : Math.sin(y * .06 - p.t * 40) * am, y); ctx.stroke(); }
+      ctx.save(); ctx.beginPath(); ctx.rect(0, arriba, W, abajo - arriba); ctx.clip(); ctx.translate(r.x, r.y + PIE); ctx.rotate(-r.a); ctx.lineCap = "round";
+      if (r.carga > 0) { ctx.setLineDash([4, 14]); ctx.lineWidth = 6; ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 800); ctx.stroke(); ctx.restore(); return; }
+      const f = Math.min(1, r.t / .12, (RAYO.dura - r.t) / .05 + .3), a = RAYO.ancho * f, l = 60 + 740 * Math.min(1, (RAYO.dura - r.t) / .16);
+      for (const [w, c, am] of r.tipo === "lava" ? [[2.3, "#fff", 4], [2, "#C62A0A", 5], [1.35, "#FF7A1A", 6], [.6, "#FFE27A", 7]] : [[2.1, "#fff", 4], [1.8, "#1F5A2A", 5], [1.1, "#4DA83F", 6], [.4, "#A6E07A", 7]]) { ctx.lineWidth = a * w; ctx.strokeStyle = c; ctx.beginPath(); for (let y = 0; y < l; y += 14) ctx.lineTo(quieto ? 0 : Math.sin(y * .06 - p.t * 40) * am, y); ctx.stroke(); }
       ctx.restore();
     };
-    // Estela de lava: costra oscura, lava viva y burbujas que suben; se estrecha al enfriarse
-    const lava = (l) => {
-      const f = Math.min(1, (LAVA.dura - l.t) / .2, l.t / .7), a = LAVA.ancho * 2 * f;
-      ctx.save(); ctx.beginPath(); ctx.rect(0, arriba, W, abajo - arriba); ctx.clip(); ctx.translate(l.x, l.y); ctx.rotate(-l.a); ctx.lineCap = "round"; ctx.lineJoin = "round";
-      for (const [w, c, am] of [[1.24, "#fff", 0], [1.06, "#5A1206", 0], [.8, "#F2480C", 2], [.36, "#FFC928", 4]]) { ctx.lineWidth = Math.max(1, a * w); ctx.strokeStyle = c; ctx.beginPath(); for (let y = 34; y < 800; y += 16) ctx.lineTo(Math.sin(y * .075 + (quieto ? 0 : p.t * 1.6)) * am, y); ctx.stroke(); }
-      ctx.fillStyle = "#FFF1A8"; for (let i = 0; i < 12; i++) { const q = ((quieto ? .4 : p.t * .9) + i * .37) % 1; ctx.beginPath(); ctx.arc(Math.sin(i * 5.1) * a * .26, 56 + i * 44, 4.5 * Math.sin(q * 3.14) * f, 0, 7); ctx.fill(); }
-      ctx.restore();
+    // Los rastros viven en un lienzo aparte, que solo se repinta cuando cambia alguno. Borde blanco: es mío; granate: me hace daño
+    const piso = document.createElement("canvas"); piso.width = cv.width; piso.height = cv.height; const pc = piso.getContext("2d"); let visto = 0;
+    const rastros = () => {
+      if (p.rv !== visto) { visto = p.rv; pc.setTransform(1, 0, 0, 1, 0, 0); pc.clearRect(0, 0, piso.width, piso.height); pc.setTransform(D, 0, 0, D, 0, 0); pc.lineCap = "round";
+        for (const n of [1, 0]) { const g = p.rastros.filter(t => t.lado === n); if (!g.length) continue; const lava = g[0].tipo === "lava";
+          const bola = (r, c, f = () => [0, 0, 1]) => { pc.fillStyle = c; pc.beginPath(); for (const t of g) { const [x, y, e] = f(t); pc.moveTo(t.x + x + r * e, t.y + y); pc.arc(t.x + x, t.y + y, r * e, 0, 7); } pc.fill(); };
+          bola(14.5, n ? "#fff" : "#7A0E22");
+          if (lava) { bola(12, "#5A1206"); bola(9.5, "#F2480C"); bola(5, "#FFC928", t => [(t.g - .5) * 7, (t.g * 7 % 1 - .5) * 7, .6 + t.g * .6]); }
+          else { bola(12, "#1F5A2A"); const s = (t) => [Math.sin(t.a), Math.cos(t.a)];
+            for (const [w, c] of [[7, "#4DA83F"], [2.5, "#A6E07A"]]) { pc.lineWidth = w; pc.strokeStyle = c; pc.beginPath(); for (const t of g) { const [u, v] = s(t); for (let q = -9; q <= 9; q += 3) { const o = Math.sin(q * .349) * 5; pc[q === -9 ? "moveTo" : "lineTo"](t.x + u * q + v * o, t.y + v * q - u * o); } } pc.stroke(); }
+            for (const [w, c, l] of [[7, "#123D1B", 14], [4.5, "#7CCB52", 14]]) { pc.lineWidth = w; pc.strokeStyle = c; pc.beginPath(); for (const t of g) { const [u, v] = s(t), d = t.g < .5 ? -1 : 1; pc.moveTo(t.x + v * 7 * d, t.y - u * 7 * d); pc.lineTo(t.x + v * l * d + u * 4, t.y - u * l * d + v * 4); } pc.stroke(); }
+            pc.fillStyle = "#FFF3D6"; pc.beginPath(); for (const t of g) { const [u, v] = s(t), d = t.g < .5 ? 1 : -1, x = t.x + v * 7 * d, y = t.y - u * 7 * d; pc.moveTo(x - u * 3, y - v * 3); pc.lineTo(x + v * 8 * d, y - u * 8 * d); pc.lineTo(x + u * 3, y + v * 3); } pc.fill(); } } }
+      if (!p.rastros.length) return; ctx.drawImage(piso, 0, 0, W, H);
+      if (!quieto) { ctx.fillStyle = "#FFF1A8"; ctx.beginPath(); p.rastros.forEach((t, i) => { if (t.tipo !== "lava" || i % 3) return; const q = (p.t * .8 + t.g) % 1, r = 3.6 * Math.sin(q * 3.14); ctx.moveTo(t.x + r, t.y); ctx.arc(t.x, t.y, r, 0, 7); }); ctx.fill(); }
     };
     const brote = (b) => { const c = Math.min(1, b.t / .25), y = quieto ? 0 : Math.sin(b.t * 4) * 2; b.dulce ? pon(dib.dulce, b.x - 22 * c, b.y - 30 * c + y, 44 * c, 34 * c) : pon(dib.brote, b.x - 18 * c, b.y - 36 * c + y, 37 * c, 40 * c); };
     function pinta(h) {
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(fondo, 0, 0);
       const te = !quieto && tiembla > 0 ? Math.sin(p.t * 90) * tiembla * 5 : 0; ctx.setTransform(D, 0, 0, D, te * D, 0);
-      p.lavas.forEach(lava); p.zonas.forEach(zona); p.brotes.forEach(brote);
+      rastros(); p.rayos.forEach(r => r.cono || rayo(r)); p.zonas.forEach(zona); p.brotes.forEach(brote);
       muro(0); muro(1);
       // Por orden de altura: quien está más abajo tapa a quien está detrás
-      [...p.j, ...p.copias].map(j => [j.y + PIE, () => oveja(j.lado, j)]).concat(p.nieves.map(m => [m.y, () => nieve(m)])).sort((a, b) => a[0] - b[0]).forEach(o => o[1]()); p.rayos.forEach(rayo);
+      [...p.j, ...p.copias].map(j => [j.y + PIE, () => oveja(j.lado, j)]).concat(p.nieves.map(m => [m.y, () => nieve(m)])).sort((a, b) => a[0] - b[0]).forEach(o => o[1]()); p.rayos.forEach(r => r.cono && rayo(r));
       for (const b of p.bolas) { ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.g); const z = b.dano > R.dano ? 24 : 20; pon(dib.b[b.lado], -z / 2, -z / 2, z, z); ctx.restore(); }
       for (const q of pelusas) { q.t += h; q.x += q.vx * h; q.y += q.vy * h; ctx.globalAlpha = Math.max(0, 1 - q.t / .45); ctx.fillStyle = q.c; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 7); ctx.fill(); }
       ctx.globalAlpha = 1; while (pelusas.length && pelusas[0].t > .45) pelusas.shift();
@@ -290,15 +293,13 @@ export function montaDuelo(raiz, op = {}) {
       ctx.fillStyle = "#0F4A2A"; ctx.fillRect(0, 0, W, arriba); ctx.fillRect(0, abajo, W, H - abajo);
       pon(dib.cEl, 8, 5, 44, 44); barra(58, 29, 196, p.j[0], String(rival.nombre).slice(0, 24));
       const s = Math.max(0, Math.ceil(R.limite - p.t)); letra(`${s / 60 | 0}:${String(s % 60).padStart(2, "0")}`, W - 14, 29, 20, p.prisa ? "#FFC928" : "#fff", null, "right");
-      const y = abajo + (H - abajo) / 2; pon(dib.cYo, 8, y - 22, 44, 44); barra(58, y + 2, 138, p.j[1], op.nombre || "Tú");
+      const y = abajo + (H - abajo) / 2; pon(dib.cYo, 8, y - 22, 44, 44); barra(58, y + 2, 196, p.j[1], op.nombre || "Tú");
       if (cuenta > 0) { const c = Math.ceil(cuenta - .4); letra(c > 0 ? "¿Listos?" : "¡Ya!", W / 2, mitad - 6, c > 0 ? 58 : 84, "#fff", "#0F4A2A"); letra("Desliza el dedo para moverte: dispara sola", W / 2, abajo - 24, 16, "#fff", "#0F4A2A"); if (c < oido) { oido = c; son(c > 0 ? "carta" : "rival"); } }
       if (aviso > 0) { aviso -= h; ctx.globalAlpha = Math.min(1, aviso); letra("¡Lana doble!", W / 2, mitad - 6, 44, "#FFC928", "#5a3a00"); ctx.globalAlpha = 1; }
     }
-    const bots = {}; const botones = () => bot.forEach(b => {
-      const c = b.dataset.k, q = PODERES[m[c]], v = q.pasivo && (!q.usa || p.j[1].burbuja > 0 || p.j[1].magma >= MAGMA.max) ? 0 : Math.min(q.espera, p.j[1][c]), s = Math.ceil(v); if (bots[c] === undefined) bots[c] = 1;
-      b.classList.toggle("hel", !q.pasivo && p.j[1].helado > 0);
-      b.children[0].style.transform = `scaleY(${v / q.espera})`; const t = s ? String(s) : ""; if (b.children[1].textContent !== t) { b.children[1].textContent = t; b.classList.toggle("ok", !s); }
-    });
+    // El círculo de la habilidad: la imagen nítida sube desde abajo sobre la difuminada; al llenarse, sale sola
+    let lleno = -1; const carga = () => { const q = PODERES[m.ataque].espera, j = p.j[1], v = Math.round(100 * (1 - Math.min(q, j.ataque) / q)); circulo.classList.toggle("hel", j.helado > 0); if (v === lleno) return;
+      if (v < lleno - 40) { circulo.classList.remove("ok"); void circulo.offsetWidth; circulo.classList.add("ok"); } lleno = v; nitida.style.clipPath = `inset(${100 - v}% 0 0 0)`; };
     const sucesos = () => { for (const v of p.ev) {
       const c = heroe(p.j[v.k === "golpe" ? 1 - v.n : v.lado ?? 0].h.id).bola[0];
       if (v.k === "cura" && v.q > 0) { if (v.q > 2) { pelusa(v.x, v.y, "#8FE07A", 9); son("cura"); } textos.push({ x: v.x + (v.q > 2 ? 0 : Math.random() * 40 - 20), y: v.y - 40, s: "+" + v.q, t: 0, c: "#1a6b3c" }); }
@@ -308,6 +309,7 @@ export function montaDuelo(raiz, op = {}) {
       if (v.k === "empacho") { pelusa(v.x, v.y, "#FF8FC2", 18); textos.push({ x: Math.max(80, Math.min(W - 80, v.x)), y: v.y - L * .65, s: "¡Empacho!", t: -.6, c: "#B3261E" }); son("golpe"); }
       if (v.k === "hiela") { pelusa(v.x, v.y, "#CDEBFA", 22); textos.push({ x: Math.max(90, Math.min(W - 90, v.x)), y: v.y - L * .7, s: "¡Congelado!", t: -.6, c: "#2F78A8" }); son("golpe"); if (v.n && navigator.vibrate) try { navigator.vibrate(60); } catch { /* sin vibración */ } }
       if (v.k === "nieve") { pelusa(v.x, v.y - 20, "#fff", 18); son("golpe"); if (v.q < HIELO.max) textos.push({ x: Math.max(90, Math.min(W - 90, v.x)), y: v.y - L * .9, s: `¡Frío +${v.q}!`, t: -.2, c: "#2F78A8" }); }
+      if (v.k === "rompe") pelusa(v.x, v.y, v.tipo === "lava" ? "#FF7A1A" : "#5CC25B", 4);
       if (v.k === "gotea") pelusa(v.x, v.y, "#8FD6FA", 5);
       if (v.k === "rehace") pelusa(v.x, v.y - 20, "#fff", 8);
       if (v.k === "deshiela") pelusa(v.x, v.y, "#BDEBFF", 18);
@@ -318,11 +320,11 @@ export function montaDuelo(raiz, op = {}) {
       if (v.k === "choque") pelusa(v.x, v.y, c, 5);
       if (v.k === "adios") pelusa(v.x, v.y, "#B98AE8", 18);
       if (v.k === "roto") { pelusa(v.x, v.y, "#5CC25B", 9); son("golpe"); }
-      if (v.k === "roba") { textos.push({ x: v.x + Math.random() * 30 - 15, y: v.y - 22, s: "-" + (v.chicle ? CHICLE.dano : 1), t: .1, c: "#B3261E" }); pelusa(v.x, v.y + PIE, v.fuego ? "#FF7A1A" : v.chicle ? "#FF6FB5" : "#5CC25B", v.fuego ? 4 : 2); }
+      if (v.k === "roba") { textos.push({ x: v.x + Math.random() * 30 - 15, y: v.y - 22, s: "-" + (v.chicle ? CHICLE.dano : v.q || 1), t: .1, c: "#B3261E" }); pelusa(v.x, v.y + PIE, v.fuego ? "#FF7A1A" : v.chicle ? "#FF6FB5" : "#5CC25B", v.fuego ? 4 : 2); }
       if (v.k === "atrapa") { textos.push({ x: Math.max(70, Math.min(W - 70, v.x)), y: v.y - L * .5, s: v.chicle ? "¡Pegado!" : "¡Atrapado!", t: -.3, c: v.chicle ? "#B93A70" : "#1F6B2A" }); if (v.n && navigator.vibrate) try { navigator.vibrate(30); } catch { /* sin vibración */ } }
       if (v.k === "golpe") { pelusa(v.x, v.y, c, 7); textos.push({ x: v.x, y: v.y - 22, s: "-" + v.q, t: 0, c: v.n ? "#B3261E" : "#1a6b3c" }); if (v.n) { tiembla = .25; if (navigator.vibrate) try { navigator.vibrate(18); } catch { /* sin vibración */ } } son(v.n ? "golpe" : "acierto"); }
       if (v.k === "muro") pelusa(v.x, v.y, "#F5C84C", v.roto ? 12 : 4);
-      if (v.k === "poder") { const j = p.j[v.n]; textos.push({ x: Math.max(80, Math.min(W - 80, j.x)), y: j.y - L * .55, s: PODERES[v.id].nombre, t: -.4, c: j.h.ui[1] }); }
+      if (v.k === "poder") { const j = p.j[v.n]; if (v.n) son("cura"); textos.push({ x: Math.max(80, Math.min(W - 80, j.x)), y: j.y - L * .55, s: PODERES[v.id].nombre, t: -.4, c: j.h.ui[1] }); }
       if (v.k === "prisa") { aviso = 1.8; son("rival"); }
     } p.ev.length = 0; };
 
@@ -331,7 +333,7 @@ export function montaDuelo(raiz, op = {}) {
       if (pausa) return; if (!ant) { ant = t; return; }
       const h = Math.min(.1, (t - ant) / 1000); ant = t; if (tiembla > 0) tiembla -= h;
       if (cuenta > 0) cuenta -= h;
-      if (cuenta <= .4 && !p.fin) { resto += h; while (resto >= 1 / 60) { paso(p, 1 / 60, obj); resto -= 1 / 60; } sucesos(); botones(); }
+      if (cuenta <= .4 && !p.fin) { resto += h; while (resto >= 1 / 60) { paso(p, 1 / 60, obj); resto -= 1 / 60; } sucesos(); carga(); }
       pinta(h);
       if (p.fin && (fin += h) > .7) { cancelAnimationFrame(raf); raf = 0; acaba(p.fin); }
     }
