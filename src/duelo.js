@@ -344,7 +344,7 @@ export function montaDuelo(raiz, op = {}) {
       if (v.k === "roto") { pelusa(v.x, v.y, "#5CC25B", 9); son("golpe"); }
       if (v.k === "roba") { textos.push({ x: v.x + Math.random() * 30 - 15, y: v.y - 22, s: "-" + Math.ceil(v.q || 1), t: .1, c: "#B3261E" }); pelusa(v.x, v.y + PIE, v.fuego ? "#FF7A1A" : v.chicle ? "#FF6FB5" : "#5CC25B", v.fuego ? 4 : 2); }
       if (v.k === "atrapa") { textos.push({ x: Math.max(70, Math.min(W - 70, v.x)), y: v.y - L * .5, s: v.chicle ? "¡Pegado!" : "¡Atrapado!", t: -.3, c: v.chicle ? "#B93A70" : "#1F6B2A" }); if (v.n && navigator.vibrate) try { navigator.vibrate(30); } catch { /* sin vibración */ } }
-      if (v.k === "golpe") { pelusa(v.x, v.y, c, 7); textos.push({ x: v.x, y: v.y - 22, s: "-" + v.q, t: 0, c: v.n ? "#B3261E" : "#1a6b3c" }); if (v.n) { tiembla = .25; if (navigator.vibrate) try { navigator.vibrate(18); } catch { /* sin vibración */ } } son(v.n ? "golpe" : "acierto"); }
+      if (v.k === "golpe") { pelusa(v.x, v.y, c, 7); textos.push({ x: v.x, y: v.y - 22, s: "-" + Math.max(1, Math.round(v.q)), t: 0, c: v.n ? "#B3261E" : "#1a6b3c" }); if (v.n) { tiembla = .25; if (navigator.vibrate) try { navigator.vibrate(18); } catch { /* sin vibración */ } } son(v.n ? "golpe" : "acierto"); }
       if (v.k === "poder") { const j = p.j[v.n]; if (v.n) son("cura"); textos.push({ x: Math.max(80, Math.min(W - 80, j.x)), y: j.y - L * .55, s: PODERES[v.id].nombre, t: -.4, c: j.h.ui[1] }); }
       if (v.k === "prisa") { aviso = 1.8; son("rival"); }
     } p.ev.length = 0; };
