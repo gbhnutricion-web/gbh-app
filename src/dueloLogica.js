@@ -1,11 +1,13 @@
 // Reglas del Duelo de Ovejas (27-dic-2026), sin pantalla: se pueden simular miles de partidas.
 // El campo mide 360 de ancho. Yo abajo (lado 1), el rival arriba (lado 0).
+// Cada oveja dispara hacia donde MIRA: `mira` en radianes, 0 = hacia abajo, π/2 = derecha, π = arriba.
 // Todo va por SEGUNDOS, nunca por fotogramas (un iPhone en ahorro baja a 30).
 export const ANCHO = 360, VIDA = 100;
-export const R = { margen: 40, vel: 560, velBot: 235, cadencia: .5, bola: 330, dano: 3, radio: 27, limite: 90, prisa: 60 };
+export const R = { margen: 40, vel: 560, velBot: 235, cadencia: .5, bola: 330, dano: 4, radio: 27, limite: 90, prisa: 60, gira: 14, ayuda: .2, botes: 1 };
 
 // ── Los héroes. `ataque` y `defensa` son los dos poderes: cada uno apunta a una pieza de PODERES.
-//    ⚠️ PROVISIONALES: hoy todos llevan los mismos dos, a la espera de los que decida Alejandro.
+//    ⚠️ Los que no están en PROPIOS llevan dos provisionales, a la espera de los que decida Alejandro.
+const PROPIOS = { brocoli: { ataque: "enredaderas", defensa: "brotes" }, cometa: { ataque: "multiverso", defensa: "caos" }, marea: { ataque: "submarino", defensa: "burbuja" }, azucar: { ataque: "chicle", defensa: "caramelos" }, brasa: { ataque: "llamas", defensa: "magma" } };
 export const HEROES = [
   { id: "brocoli", nombre: "Capitán Brócoli", W: "#6FBF5A", w: "#4E9A3E", bandas: ["#4DB04F", "#8FD07A", "#E3F2C1"], ropa: ["cascobrocoli", "antifazhoja", "capahoja"], bola: ["#5DBB4E", "#2F7D33", "#fff"], ui: ["#4DB04F", "#2F7D33"] },
   { id: "cometa", nombre: "Estela Cometa", W: "#3B4CB8", w: "#2A3796", bandas: ["#4A5BD0", "#7C5CE0", "#B98AE8"], ropa: ["cascocometa", "visorcometa", "capacometa"], bola: ["#8E6FF0", "#4A35A8", "#fff"], ui: ["#6A5BE0", "#4334A6"] },
@@ -13,83 +15,218 @@ export const HEROES = [
   { id: "azucar", nombre: "Barón Azúcar", W: "#FFB3D1", w: "#E98AB2", bandas: ["#FF9CC8", "#FFFFFF", "#FF9CC8", "#FFFFFF", "#FF9CC8"], ropa: ["chisteraazucar", "bigoteazucar", "capaazucar"], bola: ["#FF7DB0", "#C93A77", "#fff"], ui: ["#F0609A", "#B93A70"] },
   { id: "brasa", nombre: "Rey Brasa", W: "#3A2E30", w: "#251C1E", bandas: ["#3A2E30", "#FF6A1A", "#3A2E30", "#FFB52E", "#3A2E30"], ropa: ["cuernosbrasa", "grietasbrasa", "rocasbrasa"], bola: ["#FF6A1A", "#8E2A05", "#FFE6A8"], ui: ["#F0641E", "#A83A08"] },
   { id: "tempano", nombre: "Reina Témpano", W: "#CDEBFA", w: "#8CC6E8", bandas: ["#FFFFFF", "#CDEBFA", "#8CC6E8"], ropa: ["coronatempano", "antifaztempano", "capatempano"], bola: ["#7CC4EC", "#2F78A8", "#fff"], ui: ["#4AA5D8", "#2A6F9C"] },
-].map(h => ({ ataque: "andanada", defensa: "muro", ...h }));
+].map(h => ({ ataque: "andanada", defensa: "muro", ...PROPIOS[h.id], ...h }));
 export const heroe = (id) => HEROES.find(h => h.id === id) || HEROES[0];
 
 // ── Piezas de poder. `usa(p, yo, el)` cambia la partida; añadir un poder = añadir una entrada.
+//    `pasivo`: sin botón, salta solo cada `espera` segundos (o rige siempre, si no tiene `usa`).
 export const PODERES = {
+  enredaderas: { nombre: "Enredaderas", icono: "🌿", espera: 13, libre: true,
+    usa(p, yo, el) { // una donde está el rival y otra cerca; avisan `aviso` segundos antes de brotar
+      const s = el.x > ANCHO / 2 ? -1 : 1;
+      for (const [dx, dy] of [[0, 0], [s * (100 + p.azar() * 40), (p.azar() - .5) * 90]]) {
+        const [a, c] = pies(p, el.lado); p.zonas.push({ lado: el.lado, x: Math.max(56, Math.min(ANCHO - 56, el.x + dx)), y: Math.max(a, Math.min(c, el.y + PIE + dy)), aviso: ZONA.aviso, t: ZONA.dura, tic: 0 });
+      } } },
+  chicle: { nombre: "Chicle", icono: "🫠", espera: 11, libre: true,
+    usa(p, yo, el) { // dos charcos al azar en el campo del rival, separados entre sí
+      const [a, c] = pies(p, el.lado); let ant = null;
+      for (let k = 0; k < 2; k++) { let x, y, i = 0; do { x = 56 + p.azar() * (ANCHO - 112); y = a + p.azar() * (c - a); } while (ant && i++ < 12 && Math.hypot(x - ant.x, (y - ant.y) * 1.4) < 115);
+        p.zonas.push(ant = { lado: el.lado, x, y, aviso: ZONA.aviso, t: CHICLE.dura, dura: CHICLE.dura, tic: 0, chicle: true }); }
+    } },
+  multiverso: { nombre: "Multiverso", icono: "👯", espera: 15, libre: true,
+    usa(p, yo) { const s = yo.x > ANCHO / 2 ? -1 : 1; p.copias.push({ ...lado(yo.lado, yo.h, yo.y), x: yo.x + s * 70, mira: yo.mira, vida: COPIA.vida, t: COPIA.dura, tiro: .4, copia: true, ir: null, fallo: 0, piensa: 0 }); } },
+  submarino: { nombre: "Viaje submarino", icono: "🌊", espera: 9,
+    usa(p, yo) { p.rayos.push({ lado: yo.lado, x: yo.x, y: yo.y, a: yo.mira, carga: RAYO.carga, t: RAYO.dura, dio: [] }); } },
+  llamas: { nombre: "Columna de llamas", icono: "🔥", espera: 10,
+    usa(p, yo) { p.rayos.push({ lado: yo.lado, x: yo.x, y: yo.y, a: yo.mira, carga: RAYO.carga, t: RAYO.dura, dio: [], fuego: true }); } },
+  burbuja: { nombre: "Burbuja de jabón", icono: "🫧", espera: 10, pasivo: true,
+    usa(p, yo) { if (yo.burbuja > 0) return false; yo.burbuja = BURBUJA.aguanta; } },
+  caramelos: { nombre: "Caramelos", icono: "🍬", espera: 3.5, pasivo: true,
+    usa(p, yo) { if (p.brotes.filter(b => b.lado === yo.lado).length >= DULCE.max) return false; brota(p, yo, { dulce: true }); } },
+  magma: { nombre: "Escudo de magma", icono: "🌋", espera: 12, pasivo: true,
+    usa(p, yo) { if (yo.magma >= MAGMA.max) return false; yo.magma++; } },
+  caos: { nombre: "Caos espacial", icono: "🌀", espera: 1, pasivo: true },
+  brotes: { nombre: "Brotes", icono: "🥦", espera: 12, pasivo: true,
+    usa(p, yo) { if (p.brotes.filter(b => b.lado === yo.lado).length >= BROTE.max) return false; brota(p, yo); } },
   andanada: { nombre: "Andanada", icono: "🧶", espera: 8, provisional: true,
     usa(p, yo) { for (const a of [-.34, -.17, 0, .17, .34]) lanza(p, yo, a, 1.15, 4); } },
   muro: { nombre: "Muro de paja", icono: "🌾", espera: 13, provisional: true,
     usa(p, yo) { for (const d of [-62, 0, 62]) p.muros.push({ lado: yo.lado, x: Math.max(32, Math.min(ANCHO - 32, yo.x + d)), y: p.mitad + (yo.lado ? 50 : -50), t: 7, v: 3 }); } },
 };
 
-const lado = (n, h, y) => ({ lado: n, h, x: ANCHO / 2, y, vx: 0, vida: VIDA, tiro: .5 + n * .1, ataque: 3, defensa: 5, golpe: 9, dispara: 9, obj: null });
+export const PIE = 38, ZONA = { rx: 50, ry: 36, aviso: 1, dura: 3.5, freno: .5, dano: 1, cada: 1 }, CHICLE = { dura: 5 }, MAGMA = { max: 3, dano: 2, abre: .3 },
+  // Estela de lava: `resto` = lo que siguen ardiendo (o curándose, si es Brasa) al salir de ella
+  LAVA = { dano: 6, dura: 4.5, ancho: 17, cada: .7, resto: 1.5 }, BROTE = { max: 3, cura: 3 }, COPIA = { vida: 24, dura: 8 }, CAOS = { max: 12, gracia: .5 }, BURBUJA = { aguanta: 12, adelanta: 3 }, RAYO = { carga: .35, dura: .4, ancho: 17, dano: 9, roba: 2.5 },
+  // Glucosa del Barón Azúcar, de 0 a 100: cada caramelo la sube, baja sola y, al llenarse, lo deja aturdido
+  DULCE = { max: 3, sube: 30, baja: 5, corre: .5, dispara: 1, aturde: 2.5 };
+function brota(p, yo, mas) { // en su campo y lejos de la oveja: hay que ir a por él
+  const [a, c] = pies(p, yo.lado); let x, y, i = 0;
+  do { x = 44 + p.azar() * (ANCHO - 88); y = a + p.azar() * (c - a); } while (i++ < 8 && Math.hypot(x - yo.x, y - yo.y - PIE) < 80);
+  p.brotes.push({ lado: yo.lado, x, y, t: 0, ...mas });
+}
+// Todo el daño pasa por aquí: primero lo para la burbuja. Al romperse, los DOS adelantan su poder de botón
+// y Marea empieza a contar para la siguiente. Devuelve lo que ha llegado a la vida.
+function hiere(p, e, q) {
+  if (e.burbuja > 0) {
+    if ((e.burbuja -= q) > 0) { p.ev.push({ k: "bloquea", n: e.lado, x: e.x, y: e.y }); return 0; }
+    e.burbuja = 0; e.defensa = PODERES[e.h.defensa].espera; for (const j of p.j) j.ataque = Math.max(0, j.ataque - BURBUJA.adelanta);
+    p.ev.push({ k: "pop", n: e.lado, x: e.x, y: e.y }); return 0;
+  }
+  if (e.magma > 0) { // cada bola para un golpe entero y salta en tres hacia donde mira
+    if (e.magma-- === MAGMA.max) e.defensa = PODERES.magma.espera;
+    for (const a of [-MAGMA.abre, 0, MAGMA.abre]) lanza(p, e, a, 1.1, MAGMA.dano);
+    p.ev.push({ k: "magma", n: e.lado, x: e.x, y: e.y }); return 0;
+  }
+  q = Math.min(q, e.vida); e.vida -= q; return q;
+}
+const pies = (p, n) => { const [a, c] = topeY(p, n); return [a + PIE, Math.min(c + PIE, p.abajo - 14)]; };   // alto por el que pisa cada uno
+const lado = (n, h, y) => ({ lado: n, h, x: ANCHO / 2, y, vx: 0, mira: n ? Math.PI : 0, burbuja: 0, magma: h.defensa === "magma" ? MAGMA.max : 0, glucosa: 0, aturdido: 0, turbo: false, arde: 0, tic: 0, preso: false, vida: VIDA, tiro: .5 + n * .1, ataque: 3, defensa: 5, golpe: 9, dispara: 9, obj: null });
 // arriba/mitad/abajo: alturas del campo en unidades del juego
 export function creaPartida({ yo, rival, arriba = 60, mitad = 340, abajo = 620, nivel = .5, azar = Math.random }) {
-  return { t: 0, arriba, mitad, abajo, nivel, azar, bolas: [], muros: [], ev: [], fin: null,
-    j: [lado(0, heroe(rival), (arriba + mitad) / 2 - 10), lado(1, heroe(yo), (mitad + abajo) / 2 + 20)], bot: { t: 0, x: ANCHO / 2, y: 0, esquiva: 0 } };
+  return { t: 0, arriba, mitad, abajo, nivel, azar, bolas: [], muros: [], zonas: [], rayos: [], lavas: [], brotes: [], copias: [], ev: [], fin: null,
+    j: [lado(0, heroe(rival), (arriba + mitad) / 2 - 10), lado(1, heroe(yo), (mitad + abajo) / 2 + 20)], bot: { t: 0, quieto: 0, fallo: 0, x: ANCHO / 2, y: 0, esquiva: 0 } };
 }
 function lanza(p, yo, ang = 0, vel = 1, dano = R.dano) {
-  const s = yo.lado ? -1 : 1, v = R.bola * vel;
-  p.bolas.push({ lado: yo.lado, x: yo.x, y: yo.y + s * 26, vx: Math.sin(ang) * v, vy: s * Math.cos(ang) * v, dano, g: p.azar() * 6 });
+  const v = R.bola * vel, a = yo.mira + ang, sx = Math.sin(a), sy = Math.cos(a);
+  p.bolas.push({ lado: yo.lado, x: yo.x + sx * 28, y: yo.y + sy * 28, vx: sx * v, vy: sy * v, dano: yo.copia ? dano - 1 : dano, g: p.azar() * 6, botes: 0, t: 0, caos: yo.h.defensa === "caos" });
+  // Caos espacial: rebotan sin fin, así que hay un tope; al pasarlo se deshace la más vieja
+  const c = p.bolas.filter(b => b.caos && b.lado === yo.lado); if (c.length > CAOS.max) c[0].x0 = 1;
+
 }
 export function usaPoder(p, n, cual) {
   const yo = p.j[n], id = yo.h[cual], q = PODERES[id];
-  if (p.fin || !q || yo[cual] > 0) return false;
+  if (p.fin || !q || q.pasivo || yo.aturdido > 0 || yo[cual] > 0) return false;
   yo[cual] = q.espera; q.usa(p, yo, p.j[1 - n]); p.ev.push({ k: "poder", n, cual, id });
   return true;
 }
-const topeY = (p, n) => n ? [p.mitad + 58, p.abajo - 34] : [p.arriba + 40, p.mitad - 50];
+// ¿Tiene los pies en la estela? Empieza un paso por delante de quien la lanzó: para curarse hay que ir a pisarla
+export const pisa = (l, j, m = 12) => { const dx = j.x - l.x, dy = j.y + PIE - l.y, s = Math.sin(l.a), c = Math.cos(l.a); return dx * s + dy * c > 26 && Math.abs(dx * c - dy * s) < LAVA.ancho + m; };
+const topeY = (p, n) => n ? [p.mitad + 58, p.abajo - 34] : [p.arriba + 64, p.mitad - 66];
+const arco = (a) => Math.atan2(Math.sin(a), Math.cos(a));   // diferencia de ángulos por el lado corto
+const cura = (p, j, q, x, y) => { const v = Math.min(q, VIDA - j.vida); j.vida += v; p.ev.push({ k: "cura", n: j.lado, x, y, q: v }); };
 
-// Un paso de `h` segundos. `obj` = dónde quiere estar mi oveja (o null).
+// Un paso de `h` segundos. `obj` = dónde quiere estar mi oveja y, si se sabe, hacia dónde mira el dedo.
 export function paso(p, h, obj) {
   if (p.fin) return;
   p.t += h;
   const doble = p.t > R.prisa ? 2 : 1;
   if (doble === 2 && !p.prisa) { p.prisa = true; p.ev.push({ k: "prisa" }); }
   piensa(p, h);
-  p.j.forEach((j, n) => {
-    const o = n ? obj : p.bot, v = (n ? R.vel : R.velBot) * h, [a, b] = topeY(p, n), x0 = j.x;
+  [...p.j, ...p.copias].forEach(j => {
+    const n = j.lado, g = j.turbo ? 1 : j.glucosa / 100, o = j.aturdido > 0 ? null : j.copia ? guia(p, j, h) : n ? obj : p.bot, v = (n && !j.copia ? R.vel : R.velBot) * h * (1 + g * DULCE.corre) * (j.preso ? ZONA.freno : 1), [a, b] = topeY(p, n), x0 = j.x;
     if (o) {
       const dx = Math.max(R.margen, Math.min(ANCHO - R.margen, o.x)) - j.x, dy = Math.max(a, Math.min(b, o.y)) - j.y, d = Math.hypot(dx, dy);
       if (d > .01) { const k = Math.min(1, v / d); j.x += dx * k; j.y += dy * k; }
     }
+    // Mira hacia donde va y ahí se queda al parar; si el rival cae casi en la línea, la mirada se le clava
+    if (o && o.mira != null) {
+      let m = o.mira, cerca = R.ayuda;
+      for (const e of [p.j[1 - n], ...p.copias.filter(c => c.lado !== n)]) { const q = Math.atan2(e.x - j.x, e.y - j.y), f = Math.abs(arco(q - o.mira)); if (f < cerca) { cerca = f; m = q; } }
+      j.mira = arco(j.mira + Math.max(-R.gira * h, Math.min(R.gira * h, arco(m - j.mira))));
+    }
     j.vx += ((j.x - x0) / h - j.vx) * Math.min(1, h * 12);
     j.golpe += h; j.dispara += h;
     j.ataque = Math.max(0, j.ataque - h); j.defensa = Math.max(0, j.defensa - h);
-    if ((j.tiro -= h) <= 0) { j.tiro += R.cadencia; j.dispara = 0; lanza(p, j); p.ev.push({ k: "tiro", n }); }
+    if (j.aturdido > 0) { j.aturdido -= h; j.glucosa = Math.max(0, 100 * j.aturdido / DULCE.aturde); return; } // quieto, sin disparar y sin botón
+    if (!j.turbo) j.glucosa = Math.max(0, j.glucosa - DULCE.baja * h);
+    if ((j.tiro -= h * (1 + g * DULCE.dispara)) <= 0) { j.tiro += R.cadencia; j.dispara = 0; lanza(p, j); p.ev.push({ k: "tiro", n }); }
+    if (j.copia && (j.t -= h) <= 0) j.vida = 0;
   });
+  p.j.forEach(j => { const q = PODERES[j.h.defensa]; if (q.pasivo && q.usa && !j.defensa) { j.defensa = q.espera; if (q.usa(p, j, p.j[1 - j.lado]) !== false) p.ev.push({ k: "brote", n: j.lado }); } j.preso0 = j.preso; j.preso = false; });
+  const turbo0 = p.j.map(j => j.turbo); p.j.forEach(j => { j.turbo = false; });
+  for (const z of p.zonas) {
+    if (z.aviso > 0) { z.aviso -= h; continue; }
+    z.t -= h; const j = p.j[z.lado], e = p.j[1 - z.lado];
+    if (((j.x - z.x) / (ZONA.rx + 12)) ** 2 + ((j.y + PIE - z.y) / (ZONA.ry + 8)) ** 2 > 1) continue;
+    if (!j.preso0 && !j.preso) p.ev.push({ k: "atrapa", chicle: z.chicle, n: j.lado, x: j.x, y: j.y });
+    j.preso = true;
+    // Chicle: mientras el rival lo pise, el Barón va al máximo sin que le suba el azúcar
+    if (z.chicle && !(e.aturdido > 0)) { e.turbo = true; if (!turbo0[e.lado]) p.ev.push({ k: "turbo", n: e.lado, x: e.x, y: e.y }); }
+    if ((z.tic -= h) <= 0) { z.tic = ZONA.cada; const q = hiere(p, j, ZONA.dano); if (q) { j.golpe = Math.min(j.golpe, .1); if (!z.chicle) cura(p, e, q, e.x, e.y); p.ev.push({ k: "roba", chicle: z.chicle, n: j.lado, x: j.x, y: j.y }); } }
+  }
+  // Rayo de agua: apunta con la mirada mientras carga y, al salir, se queda en esa línea. Un golpe por objetivo
+  for (const r of p.rayos) {
+    const yo = p.j[r.lado], el = p.j[1 - r.lado];
+    if (r.carga > 0) { r.carga -= h; r.x = yo.x; r.y = yo.y; r.a = yo.mira;
+      if (r.fuego && r.carga <= 0) { p.lavas.push({ lado: r.lado, x: r.x, y: r.y + PIE, a: r.a, t: LAVA.dura }); p.ev.push({ k: "llamas", n: r.lado }); } continue; }
+    r.t -= h; const sx = Math.sin(r.a), sy = Math.cos(r.a), toca = (x, y, m) => { const dx = x - r.x, dy = y - r.y; return dx * sx + dy * sy > 0 && Math.abs(dx * sy - dy * sx) < RAYO.ancho + m; };
+    for (const t of p.brotes) if (t.lado !== r.lado && !t.x0 && !t.dulce && toca(t.x, t.y - 16, 12)) { t.x0 = 1; p.ev.push({ k: "roto", n: t.lado, x: t.x, y: t.y - 14 }); }
+    for (const e of [el, ...p.copias.filter(c => c.lado !== r.lado)]) {
+      if (r.dio.includes(e) || !toca(e.x, e.y, R.radio * .7)) continue;
+      r.dio.push(e); const q = hiere(p, e, r.fuego ? LAVA.dano : RAYO.dano); if (!q) continue;
+      e.golpe = 0; p.ev.push({ k: "golpe", n: e.lado, x: e.x, y: e.y, q });
+      if (e === el && !r.fuego) { el.ataque = Math.min(PODERES[el.h.ataque].espera, el.ataque + RAYO.roba); yo.ataque = Math.max(0, yo.ataque - RAYO.roba); p.ev.push({ k: "marea", n: e.lado, x: e.x, y: e.y }); }
+    }
+  }
+  for (const l of p.lavas) { l.t -= h; for (const j of p.j) if (pisa(l, j)) j.arde = LAVA.resto; }
+  for (const j of p.j) {
+    if (j.arde <= 0) { j.tic = 0; continue; }
+    j.arde -= h; if ((j.tic -= h) > 0) continue; j.tic = LAVA.cada;
+    if (j.h.ataque === "llamas") { if (j.vida < VIDA) cura(p, j, 1, j.x, j.y); }
+    else if (hiere(p, j, 1)) { j.golpe = Math.min(j.golpe, .1); p.ev.push({ k: "roba", fuego: true, n: j.lado, x: j.x, y: j.y }); }
+  }
+  for (const b of p.brotes) { b.t += h; const j = p.j[b.lado]; if (Math.hypot(j.x - b.x, j.y + PIE - b.y) < 40) {
+    if (j.aturdido > 0) continue; b.x0 = 1; if (!b.dulce) { cura(p, j, BROTE.cura, b.x, b.y); continue; }
+    if (!j.turbo) j.glucosa += DULCE.sube; const pasa = j.glucosa >= 100; if (pasa) { j.glucosa = 100; j.aturdido = DULCE.aturde; }
+    p.ev.push({ k: pasa ? "empacho" : "dulce", n: j.lado, x: j.x, y: j.y });
+  } }
   for (const m of p.muros) m.t -= h;
+  // Una bola del caos se deshace al chocar con cualquier otra, y se lleva a la otra por delante
+  p.bolas.forEach((b, i) => { if (!b.x0) for (let k = i + 1; k < p.bolas.length; k++) { const o = p.bolas[k]; if (!o.x0 && (b.caos || o.caos) && Math.hypot(b.x - o.x, b.y - o.y) < 21) { b.x0 = o.x0 = 1; p.ev.push({ k: "choque", x: (b.x + o.x) / 2, y: (b.y + o.y) / 2, lado: b.lado }); break; } } });
   for (const b of p.bolas) {
-    b.x += b.vx * h; b.y += b.vy * h; b.g += h * 7;
-    if (b.x < 12 || b.x > ANCHO - 12) { b.vx *= -1; b.x = Math.max(12, Math.min(ANCHO - 12, b.x)); }
+    if (b.x0) continue;
+    b.t += h; b.x += b.vx * h; b.y += b.vy * h; b.g += h * 7;
+    if (b.x < 12 || b.x > ANCHO - 12) { if (!b.caos && b.botes++ >= R.botes) { b.x0 = 1; continue; } b.vx *= -1; b.x = Math.max(12, Math.min(ANCHO - 12, b.x)); }
+    if (b.caos && (b.y < p.arriba + 12 || b.y > p.abajo - 12)) { b.vy *= -1; b.y = Math.max(p.arriba + 12, Math.min(p.abajo - 12, b.y)); }
     if (b.y < p.arriba - 20 || b.y > p.abajo + 20) { b.x0 = 1; continue; }
     const m = p.muros.find(m => m.t > 0 && m.v > 0 && m.lado !== b.lado && Math.abs(m.x - b.x) < 36 && Math.abs(m.y - b.y) < 20);
     if (m) { m.v--; b.x0 = 1; p.ev.push({ k: "muro", x: b.x, y: b.y, roto: !m.v, lado: b.lado }); continue; }
-    const e = p.j[1 - b.lado];
-    if (Math.hypot(e.x - b.x, (e.y - b.y) * .92) < R.radio + 9) {
-      b.x0 = 1; const q = b.dano * doble; e.vida = Math.max(0, e.vida - q); e.golpe = 0;
+    const t = p.brotes.find(t => !t.x0 && !t.dulce && t.lado !== b.lado && Math.hypot(t.x - b.x, t.y - 16 - b.y) < 25);
+    if (t) { t.x0 = b.x0 = 1; p.ev.push({ k: "roto", n: t.lado, x: t.x, y: t.y - 14 }); continue; }
+    // La contra del caos: pasado un instante, sus bolas también hieren a los suyos
+    const e = [...p.j, ...p.copias].find(e => e.vida > 0 && (e.lado !== b.lado || (b.caos && b.t > CAOS.gracia)) && Math.hypot(e.x - b.x, (e.y - b.y) * .92) < R.radio + 9);
+    if (e) {
+      b.x0 = 1; const q = hiere(p, e, e.lado === b.lado ? 1 : b.dano * doble); if (!q) continue; e.golpe = 0;
       p.ev.push({ k: "golpe", n: e.lado, x: b.x, y: b.y, q });
     }
   }
-  p.bolas = p.bolas.filter(b => !b.x0); p.muros = p.muros.filter(m => m.t > 0 && m.v > 0);
+  p.bolas = p.bolas.filter(b => !b.x0); p.muros = p.muros.filter(m => m.t > 0 && m.v > 0); p.zonas = p.zonas.filter(z => z.t > 0); p.rayos = p.rayos.filter(r => r.t > 0); p.lavas = p.lavas.filter(l => l.t > 0); p.brotes = p.brotes.filter(b => !b.x0);
+  p.copias = p.copias.filter(c => { if (c.vida > 0) return true; p.ev.push({ k: "adios", n: c.lado, x: c.x, y: c.y }); return false; });
   const [r, y] = p.j;
   if (!r.vida || !y.vida || p.t >= R.limite) p.fin = { gana: y.vida > r.vida, empate: y.vida === r.vida };
 }
 
-// El rival lo mueve la máquina: esquiva lo que le viene encima, se coloca en tu línea y se equivoca.
+// La copia del Multiverso va por libre: pasea por su campo, se para y encara al rival.
+function guia(p, j, h) {
+  const z = p.azar, e = p.j[1 - j.lado], [a, c] = topeY(p, j.lado);
+  if (!j.ir || (j.piensa -= h) <= 0) { j.piensa = 1 + z() * 1.2; j.fallo = (z() - .5) * .6; j.ir = { x: R.margen + z() * (ANCHO - 2 * R.margen), y: a + z() * (c - a), mira: j.mira }; }
+  const dx = j.ir.x - j.x, dy = j.ir.y - j.y;
+  j.ir.mira = Math.hypot(dx, dy) > 7 ? Math.atan2(dx, dy) : Math.atan2(e.x - j.x, e.y - j.y) + j.fallo;
+  return j.ir;
+}
+
+// El rival lo mueve la máquina con tus mismas reglas: mira hacia donde anda, y para apuntarte
+// tiene que pararse y encararte. Esquiva, huye de las enredaderas, recoge sus brotes y se equivoca.
 function piensa(p, h) {
-  const b = p.bot, [yo, tu] = p.j, [a, c] = topeY(p, 0), z = p.azar;
+  const b = p.bot, [yo, tu] = p.j, [a, c] = topeY(p, 0), z = p.azar, n = p.nivel;
+  const lejos = Math.hypot(b.x - yo.x, b.y ? b.y - yo.y : 0) > 7;
+  if (lejos) { b.mira = Math.atan2(b.x - yo.x, b.y ? b.y - yo.y : 0); b.quieto = 0; }
+  else if ((b.quieto += h) > .2 - n * .15) b.mira = Math.atan2(tu.x - yo.x, tu.y - yo.y) + b.fallo;
   if ((b.t -= h) > 0) return;
-  b.t = .2 + z() * (.5 - p.nivel * .3);
-  const vienen = p.bolas.filter(o => o.lado && Math.abs(o.x - yo.x) < 40 && o.y > yo.y && o.y - yo.y < 210);
-  if (vienen.length && z() < .1 + p.nivel * .6) {
-    const s = vienen[0].x > yo.x ? -1 : 1, d = 46 + z() * 26;
+  b.t = .22 + z() * (.6 - n * .3); b.fallo = (z() - .5) * (.75 - n * .6);
+  const viene = p.bolas.find(o => { if (!o.lado && !(o.caos && o.t > CAOS.gracia)) return false; const t = ((yo.x - o.x) * o.vx + (yo.y - o.y) * o.vy) / (o.vx * o.vx + o.vy * o.vy); return t > 0 && t < .75 && Math.hypot(o.x + o.vx * t - yo.x, o.y + o.vy * t - yo.y) < 40; });
+  const zona = p.zonas.find(q => !q.lado && Math.abs(q.x - yo.x) < ZONA.rx + 14 && Math.abs(q.y - yo.y - PIE) < ZONA.ry + 10);
+  const quema = p.lavas.find(l => l.lado && pisa(l, yo, 18)), sana = yo.vida < VIDA - 8 && p.lavas.find(l => !l.lado && l.t > 1);
+  const brote = p.brotes.find(q => !q.lado && (q.dulce ? yo.glucosa + DULCE.sube < 100 : yo.vida < VIDA));
+  if (zona && z() < .35 + n * .5) b.x = zona.x + (zona.x > ANCHO / 2 ? -1 : 1) * (ZONA.rx + 45);
+  else if (quema && z() < .3 + n * .5) { const c = Math.cos(quema.a), s = Math.sin(quema.a), d = ((yo.x - quema.x) * c - (yo.y + PIE - quema.y) * s < 0 ? -1 : 1) * 60; b.x = yo.x + c * d; b.y = yo.y - s * d; if (b.x < R.margen || b.x > ANCHO - R.margen) b.x = yo.x - c * d * 1.6; }
+  else if (sana && !viene && z() < .1 + n * .4) { const q = 60 + z() * 30; b.x = sana.x + Math.sin(sana.a) * q; b.y = Math.max(a, Math.min(c, sana.y + Math.cos(sana.a) * q - PIE)); }
+  else if (viene && z() < .08 + n * .55) {
+    const s = viene.x + viene.vx * .3 > yo.x ? -1 : 1, d = 50 + z() * 26;
     b.x = yo.x + s * d; if (b.x < R.margen || b.x > ANCHO - R.margen) b.x = yo.x - s * d;
-  } else if (z() < .15 + p.nivel * .6) b.x = tu.x + (z() - .5) * (190 - p.nivel * 140);
-  else if (z() < .5) b.x = R.margen + z() * (ANCHO - 2 * R.margen);
-  if (!b.y || z() < .14) b.y = a + z() * (c - a);
-  if (!yo.ataque && Math.abs(tu.x - yo.x) < 90 && z() < .04 + p.nivel * .3) usaPoder(p, 0, "ataque");
-  if (!yo.defensa && (vienen.length > 1 || yo.vida < 55) && z() < .02 + p.nivel * .2) usaPoder(p, 0, "defensa");
+  } else if (brote && z() < .15 + n * .5) { b.x = brote.x; b.y = Math.max(a, Math.min(c, brote.y - PIE)); }
+  else if (!lejos && z() < .2) { b.x = R.margen + z() * (ANCHO - 2 * R.margen); if (z() < .5) b.y = a + z() * (c - a); }
+  const cara = Math.abs(arco(Math.atan2(tu.x - yo.x, tu.y - yo.y) - yo.mira)) < .25;
+  if (!yo.ataque && (cara || PODERES[yo.h.ataque].libre) && z() < .04 + n * .3) usaPoder(p, 0, "ataque");
+  if (!yo.defensa && (viene || yo.vida < 55) && z() < .04 + n * .2) usaPoder(p, 0, "defensa");
 }
