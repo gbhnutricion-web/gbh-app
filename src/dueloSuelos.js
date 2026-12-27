@@ -61,16 +61,6 @@ const svg = (w, h, d, extra = "") => "data:image/svg+xml," + encodeURIComponent(
 const urls = {};
 export const urlSuelo = (id) => urls[id] || (urls[id] = svg(W, H, (SUELOS[id] || SUELOS.brocoli)(azar(id.length * 7919 + 13))));
 
-// Grieta de lado a lado entre los dos campos, 360×70 (el centro en y = 34). Vale para los seis suelos:
-// un filo claro, la pared de tierra que se ve al fondo y el hueco oscuro.
-export const urlGrieta = (() => {
-  const r = azar(4471), n = 19, X = (i) => i * W / (n - 1), pto = (y) => (_, i) => [X(i), y + (r() - .5) * 13 + (i % 2 ? 4 : -4)];
-  const A = Array.from({ length: n }, pto(22)), B = Array.from({ length: n }, pto(47));
-  const c = (a, b, da, db) => `M${a.map(([x, y]) => `${x} ${(y + da).toFixed(1)}`).join("L")}L${[...b].reverse().map(([x, y]) => `${x} ${(y + db).toFixed(1)}`).join("L")}z`;
-  const rama = (i, s) => { const [x, y] = (s < 0 ? A : B)[i], d = 17 + r() * 7; return `<path d="M${x - 5} ${y - s * 9}l${3 + r() * 4} ${s * d * .5}l${-5 + r() * 5} ${s * d * .6}l${5 + r() * 3} ${-s * d * .45}l3 ${-s * d * .65}z" fill="#1A1012"/>`; };
-  return svg(W, 70, `<path d="${c(A, B, -4, 4)}" fill="#fff" opacity=".5"/><path d="${c(A, B, 0, 0)}" fill="#7A5138"/><path d="${c(A, A, 5, 9)}" fill="#8F6247"/><path d="${c(A, B, 11, 0)}" fill="#2A191A"/><path d="${c(A, B, 17, -3)}" fill="#120A0E"/>${[2, 7, 12, 16].map(i => rama(i, -1)).join("")}${[4, 9, 14].map(i => rama(i, 1)).join("")}`);
-})();
-
 // Brote de brócoli que cura, 44×48: contorno blanco para que se vea sobre cualquier suelo.
 const brote = `<path d="M17 24h10l2 17q-7 5-14 0z"/><circle cx="12" cy="20" r="9"/><circle cx="32" cy="20" r="9"/><circle cx="22" cy="13" r="11"/>`;
 export const urlChicle = svg(120, 92, `<path d="M8 50q-4-18 16-22q8-18 32-14q24-12 38 6q22 4 18 26q6 20-16 24q-14 16-34 8q-24 10-36-6q-20-4-18-22z" fill="#C2186A" stroke="#fff" stroke-width="7" stroke-linejoin="round"/><path d="M12 47q-2-14 15-17q8-16 30-12q22-11 34 5q20 4 17 21q4 14-14 18q-14 13-32 6q-22 8-33-5q-17-3-17-16z" fill="#FF6FB5"/><g fill="#FFA6D2"><ellipse cx="40" cy="36" rx="15" ry="7"/><ellipse cx="80" cy="50" rx="12" ry="6"/><circle cx="30" cy="54" r="5"/></g><g fill="#fff" opacity=".9"><ellipse cx="35" cy="33" rx="6" ry="2.600"/><ellipse cx="77" cy="48" rx="4" ry="2"/></g><g stroke="#C2186A" stroke-width="3" stroke-linecap="round" fill="none"><path d="M54 56q6 6 13 1M88 34q5 3 8 0"/></g>`);
