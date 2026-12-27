@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { LEMA_EN, marca } from "./marca.js";
-import { BANDERAS, cadena, elegirIdioma, encima, idiomaApp, inicialesDias, regional } from "./i18n/capa.js"; // alemán encima del inglés (27-dic-2026)
+import { BANDERAS, cadena, elegirIdioma, encima, idiomaApp, inicialesDias, recetasEncima, regional, rotuloMarca } from "./i18n/capa.js"; // alemán y francés encima del inglés (27-dic-2026)
 import { boLienzo, urlBo, pngBo } from "./boImagen.js";                                  // Bo dibujado una vez: rankings y juegos
 // Medidas corporales (silueta por zonas, perímetros y pliegues): módulo aparte,
 // recibe sbReq/T/Card por props para que este fichero solo cambie en 3 sitios.
@@ -1548,7 +1548,7 @@ const WLABELS=["L","M","X","J","V","S","D"];
 export const lsGet=(k,f)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):f;}catch{return f;}};
 export const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch{}};
 
-// ?lang=es|en|de en la URL (el alemán lo pone i18n/capa.js) fija el idioma al arrancar (el CV enlaza ?lang=en).
+// ?lang=es|en|de|fr en la URL (alemán y francés los pone i18n/capa.js) fija el idioma al arrancar (el CV enlaza ?lang=en).
 // Corre a nivel de módulo, ANTES de cualquier lsGet("gbh:lang"): el parámetro
 // GANA a localStorage y se guarda ahí para persistir en visitas posteriores.
 try{
@@ -3439,10 +3439,17 @@ function getBoEstadoInicio(streak, dietDone, allDone, sleepDone, hora){
 // ─── Speech bubble ─────────────────────────────────────────────────────────
 // `onClick` y `pista` solo llegan con Bo encendido (profiles.bo_activo): el bocadillo abre
 // «Pregúntale a Bo». Bo en sí NO se toca: sus 5 toques son la puerta de administración.
-function Bubble({msg,onClick,pista}){
+// `onQuitar`: la X que lo esconde (27-dic-2026). Se recupera en Tú → Ajustes → Mensajes de Bo.
+function Bubble({msg,onClick,pista,onQuitar,txQuitar}){
   return(
     <div onClick={onClick} role={onClick?"button":undefined} data-bo-bocadillo={onClick?"":undefined} style={{background:T.cr,borderRadius:22,padding:"11px 18px",maxWidth:230,position:"relative",boxShadow:"0 6px 20px rgba(0,0,0,0.45)",border:`3px solid ${T.au1}`,animation:"popIn 0.4s cubic-bezier(0.34,1.56,0.64,1)",cursor:onClick?"pointer":"default"}}>
       <p style={{fontSize:13,fontWeight:800,color:"#2A1800",lineHeight:1.45,textAlign:"center",margin:0,fontFamily:"'Nunito',sans-serif"}}>{msg}</p>
+      {onQuitar&&<button type="button" data-quitar-globo aria-label={txQuitar} title={txQuitar} onClick={(e)=>{ e.stopPropagation(); onQuitar(); }}
+        style={{position:"absolute",top:-24,right:-24,width:44,height:44,padding:0,border:"none",background:"none",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>
+        <span aria-hidden="true" style={{width:26,height:26,boxSizing:"border-box",borderRadius:"50%",background:T.cr,border:`2.5px solid ${T.au1}`,color:"#2A1800",display:"flex",alignItems:"center",justifyContent:"center",boxShadow:"0 2px 6px rgba(0,0,0,0.4)"}}>
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"/></svg>
+        </span>
+      </button>}
       {pista&&<p style={{fontSize:11,fontWeight:900,color:"#7A5200",lineHeight:1.3,textAlign:"center",margin:"5px 0 0",fontFamily:"'Nunito',sans-serif"}}>{pista}</p>}
       <div style={{position:"absolute",bottom:-17,left:"50%",transform:"translateX(-50%)",width:0,height:0,borderLeft:"13px solid transparent",borderRight:"13px solid transparent",borderTop:`17px solid ${T.au1}`}}/>
       <div style={{position:"absolute",bottom:-12,left:"50%",transform:"translateX(-50%)",width:0,height:0,borderLeft:"10px solid transparent",borderRight:"10px solid transparent",borderTop:`12px solid ${T.cr}`}}/>
@@ -5305,7 +5312,7 @@ async function generarTarjetaProgreso({nombre, chartData, goalWeight, lang}){
   // ── Cabecera de marca ──
   x.textAlign="center";
   x.fillStyle="#c9a84c"; x.font=F(900,30);
-  x.fillText(encima()==="de"?"🌱 G B H   E R N Ä H R U N G":"🌱 G B H   N U T R I C I Ó N", W/2, 92);
+  x.fillText(`🌱 G B H   ${rotuloMarca()}`, W/2, 92);
   x.fillStyle="#fafdf6"; x.font=F(900,66);
   x.fillText(es?"MI PROGRESO":"MY PROGRESS", W/2, 178);
   x.fillStyle="rgba(250,253,246,0.75)"; x.font=F(700,32);
@@ -5421,7 +5428,7 @@ async function generarTarjetaHito({icono, cifra, etiqueta, sub, nombre, dorada, 
   // Marca
   x.textAlign="center";
   x.fillStyle="#c9a84c"; x.font=F(900,38);
-  x.fillText(encima()==="de"?"🌱 G B H   E R N Ä H R U N G":"🌱 G B H   N U T R I C I Ó N", W/2, 170);
+  x.fillText(`🌱 G B H   ${rotuloMarca()}`, W/2, 170);
   if(nombre){
     x.fillStyle="rgba(250,253,246,0.75)"; x.font=F(800,40);
     x.fillText(nombre, W/2, 246);
@@ -6453,6 +6460,8 @@ export function GBHApp(){
   useEffect(()=>alLlegarIngles(()=>setInglesListo(x=>x+1)),[]);
   useEffect(()=>{ if(lang==="en"&&!TRANS.en) cargarIngles().then(ok=>{ if(ok) setInglesListo(x=>x+1); }); },[lang]);
   const [muted,   setMuted]   = useState(()=>lsGet("gbh:mute",false));
+  const [globoBo, setGloboBo] = useState(()=>lsGet("gbh:globoBo",true)!==false);   // bocadillo de Bo en Inicio: se quita con su X
+  const ponGlobo = (v)=>{ setGloboBo(v); lsSet("gbh:globoBo",v); };
   const sfx = (name,...args) => { if(!muted){ SFX[name]?.(...args); if(HAPTIC_DE_SFX[name]) haptic(HAPTIC_DE_SFX[name]); } };
   // En iOS, la app ve el perfil por vistaTienda (el Estándar como gratis). setProfile sigue escribiendo
   // el estado de verdad; ningún camino escribe `plan` en la base salvo las degradaciones, que piden
@@ -8165,7 +8174,7 @@ export function GBHApp(){
         if(!todasRecetasRef.current) setBusqLoading(true);
         const qEn = lang==="en" ? texto.trim().replace(/[^\p{L}\d -]/gu,"") : "";
         // Cada palabra por separado: «lentil soup» encuentra «Soup of Lentils».
-        const palabras = qEn.split(/\s+/).map(w=>encima()==="de"?(w.length>4?w.replace(/(en|n|e|s)$/,""):w):w.length>3?w.replace(/(ies|s)$/,""):w).filter(w=>w.length>1).slice(0,5).map(w=>`nombre.ilike.*${w}*`).join(",");
+        const palabras = qEn.split(/\s+/).map(w=>encima()?recetasEncima().raizNombre(w):w.length>3?w.replace(/(ies|s)$/,""):w).filter(w=>w.length>1).slice(0,5).map(w=>`nombre.ilike.*${w}*`).join(",");
         const [todas, enIngles] = await Promise.all([cargarTodasRecetas(),
           !palabras ? null : sbReq("GET",`recipes_i18n?lang=eq.${encima()||"en"}&and=${encodeURIComponent(`(${palabras})`)}&select=clave&limit=1000`).catch(()=>null)]);
         if(seq !== busqSeqRef.current) return; // llegó tarde: descartar
@@ -10272,6 +10281,7 @@ export function GBHApp(){
       k === "gbh:lastEmail" ||
       k === "gbh:userPhoto" ||
       k === "gbh:mute" ||
+      k === "gbh:globoBo" ||
       k === "gbh:lang" ||
       k === "gbh:idioma" ||
       k.startsWith("gbh:tlog:") ||
@@ -11954,11 +11964,11 @@ export function GBHApp(){
           <div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:14,paddingTop:4,paddingBottom:18}}>
 
             {/* Fila: el bocadillo de Bo (6-oct-2026: la diana y el sonido ya no van a los lados) */}
-            <div style={{display:"flex",alignItems:"center",width:"100%",gap:8,paddingLeft:4,paddingRight:4}}>
+            {globoBo&&<div style={{display:"flex",alignItems:"center",width:"100%",gap:8,paddingLeft:4,paddingRight:4}}>
 
               {/* Bocadillo centrado */}
               <div style={{flex:1,display:"flex",justifyContent:"center"}}>
-                <Bubble msg={(()=>{
+                <Bubble onQuitar={()=>{ sfx("tap"); ponGlobo(false); }} txQuitar={lang==='en'?"Hide Bo's messages":'Quitar los mensajes de Bo'} msg={(()=>{
                   const base = getBubbleMsg(profile?.name||"",streak,expr,lang);
                   const pj = PERSONALIDADES.find(q=>q.id===boPersonalidad);
                   const cs = (pj && pj.coletillas) || [];
@@ -11970,9 +11980,7 @@ export function GBHApp(){
                     ?(lang==='en'?'💬 Shall I help you find something? Tap me':'💬 ¿Te ayudo a encontrar algo? Tócame')
                     :(lang==='en'?'💬 Ask me':'💬 Pregúntame')):null}/>
               </div>
-
-              
-            </div>
+            </div>}
 
             {/* 🐑 Bo — la mascota personalizable sustituye al avatar genérico */}
             <style>{`
@@ -13139,7 +13147,7 @@ export function GBHApp(){
           onCerrar={()=>setBoInicio(false)}/>}
         {tab==="tu"&&<TuTab profile={profile} lang={lang} sfx={sfx} T={T} lv={lv} xp={xp} streak={streak} badges={badges.length} userPhoto={userPhoto}
           onPerfil={()=>setShowPhotoPicker(true)} avisosOn={avisosOn} onAvisos={()=>setShowAvisos(true)}
-          muted={muted} onMute={()=>{ const nm=!muted; setMuted(nm); lsSet("gbh:mute",nm); if(!nm) SFX.tap(); }} switchLang={switchLang}/>}
+          muted={muted} onMute={()=>{ const nm=!muted; setMuted(nm); lsSet("gbh:mute",nm); if(!nm) SFX.tap(); }} globoBo={globoBo} onGlobo={()=>ponGlobo(!globoBo)} switchLang={switchLang}/>}
         {tab==="afiliados"&&esDuenoGym&&<React.Suspense fallback={<div style={{minHeight:240}}/>}><Afiliados panel={panelGym} lang={lang} T={T} sfx={sfx}/></React.Suspense>}
       </LimiteSeccion>
       </div>
@@ -13437,7 +13445,7 @@ function SelectorProgreso({vista,setVista,lang,T}){
     </div>
   );
 }
-function TuTab({profile,lang,sfx,T,lv,xp,streak,badges,userPhoto,onPerfil,avisosOn,onAvisos,muted,onMute,switchLang}){
+function TuTab({profile,lang,sfx,T,lv,xp,streak,badges,userPhoto,onPerfil,avisosOn,onAvisos,muted,onMute,globoBo,onGlobo,switchLang}){
   const EN=lang==='en';
   const fila=(icono,titulo,sub,onClick,derecha)=>(
     <button onClick={()=>{ sfx&&sfx("tap"); onClick&&onClick(); }} style={{width:"100%",boxSizing:"border-box",display:"flex",alignItems:"center",gap:12,background:T.bgWood,border:`2px solid ${T.bW}`,borderRadius:16,padding:"12px 14px",marginBottom:8,textAlign:"left",cursor:"pointer",boxShadow:"0 3px 0 rgba(0,0,0,0.35)",fontFamily:"inherit"}}>
@@ -13467,7 +13475,14 @@ function TuTab({profile,lang,sfx,T,lv,xp,streak,badges,userPhoto,onPerfil,avisos
       {seccion(EN?'Settings':'Ajustes')}
       {avisosOn&&fila("🔔",EN?'Notifications':'Avisos',EN?'Meals, water and weigh-in':'Comidas, agua y pesaje',onAvisos)}
       {fila(muted?"🔇":"🔊",EN?'Sounds':'Sonidos',muted?(EN?'Off · tap to turn on':'Apagados · toca para encender'):(EN?'On · tap to mute':'Encendidos · toca para silenciar'),onMute,muted?"○":"●")}
-      {fila("🌐",EN?'Language':'Idioma',encima()?'English · tap for Spanish':EN?'English · tap for German':'Español · toca para inglés',()=>elegirIdioma(encima()?'es':EN?'de':'en',switchLang),encima()?"DE":EN?"EN":"ES")}
+      {fila("💬",EN?"Bo's messages":'Mensajes de Bo',globoBo?(EN?'Shown on Home · tap to hide':'Se ven en Inicio · toca para quitarlos'):(EN?'Hidden · tap to show them':'Quitados · toca para verlos'),onGlobo,globoBo?"●":"○")}
+      <div style={{display:"flex",alignItems:"center",flexWrap:"wrap",gap:10,background:T.bgWood,border:`2px solid ${T.bW}`,borderRadius:16,padding:"10px 14px",marginBottom:8,boxShadow:"0 3px 0 rgba(0,0,0,0.35)"}}>
+        <span style={{fontSize:22,lineHeight:1}}>🌐</span>
+        <span style={{flex:1,minWidth:70,fontSize:14,fontWeight:900,color:T.t1,fontFamily:"'Nunito',sans-serif"}}>{EN?'Language':'Idioma'}</span>
+        <span style={{display:"flex",gap:6}}>{BANDERAS.map(({code,flag,nombre})=>(
+          <button key={code} aria-label={nombre} aria-pressed={idiomaApp()===code} onClick={()=>{ sfx&&sfx("tap"); elegirIdioma(code,switchLang); }}
+            style={{fontSize:20,lineHeight:1,background:idiomaApp()===code?alpha(T.g1,0.2):"rgba(255,255,255,0.06)",border:`2px solid ${idiomaApp()===code?T.g1:"rgba(255,255,255,0.1)"}`,borderRadius:10,padding:"6px 8px",cursor:"pointer"}}>{flag}</button>))}</span>
+      </div>
       {fila("🔐",EN?'PIN and account':'PIN y cuenta',EN?'Change PIN, edit your data, delete account':'Cambiar el PIN, editar tus datos, borrar la cuenta',onPerfil)}
     </div>
   );
@@ -14571,9 +14586,9 @@ export function PlanConfig({profile,lang,config,setConfig,sfx,showT,onClose,onGe
     {v:'Todo igual (LMXJVSD)',      ic:'🍲', n:1, label:lang==='en'?'1 menu':'1 menú',
      sub:lang==='en'?'Cook once, eat all week':'Cocinas 1 vez · misma comida toda la semana'},
     {v:'3+2+2 (LXV/MJ/SD)',         ic:'🍱', n:3, label:lang==='en'?'3 menus':'3 menús',
-     sub:lang==='en'?'L-W-F / T-Th / Sa-Su':'LXV · MJ · SD (cocinas 3 veces)'},
+     sub:lang==='en'?'M-W-F · T-Th · Sa-Su':'LXV · MJ · SD (cocinas 3 veces)'},
     {v:'Estándar (LJ/MS/XV/D)',     ic:'⭐', n:4, label:lang==='en'?'4 menus':'4 menús',
-     sub:(lang==='en'?'Recommended · ':'Recomendado · ')+'LJ · MS · XV · D'},
+     sub:lang==='en'?'Recommended · M-Th · T-Sa · W-F · Su':'Recomendado · LJ · MS · XV · D'},
     {v:'Alta repetición (LM/XJ/VS/D)',ic:'📦', n:4, label:lang==='en'?'4 in a row':'4 seguidos',
      sub:lang==='en'?'Mon-Tue / Wed-Thu / Fri-Sat / Sun':'LM · XJ · VS · D (2 días seguidos)'},
   ];

@@ -19,7 +19,9 @@ export default {
     o: "oder", y: "und", de: "", para: "für", veces: "Mal", vez: "Mal" },
   alGusto: "nach Geschmack", manojoOBote: "Bund oder getrocknet im Glas", ud1: "1 St.",
   DIAS: ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"], cortos: 2,
-  plural: /(en|er|e|n|s)$/,
+  compuestas: true,   // «Kichererbsenmehl»: se busca también en mitad de palabra
+  raiz: (w) => (w.length > 4 ? w.replace(/(en|er|e|n|s)$/, "") : w),
+  raizNombre: (w) => (w.length > 4 ? w.replace(/(en|n|e|s)$/, "") : w),
   // Donde la misma palabra inglesa pide otra alemana en la lista de la compra
   ALIMENTOS: { Oats: "Haferflocken", Rabbit: "Kaninchen" },
 };
