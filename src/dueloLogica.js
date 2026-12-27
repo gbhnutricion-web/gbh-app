@@ -22,7 +22,7 @@ export const heroe = (id) => HEROES.find(h => h.id === id) || HEROES[0];
 //    `dice`: cómo lo cuenta el propio héroe en el selector. Su icono es /duelo/poder-<id>.webp.
 //    `pasivo`: sin botón, salta solo cada `espera` segundos (o rige siempre, si no tiene `usa`).
 export const PODERES = {
-  enredaderas: { dice: "¡Que despierte la huerta! Mis enredaderas crecen en cuatro direcciones y ahí se quedan. Si mi rival las pisa, se pincha y va más lento, aunque las rompe al pasar. A mí no me hacen nada.",
+  enredaderas: { dice: "¡Que despierte la huerta! Mis enredaderas crecen en cuatro direcciones y ahí se quedan. Si mi rival las pisa, se pincha y va más lento, aunque las rompe al pasar. A mí no me hacen nada. El agua no puede con ellas; el fuego, sí.",
     nombre: "Enredaderas", icono: "🌿", espera: 10, usa(p, yo) { cruz(p, yo, "zarza"); } },
   chicle: { dice: "Dos charcos de chicle, cortesía de la casa. A mi rival lo pegan al suelo y le hacen daño. A mí me ponen a disparar a tope, y sin empacho.",
     nombre: "Chicle", icono: "🫠", espera: 8,
@@ -34,9 +34,9 @@ export const PODERES = {
   multiverso: { dice: "Me traigo a otra yo de un universo vecino. Dispara conmigo unos segundos y, mientras mi rival duda, se lleva los golpes que eran para mí.",
     nombre: "Multiverso", icono: "👯", espera: 13,
     usa(p, yo) { const s = yo.x > ANCHO / 2 ? -1 : 1; p.copias.push({ ...lado(yo.lado, yo.h, yo.y), x: yo.x + s * 70, mira: yo.mira, vida: COPIA.vida, t: COPIA.dura, tiro: .4, copia: true, ir: null, fallo: 0, piensa: 0 }); } },
-  submarino: { dice: "Tomo aire un segundo, apunto y suelto una ola larga y estrecha que cruza el campo. Hace mucho daño, retrasa la habilidad de mi rival y limpia la lava y las enredaderas que pille por delante.",
+  submarino: { dice: "Tomo aire un segundo, apunto y suelto una ola larga y estrecha que cruza el campo. Hace mucho daño, retrasa la habilidad de mi rival y apaga la lava que pille por delante. Con las enredaderas no puede.",
     nombre: "Viaje submarino", icono: "🌊", espera: 11.5, usa(p, yo) { p.rayos.push({ cono: true, lado: yo.lado, x: yo.x, y: yo.y, a: yo.mira, i: 0, carga: CONO.avisa, t: CONO.dura, dio: [] }); } },
-  llamas: { dice: "¡Arrodillaos! Lanzo fuego en cuatro direcciones y la lava se queda en el suelo. A mi rival lo quema, aunque la apaga al pasar. A mí, pisarla me cura.",
+  llamas: { dice: "¡Arrodillaos! Lanzo fuego en cuatro direcciones y la lava se queda en el suelo: a mi rival lo quema cada vez que la pisa y a mí me cura. Además, arrasa las enredaderas. Solo la ola de Marea la apaga.",
     nombre: "Columna de llamas", icono: "🔥", espera: 10, usa(p, yo) { cruz(p, yo, "lava"); } },
   nevada: { dice: "Invoco a dos muñecos de nieve que persiguen a mi rival y lo hielan al tocarlo. Se van derritiendo, así que cuanto antes lleguen, más hielan.",
     nombre: "Nevada", icono: "⛄", espera: 9,
@@ -68,10 +68,11 @@ export const PODERES = {
 };
 
 export const PIE = 26, ZONA = { rx: 42, ry: 30, aviso: .8, dura: 4.2, freno: .5, dano: 2, cada: 1 }, CHICLE = { dura: 6, dano: 2 }, MAGMA = { max: 3, dano: 1, abre: .3 },
-  // Rastros: las crucetas se quedan en el suelo toda la partida, en tramos sueltos. El enemigo rompe los que pisa; al dueño no le hacen nada malo.
+  // Rastros: las crucetas se quedan en el suelo toda la partida, en tramos sueltos. Al dueño no le hacen nada malo.
+  // Piedra, papel, tijera: la lava no se rompe al pisarla y quema las enredaderas; el cono de Marea apaga la lava, pero no puede con las enredaderas.
   // `dano` = el golpe al lanzarla. Lava: quien la pisa arde `resto` segundos más, a 1 cada `cada`; su dueño se cura 1 cada `sana`.
   // Enredadera: pincha `pincha` como mucho cada `cada` y frena `pega` segundos
-  LAVA = { dano: 5, cada: .9, resto: 1.5, sana: 2.4 }, ZARZA = { dano: 5, pincha: 2.25, cada: .5, pega: .6 }, TRAMO = { paso: 18, junta: 13, pie: 21 }, BROTE = { max: 3, cura: 12 }, COPIA = { vida: 14, dura: 4.5 }, CAOS = { max: 10, gracia: .5 }, BURBUJA = { aguanta: 8, adelanta: 3 }, RAYO = { carga: .35, dura: .4, ancho: 14, roba: 2.5 },
+  LAVA = { dano: 5, cada: 1.1, resto: .8, sana: 3 }, ZARZA = { dano: 5, pincha: 2.4, cada: .5, pega: .6 }, TRAMO = { paso: 18, junta: 13, pie: 21, quema: 24 }, BROTE = { max: 3, cura: 12 }, COPIA = { vida: 14, dura: 4.5 }, CAOS = { max: 10, gracia: .5 }, BURBUJA = { aguanta: 8, adelanta: 3 }, RAYO = { carga: .35, dura: .4, ancho: 14, roba: 2.5 },
   // Viaje submarino: un cono estrecho y larguísimo. Avisa `avisa` segundos siguiendo al enemigo y los últimos `fija` ya no se mueve
   CONO = { sale: 60, avisa: 1, fija: .45, dura: .45, base: 13, abre: .09, dano: 14 },
   // Escarcha: cada disparo que hiere sube un nivel y frena `freno` más (andar y disparar). Con `max` en `plazo` segundos
@@ -88,6 +89,9 @@ function deja(p, r) {
   const [a, c] = pies(p), s = Math.round(Math.sin(r.a)), k = Math.round(Math.cos(r.a));
   const pon = (x, y) => {
     if (x < 6 || x > ANCHO - 6 || y < p.arriba + 8 || y > p.abajo - 8) return false;
+    // El fuego quema las enredaderas enemigas que pilla; ellas no brotan sobre la lava
+    const cerca = p.rastros.filter(t => t.lado !== r.lado && !t.x0 && t.tipo !== r.tipo && Math.hypot(t.x - x, t.y - y) < TRAMO.quema);
+    if (r.tipo === "lava") cerca.forEach(t => { t.x0 = 1; p.ev.push({ k: "rompe", tipo: t.tipo, x: t.x, y: t.y }); }); else if (cerca.length) return true;
     if (!p.rastros.some(t => t.lado === r.lado && Math.hypot(t.x - x, t.y - y) < TRAMO.junta)) p.rastros.push({ lado: r.lado, tipo: r.tipo, x, y, py: Math.max(a, Math.min(c, y)), a: r.a, g: p.azar() });
     return true;
   };
@@ -224,7 +228,7 @@ export function paso(p, h, obj) {
   }
   for (const j of p.j) {
     let roto = null, mia = false;
-    for (const t of p.rastros) { if (t.x0 || !pisa(t, j)) continue; if (t.lado === j.lado) { mia = mia || t.tipo === "lava"; continue; } t.x0 = 1; roto = t; if (t.tipo === "lava") j.arde = LAVA.resto; else j.zarza = ZARZA.pega; }
+    for (const t of p.rastros) { if (t.x0 || !pisa(t, j)) continue; if (t.lado === j.lado) { mia = mia || t.tipo === "lava"; continue; } if (t.tipo === "lava") { j.arde = LAVA.resto; continue; } t.x0 = 1; roto = t; j.zarza = ZARZA.pega; }
     if (roto) { p.rv++; p.ev.push({ k: "rompe", tipo: roto.tipo, x: roto.x, y: roto.y }); }
     if (mia && j.vida < VIDA) { if ((j.sana += h) >= LAVA.sana) { j.sana = 0; cura(p, j, 1, j.x, j.y); } }
     j.pincho -= h; if (j.zarza <= 0) continue;
@@ -283,10 +287,10 @@ export function paso(p, h, obj) {
   if (!r.vida || !y.vida || p.t >= R.limite) p.fin = { gana: y.vida > r.vida, empate: y.vida === r.vida };
 }
 
-// La ola de Marea se lleva por delante los rastros del enemigo, conforme avanza
+// La ola de Marea apaga la lava del enemigo (con las enredaderas no puede), conforme avanza
 function barre(p, r) {
   const l = CONO.sale + 760 * Math.min(1, (1 - r.t / CONO.dura) / .3); let u = null;
-  for (const t of p.rastros) if (t.lado !== r.lado && !t.x0 && alcanza(r, t.x, t.y, 6) && Math.hypot(t.x - r.x, t.y - r.y) < l) { t.x0 = 1; u = t; }
+  for (const t of p.rastros) if (t.tipo === "lava" && t.lado !== r.lado && !t.x0 && alcanza(r, t.x, t.y, 6) && Math.hypot(t.x - r.x, t.y - r.y) < l) { t.x0 = 1; u = t; }
   if (u) { p.rv++; p.ev.push({ k: "rompe", tipo: u.tipo, x: u.x, y: u.y }); }
 }
 
