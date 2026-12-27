@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { LEMA_EN, marca } from "./marca.js";
-import { BANDERAS, cadena, elegirIdioma, encima, idiomaApp, inicialesDias, regional } from "./i18n/capa.js"; // alemán encima del inglés (27-dic-2026)
+import { BANDERAS, cadena, elegirIdioma, encima, idiomaApp, inicialesDias, recetasEncima, regional, rotuloMarca } from "./i18n/capa.js"; // alemán y francés encima del inglés (27-dic-2026)
 import { boLienzo, urlBo, pngBo } from "./boImagen.js";                                  // Bo dibujado una vez: rankings y juegos
 // Medidas corporales (silueta por zonas, perímetros y pliegues): módulo aparte,
 // recibe sbReq/T/Card por props para que este fichero solo cambie en 3 sitios.
@@ -1548,7 +1548,7 @@ const WLABELS=["L","M","X","J","V","S","D"];
 export const lsGet=(k,f)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):f;}catch{return f;}};
 export const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch{}};
 
-// ?lang=es|en|de en la URL (el alemán lo pone i18n/capa.js) fija el idioma al arrancar (el CV enlaza ?lang=en).
+// ?lang=es|en|de|fr en la URL (alemán y francés los pone i18n/capa.js) fija el idioma al arrancar (el CV enlaza ?lang=en).
 // Corre a nivel de módulo, ANTES de cualquier lsGet("gbh:lang"): el parámetro
 // GANA a localStorage y se guarda ahí para persistir en visitas posteriores.
 try{
@@ -5274,7 +5274,7 @@ async function generarTarjetaProgreso({nombre, chartData, goalWeight, lang}){
   // ── Cabecera de marca ──
   x.textAlign="center";
   x.fillStyle="#c9a84c"; x.font=F(900,30);
-  x.fillText(encima()==="de"?"🌱 G B H   E R N Ä H R U N G":"🌱 G B H   N U T R I C I Ó N", W/2, 92);
+  x.fillText(`🌱 G B H   ${rotuloMarca()}`, W/2, 92);
   x.fillStyle="#fafdf6"; x.font=F(900,66);
   x.fillText(es?"MI PROGRESO":"MY PROGRESS", W/2, 178);
   x.fillStyle="rgba(250,253,246,0.75)"; x.font=F(700,32);
@@ -5390,7 +5390,7 @@ async function generarTarjetaHito({icono, cifra, etiqueta, sub, nombre, dorada, 
   // Marca
   x.textAlign="center";
   x.fillStyle="#c9a84c"; x.font=F(900,38);
-  x.fillText(encima()==="de"?"🌱 G B H   E R N Ä H R U N G":"🌱 G B H   N U T R I C I Ó N", W/2, 170);
+  x.fillText(`🌱 G B H   ${rotuloMarca()}`, W/2, 170);
   if(nombre){
     x.fillStyle="rgba(250,253,246,0.75)"; x.font=F(800,40);
     x.fillText(nombre, W/2, 246);
@@ -8134,7 +8134,7 @@ export function GBHApp(){
         if(!todasRecetasRef.current) setBusqLoading(true);
         const qEn = lang==="en" ? texto.trim().replace(/[^\p{L}\d -]/gu,"") : "";
         // Cada palabra por separado: «lentil soup» encuentra «Soup of Lentils».
-        const palabras = qEn.split(/\s+/).map(w=>encima()==="de"?(w.length>4?w.replace(/(en|n|e|s)$/,""):w):w.length>3?w.replace(/(ies|s)$/,""):w).filter(w=>w.length>1).slice(0,5).map(w=>`nombre.ilike.*${w}*`).join(",");
+        const palabras = qEn.split(/\s+/).map(w=>encima()?recetasEncima().raizNombre(w):w.length>3?w.replace(/(ies|s)$/,""):w).filter(w=>w.length>1).slice(0,5).map(w=>`nombre.ilike.*${w}*`).join(",");
         const [todas, enIngles] = await Promise.all([cargarTodasRecetas(),
           !palabras ? null : sbReq("GET",`recipes_i18n?lang=eq.${encima()||"en"}&and=${encodeURIComponent(`(${palabras})`)}&select=clave&limit=1000`).catch(()=>null)]);
         if(seq !== busqSeqRef.current) return; // llegó tarde: descartar
@@ -13436,7 +13436,13 @@ function TuTab({profile,lang,sfx,T,lv,xp,streak,badges,userPhoto,onPerfil,avisos
       {seccion(EN?'Settings':'Ajustes')}
       {avisosOn&&fila("🔔",EN?'Notifications':'Avisos',EN?'Meals, water and weigh-in':'Comidas, agua y pesaje',onAvisos)}
       {fila(muted?"🔇":"🔊",EN?'Sounds':'Sonidos',muted?(EN?'Off · tap to turn on':'Apagados · toca para encender'):(EN?'On · tap to mute':'Encendidos · toca para silenciar'),onMute,muted?"○":"●")}
-      {fila("🌐",EN?'Language':'Idioma',encima()?'English · tap for Spanish':EN?'English · tap for German':'Español · toca para inglés',()=>elegirIdioma(encima()?'es':EN?'de':'en',switchLang),encima()?"DE":EN?"EN":"ES")}
+      <div style={{display:"flex",alignItems:"center",flexWrap:"wrap",gap:10,background:T.bgWood,border:`2px solid ${T.bW}`,borderRadius:16,padding:"10px 14px",marginBottom:8,boxShadow:"0 3px 0 rgba(0,0,0,0.35)"}}>
+        <span style={{fontSize:22,lineHeight:1}}>🌐</span>
+        <span style={{flex:1,minWidth:70,fontSize:14,fontWeight:900,color:T.t1,fontFamily:"'Nunito',sans-serif"}}>{EN?'Language':'Idioma'}</span>
+        <span style={{display:"flex",gap:6}}>{BANDERAS.map(({code,flag,nombre})=>(
+          <button key={code} aria-label={nombre} aria-pressed={idiomaApp()===code} onClick={()=>{ sfx&&sfx("tap"); elegirIdioma(code,switchLang); }}
+            style={{fontSize:20,lineHeight:1,background:idiomaApp()===code?alpha(T.g1,0.2):"rgba(255,255,255,0.06)",border:`2px solid ${idiomaApp()===code?T.g1:"rgba(255,255,255,0.1)"}`,borderRadius:10,padding:"6px 8px",cursor:"pointer"}}>{flag}</button>))}</span>
+      </div>
       {fila("🔐",EN?'PIN and account':'PIN y cuenta',EN?'Change PIN, edit your data, delete account':'Cambiar el PIN, editar tus datos, borrar la cuenta',onPerfil)}
     </div>
   );
@@ -14540,9 +14546,9 @@ export function PlanConfig({profile,lang,config,setConfig,sfx,showT,onClose,onGe
     {v:'Todo igual (LMXJVSD)',      ic:'🍲', n:1, label:lang==='en'?'1 menu':'1 menú',
      sub:lang==='en'?'Cook once, eat all week':'Cocinas 1 vez · misma comida toda la semana'},
     {v:'3+2+2 (LXV/MJ/SD)',         ic:'🍱', n:3, label:lang==='en'?'3 menus':'3 menús',
-     sub:lang==='en'?'L-W-F / T-Th / Sa-Su':'LXV · MJ · SD (cocinas 3 veces)'},
+     sub:lang==='en'?'M-W-F · T-Th · Sa-Su':'LXV · MJ · SD (cocinas 3 veces)'},
     {v:'Estándar (LJ/MS/XV/D)',     ic:'⭐', n:4, label:lang==='en'?'4 menus':'4 menús',
-     sub:(lang==='en'?'Recommended · ':'Recomendado · ')+'LJ · MS · XV · D'},
+     sub:lang==='en'?'Recommended · M-Th · T-Sa · W-F · Su':'Recomendado · LJ · MS · XV · D'},
     {v:'Alta repetición (LM/XJ/VS/D)',ic:'📦', n:4, label:lang==='en'?'4 in a row':'4 seguidos',
      sub:lang==='en'?'Mon-Tue / Wed-Thu / Fri-Sat / Sun':'LM · XJ · VS · D (2 días seguidos)'},
   ];

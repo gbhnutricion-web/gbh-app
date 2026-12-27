@@ -15,8 +15,8 @@ html,body{margin:0;background:#0b1a12}
 .gy .w{max-width:680px;margin:0 auto}
 .gy header{background:#0f4a2a;color:#fff;padding:22px 20px 44px}
 .gy .marca{display:flex;align-items:center;gap:12px;font-weight:600}
-.gy .idiomas{margin-left:auto;display:flex;gap:8px}
-.gy .idioma{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border:1.5px solid #7fe89c;border-radius:10px;background:none;color:#e8faf0;cursor:pointer}
+.gy .idiomas{margin-left:auto;display:flex;gap:6px}
+.gy .idioma{font:inherit;font-size:15px;min-height:44px;min-width:44px;padding:8px 8px;border:1.5px solid #7fe89c;border-radius:10px;background:none;color:#e8faf0;cursor:pointer}
 .gy .idioma:focus-visible{outline:3px solid #e0bd55;outline-offset:2px}
 .gy .marca .lema{display:block;font-size:13px;font-weight:500;line-height:1.3;opacity:.8}
 .gy .marca img{width:48px;height:48px;border-radius:12px}
@@ -87,7 +87,7 @@ function useIdioma() {
 function BotonIdioma({ en, setLang }) {
   const ya = idiomaApp() === "es" && en ? "en" : idiomaApp();   // la primera visita aún no ha guardado nada
   return <span className="idiomas">{BANDERAS.filter((b) => b.code !== ya).map((b) =>
-    <button key={b.code} type="button" className="idioma" lang={b.code} translate="no" onClick={() => elegirIdioma(b.code, setLang)}>{b.nombre}</button>)}</span>;
+    <button key={b.code} type="button" className="idioma" lang={b.code} translate="no" aria-label={b.nombre} title={b.nombre} onClick={() => elegirIdioma(b.code, setLang)}>{b.code.toUpperCase()}</button>)}</span>;
 }
 
 // El día de un socio, para tocarlo aquí mismo: se entiende la app en diez segundos y sin crear cuenta.

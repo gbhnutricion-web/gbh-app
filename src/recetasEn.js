@@ -4,7 +4,7 @@
 //   Tablas: recipes_i18n e ingredientes_i18n (RPC recetario_i18n). Las genera y las sube
 //   «04. Recetario/ingles/sube.py» en el Drive de GBH. La clave de un ingrediente es su texto con cada
 //   número cambiado por «#», así que vale para cualquier ración.
-import { cadena, recetasEncima } from "./i18n/capa.js";   // alemán: las mismas tablas en i18n/recetasDe.js
+import { cadena, recetasEncima } from "./i18n/capa.js";   // alemán y francés: las mismas tablas en i18n/recetasDe.js y recetasFr.js
 let LS = "gbh:i18n:en:v1", X = null;
 const DIAS = 14, TOPE = 600000;
 let activo = false, rpc = null, medidas = null, tabla = null, temporizador = null, enCurso = false, pausaHasta = 0;
@@ -14,7 +14,7 @@ const oyentes = new Set();
 
 const norm = (s) => String(s || "").replace(/\s+/g, " ").trim();
 const sinTildes = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-export const claveNombre = (s) => sinTildes(norm(s)).toLowerCase();
+export const claveNombre = (s) => sinTildes(norm(s)).toLowerCase().replace(/œ/g, "oe");   // «boeuf» encuentra «bœuf»
 const NUM = "(?:\\d+(?:[.,]\\d+)?(?:\\s*/\\s*\\d+)?|[¼½¾⅓⅔⅛⅜⅝⅞])";
 const NUMS = new RegExp(`${NUM}(?:\\s*${NUM})*`, "g");
 export const claveIng = (s) => norm(s).replace(NUMS, "#").toLowerCase();
@@ -176,11 +176,11 @@ export const artEn = (nombre) => {
 export const medidaEn = (u) => (activo && medidas && medidas[u]) || u;
 /** Para buscar en inglés: «spinach» → términos españoles con los que ya sabe buscar el recetario. */
 export const terminosEs = (q) => {
-  const n = claveNombre(q), b = X ? (n.length > 4 ? n.replace(X.plural, "") : n) : n.replace(/(ies|es|s)$/, "");
+  const n = claveNombre(q), b = X ? X.raiz(n) : n.replace(/(ies|es|s)$/, "");
   // En alemán las palabras se componen («Kichererbsenmehl»), y las cortas van enteras: «Eier» también encuentra «Ei», y «Reis» no se queda en «rei».
-  const corta = X && ` ${n.replace(/er$/, "")} `;
-  if (!activo || !tabla || b.length < (X ? 2 : 3)) return [];
-  return Object.entries(tabla).filter(([, en]) => (X ? (b.length > 2 && claveNombre(en).includes(b)) || ` ${claveNombre(en)} `.includes(corta) : (" " + claveNombre(en)).includes(" " + b))).map(([es]) => claveNombre(es));
+  const corta = X && X.compuestas && ` ${n.replace(/er$/, "")} `;
+  if (!activo || !tabla || b.length < (corta ? 2 : 3)) return [];
+  return Object.entries(tabla).filter(([, en]) => (corta ? (b.length > 2 && claveNombre(en).includes(b)) || ` ${claveNombre(en)} `.includes(corta) : (" " + claveNombre(en)).includes(" " + b))).map(([es]) => claveNombre(es));
 };
 // Dia de la semana (1 = lunes) para pintar; los datos siguen en espanol.
 const DIAS_EN = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];

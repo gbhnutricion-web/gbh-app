@@ -1,11 +1,19 @@
-// Tercer idioma (27-dic-2026). La app solo sabe español e inglés; el alemán se pone ENCIMA: gbh:lang sigue
-// valiendo "en" y gbh:idioma="de" hace que cada texto inglés se cambie por el alemán justo al pintarlo.
+// Más idiomas (27-dic-2026). La app solo sabe español e inglés; el alemán y el francés se ponen ENCIMA: gbh:lang
+// sigue valiendo "en" y gbh:idioma="de" o "fr" hace que cada texto inglés se cambie por el suyo justo al pintarlo.
 //   · JSX: src/i18n/jsx-runtime.js pasa los hijos y los atributos visibles por aquí.
-//   · Lienzo, avisos del sistema, compartir y título: se parchean abajo, y solo con el alemán activo.
-//   · Diccionario inglés → alemán: src/i18n/de.js. Lo que no esté en él se queda en inglés.
-// Sin alemán no se descarga nada ni se toca nada. Otro idioma = otro diccionario y otra línea en IDIOMAS.
+//   · Lienzo, avisos del sistema, compartir y título: se parchean abajo, y solo con un idioma encima.
+//   · Diccionarios desde el inglés: src/i18n/de.js y fr.js. Lo que no esté en él se queda en inglés.
+// En español o inglés no se descarga nada ni se toca nada. Otro idioma = sus dos ficheros y una línea en IDIOMAS, AJUSTES y BANDERAS.
 const CLAVE = "gbh:idioma";
-const IDIOMAS = { de: () => Promise.all([import("./de.js"), import("./recetasDe.js")]) };
+const IDIOMAS = {
+  de: () => Promise.all([import("./de.js"), import("./recetasDe.js")]),
+  fr: () => Promise.all([import("./fr.js"), import("./recetasFr.js")]),
+};
+// dias: iniciales de lunes a domingo · miles: separador de millares (el decimal es la coma en los dos)
+const AJUSTES = {
+  de: { regional: "de-DE", dias: ["M", "D", "M", "D", "F", "S", "S"], miles: ".", rotulo: "E R N Ä H R U N G" },
+  fr: { regional: "fr-FR", dias: ["L", "M", "M", "J", "V", "S", "D"], miles: "\u00a0", rotulo: "N U T R I T I O N" },
+};
 const leer = (k) => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } };
 const poner = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* privado */ } };
 
@@ -22,7 +30,7 @@ try {
 } catch { /* sin ventana */ }
 
 let dic = null, extra = null, patrones = [], memo = new Map();
-/** Idioma pedido: "es", "en" o "de". */
+/** Idioma pedido: "es", "en", "de" o "fr". */
 export const idiomaApp = () => {
   if (leer("gbh:lang") !== "en") return "es";
   const x = leer(CLAVE);
@@ -31,15 +39,18 @@ export const idiomaApp = () => {
 /** Idioma puesto encima del inglés y ya cargado, o "" si no hay. */
 export const encima = () => (dic ? idiomaApp0 : "");
 let idiomaApp0 = "";
-/** Textos de recetas y compra del idioma de encima (recetasDe.js), o null. */
+/** Textos de recetas y compra del idioma de encima (recetasDe.js, recetasFr.js), o null. */
 export const recetasEncima = () => extra;
 /** Iniciales de lunes a domingo: una letra suelta no se puede traducir por diccionario. */
-export const inicialesDias = (l) => (dic ? ["M", "D", "M", "D", "F", "S", "S"] : l);
+export const inicialesDias = (l) => (dic ? AJUSTES[idiomaApp0].dias : l);
 /** Configuración regional para fechas y números. */
-export const regional = (en) => (en ? (dic ? "de-DE" : "en-GB") : "es-ES");
+export const regional = (en) => (en ? (dic ? AJUSTES[idiomaApp0].regional : "en-GB") : "es-ES");
 
-/** Los tres botones de bandera. Al entrar o salir del alemán se recarga: hay textos ya calculados. */
-export const BANDERAS = [{ code: "es", flag: "🇪🇸", nombre: "Español" }, { code: "en", flag: "🇬🇧", nombre: "English" }, { code: "de", flag: "🇩🇪", nombre: "Deutsch" }];
+/** El apellido de la marca, espaciado, para las tarjetas dibujadas en lienzo. */
+export const rotuloMarca = () => (dic ? AJUSTES[idiomaApp0].rotulo : "N U T R I C I Ó N");
+
+/** Los botones de bandera. Al entrar o salir de un idioma de encima se recarga: hay textos ya calculados. */
+export const BANDERAS = [{ code: "es", flag: "🇪🇸", nombre: "Español" }, { code: "en", flag: "🇬🇧", nombre: "English" }, { code: "de", flag: "🇩🇪", nombre: "Deutsch" }, { code: "fr", flag: "🇫🇷", nombre: "Français" }];
 export const elegirIdioma = (code, sinRecargar) => {
   const antes = idiomaApp();
   if (code === antes) return;
@@ -75,9 +86,9 @@ export const activar = (cod, d, e) => {
 
 // ── Cadenas ──────────────────────────────────────────────────────────────────
 const numeros = (s) => (/\d[.,]\d|€\d/.test(s) ? s
-  .replace(/(^|[^\w.,:/])([1-9]\d{0,2}(?:,\d{3})+)(\.\d+)?(?![\w/]|[.,]\d)/g, (_, x, a, b) => x + a.replace(/,/g, ".") + (b ? "," + b.slice(1) : ""))
+  .replace(/(^|[^\w.,:/])([1-9]\d{0,2}(?:,\d{3})+)(\.\d+)?(?![\w/]|[.,]\d)/g, (_, x, a, b) => x + a.replace(/,/g, AJUSTES[idiomaApp0].miles) + (b ? "," + b.slice(1) : ""))
   .replace(/(^|[^\w.,:/])(\d+)\.(\d{1,2})(?![\d/]|\.\d)/g, "$1$2,$3")
-  .replace(/€\s?(\d[\d.,]*\d|\d)/g, "$1 €") : s);
+  .replace(/€\s?(\d[\d.,]*\d|\d)/g, "$1\u00a0€") : s);
 const exacta = (s) => (Object.prototype.hasOwnProperty.call(dic, s) ? dic[s] : undefined);
 const patron = (s) => {
   for (const p of patrones) {
@@ -104,7 +115,7 @@ const buscar = (s) => {
     if (t.length > 1) { const u = t.map((x, i) => (i % 2 ? x : cadena(x))); if (u.some((x, i) => x !== t[i])) return u.join(""); }
   }
 };
-/** Un texto suelto: alemán si lo hay; si no, tal cual (con los números a la alemana). */
+/** Un texto suelto: traducido si lo hay; si no, tal cual (con los números a la manera del idioma). */
 export const cadena = (s) => {
   if (!dic || typeof s !== "string" || !/[A-Za-z\d]/.test(s)) return s;
   let r = memo.get(s);
@@ -159,7 +170,7 @@ const colocar = (l, s) => {
   }
   if (ok) soltar(l.length);
   if (ok) return out;
-  // el alemán cambia el orden o necesita un hueco que no había: lista nueva
+  // el idioma cambia el orden o necesita un hueco que no había: lista nueva
   const li = []; t = "";
   for (let k = 0; k < s.length; k++) {
     const c = s.charCodeAt(k);
