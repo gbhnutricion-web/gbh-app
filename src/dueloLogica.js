@@ -52,7 +52,7 @@ export const PODERES = {
   pegote: { dice: "Mis bolas dejan un charquito de chicle donde golpean, y ahí se queda. Si mi rival lo pisa, se pega al suelo. Si lo piso yo, me lo como: corro más, disparo más seguido y entro en calor. Pero si me paso de dulce, me empacho y me mareo.",
     nombre: "Bolas de chicle", icono: "🍬", espera: 1, pasivo: true },
   magma: { dice: "Llevo hasta tres placas de magma. Cada una para un golpe y lo devuelve con tres bolas de fuego. Con el tiempo me crece otra.",
-    nombre: "Escudo de magma", icono: "🌋", espera: 15, pasivo: true,
+    nombre: "Escudo de magma", icono: "🌋", espera: 12, pasivo: true,
     usa(p, yo) { if (yo.magma >= MAGMA.max) return false; yo.magma++; } },
   escarcha: { dice: "Cada bola mía enfría un poco más a quien toca, y lo va frenando. A la cuarta seguida… bloque de hielo, y no se mueve. Y alguna es tan dura que ni las bolas de Cometa la paran.",
     nombre: "Escarcha", icono: "❄️", espera: 1, pasivo: true },
