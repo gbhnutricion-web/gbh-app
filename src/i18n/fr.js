@@ -3044,4 +3044,7 @@ export default {
 "Nothing stops in space: my balls bounce off the edges again and again until they hit something, and they rip up any gum they catch. Careful though, they can hit me too!": "Dans l'espace, rien ne s'arrête : mes boules rebondissent sur les bords encore et encore jusqu'à heurter quelque chose, et elles arrachent le chewing-gum au passage. Attention, elles peuvent aussi me toucher !",
 "I keep planting broccoli around the field, up to three at a time. I walk over one, eat it and get health back. Watch out, my rival can trample them!": "Je sème des brocolis sur le terrain, jusqu'à trois à la fois. Je passe dessus, je les mange et je récupère de la vie. Attention, mon rival peut les piétiner !",
 "Pick a superhero and duel another player. Each game costs 1 💎 and gets you on the leaderboard.": "Choisis un superhéros et affronte un autre joueur. Chaque partie coûte 1 💎 et te fait entrer au classement.",
+"A new version of the app is available": "Une nouvelle version de l'app est disponible",
+"Update it in the App Store to get what's new and keep your changes saved correctly.": "Mets-la à jour dans l'App Store pour profiter des nouveautés et bien enregistrer tes changements.",
+"Update it in Google Play to get what's new and keep your changes saved correctly.": "Mets-la à jour dans Google Play pour profiter des nouveautés et bien enregistrer tes changements.",
 };
