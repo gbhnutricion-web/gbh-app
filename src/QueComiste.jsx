@@ -57,7 +57,7 @@ function buscar(q, recetas, nutri, estado) {
   return grupos;
 }
 
-export function QueComiste({ T, lang, toma, modo = 'sustituir', estado, cargarRecetas, nutri, inicial = [], onGuardar, onCerrar, fotoIA = null, abrirFoto = false, cargarRecientes = null, dia = null }) {
+export function QueComiste({ T, lang, toma, modo = 'sustituir', estado, cargarRecetas, nutri, inicial = [], onGuardar, onCerrar, fotoIA = null, abrirFoto = false, cargarRecientes = null, dia = null, enfocar = false }) {
   const EN = lang === 'en';
   const [q, setQ] = React.useState('');
   const [items, setItems] = React.useState(() => (Array.isArray(inicial) ? inicial.map((x) => ({ ...x })) : []));
@@ -80,8 +80,8 @@ export function QueComiste({ T, lang, toma, modo = 'sustituir', estado, cargarRe
     return () => { vivo = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const guardar = () => {
-    if (fotoRef && fotoRef.id && fotoIA) avisarGuardado(fotoIA.url, sesionFoto(), fotoRef.id, toma, items, fotoRef.plato || '');
-    onGuardar(items, true);
+    if (fotoRef && fotoRef.id && fotoIA) avisarGuardado(fotoIA.url, sesionFoto(), fotoRef.id, toma, conFrase, fotoRef.plato || '');
+    onGuardar(conFrase, true);
   };
   React.useEffect(() => {
     let vivo = true;
@@ -111,7 +111,9 @@ export function QueComiste({ T, lang, toma, modo = 'sustituir', estado, cargarRe
     }
     return () => { vivo = false; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const total = sumaItems(items);
+  // Lo escrito cuenta aunque no se pulse «Añadir todo»: se suma al total y se guarda con el resto
+  const conFrase = frase && frase.items.length ? [...items, ...frase.items.map((x) => ({ ...x }))] : items;
+  const total = sumaItems(conFrase);
   const tomaTxt = (TOMA_LBL[EN ? 'en' : 'es'][toma]) || toma;
   // Tres modos: 'sustituir' (🔄 la cambié: qué comiste EN VEZ de la receta), 'anadir' (➕ añadí: qué
   // comiste ADEMÁS de la receta; se suma a lo previsto) y 'extras' (un extra sobre cualquier estado).
@@ -154,7 +156,7 @@ export function QueComiste({ T, lang, toma, modo = 'sustituir', estado, cargarRe
           <span style={{ fontSize: 11, color: T.t2, fontFamily: FD }}>{total.conMacros ? `P ${Math.round(total.p)} · ${EN?'C':'H'} ${Math.round(total.h)} · ${EN?'F':'G'} ${Math.round(total.g)}` : (EN ? 'no macros (kcal by hand)' : 'sin macros (kcal a mano)')}</span>
         </div>
         <div style={{ marginTop: 8, display: 'flex', gap: 6 }}>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={EN ? 'Search or type «2 eggs, toast»' : 'Busca o escribe «2 huevos y pan»'} autoComplete="off" style={{ ...inputSty, flex: 1, width: 'auto', minWidth: 0 }} />
+          <input autoFocus={enfocar} value={q} onChange={(e) => setQ(e.target.value)} placeholder={EN ? 'Search or type «2 eggs, toast»' : 'Busca o escribe «2 huevos y pan»'} autoComplete="off" style={{ ...inputSty, flex: 1, width: 'auto', minWidth: 0 }} />
           {conEscaner && <button onClick={() => setEscaner(true)} aria-label={EN ? 'Scan barcode' : 'Escanear código de barras'} title={EN ? 'Scan barcode' : 'Escanear código de barras'} style={{ ...btn, flex: '0 0 auto', padding: '8px 12px', fontSize: 18, color: T.t1 }}>📷</button>}
           {fotoEst && <button onClick={() => setFoto(true)} aria-label={EN ? 'Photo of your plate' : 'Foto de tu plato'} title={EN ? 'Photo of your plate' : 'Foto de tu plato'} style={{ ...btn, flex: '0 0 auto', padding: '8px 12px', fontSize: 18, color: T.t1 }}>📸</button>}
         </div>

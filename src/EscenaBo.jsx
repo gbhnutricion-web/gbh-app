@@ -162,16 +162,11 @@ export function MisionEscena({ bo, lang, onFin }) {
 }
 
 /* La semana pasada en un vistazo (lunes a miércoles, una vez). Bo celebra o acompaña, nunca riñe. */
-const TRAMOS = [
-  [90, "trofeo", "¡Semana redonda! {b} está que no cabe en su lana.", "What a week! {b} is bursting with pride."],
-  [75, "baila", "Muy buena semana. {b} lo celebra contigo.", "Great week. {b} is celebrating with you."],
-  [50, "puno", "Más de la mitad, y cada comida suma. ¡A por esta!", "More than half, and every meal counts. On to this one!"],
-  [0, "abraza", "Semana nueva, cuenta a cero. {b} va contigo.", "New week, fresh start. {b} is with you."],
-];
 export function SemanaEscena({ datos, bo, nombre, lang, onSeguir, onVer }) {
   const [fase, quieta] = usarFases([0.5, 1.5, 2.1], 0, onSeguir);
   const en = lang === "en", bajo = window.innerHeight < 620;
-  const [, gesto, es, ing] = TRAMOS.find((t) => datos.cumpl >= t[0]);
+  const { gesto, es, en: ing } = datos.resp;
+  const llenos = datos.dias.filter((d) => d.previstas && d.seguidas >= d.previstas).length;
   const lado = Math.round(Math.min(180, window.innerHeight * 0.24));
   const ver = (f) => ({ opacity: fase >= f ? 1 : 0, animation: fase >= f && !quieta ? "escSube 0.4s ease both" : "none" });
   const Toma = ({ ic, rotulo, d, color }) => (
@@ -191,24 +186,26 @@ export function SemanaEscena({ datos, bo, nombre, lang, onSeguir, onVer }) {
         <div style={{ fontSize: bajo ? 46 : 62, fontWeight: 900, lineHeight: 1, marginTop: 10, color: T.moneda, textShadow: "0 5px 0 rgba(0,0,0,0.35)" }}>
           <Cuenta hasta={datos.cumpl} ya={fase >= 1} dur={900} /> %
         </div>
-        <div style={{ fontSize: 15.5, fontWeight: 900, color: T.moneda, marginTop: 4 }}>{en ? "of logged meals on plan" : "de las comidas apuntadas, según el plan"}</div>
-        <div role="img" aria-label={en ? `${datos.dias.filter(Boolean).length} of 7 days logged` : `${datos.dias.filter(Boolean).length} de 7 días registrados`}
+        <div style={{ fontSize: 15.5, fontWeight: 900, color: T.moneda, marginTop: 4 }}>{en ? "of your plan followed" : "de tu plan, seguido"}</div>
+        <div style={{ fontSize: 13.5, fontWeight: 800, color: "rgba(255,255,255,0.7)", marginTop: 3 }}>{en ? `${datos.seguidas} of ${datos.previstas} meals · ${datos.apuntadas} logged` : `${datos.seguidas} de ${datos.previstas} comidas · ${datos.apuntadas} apuntadas`}</div>
+        <div role="img" aria-label={en ? `${llenos} of 7 days complete` : `${llenos} de 7 días completos`}
           style={{ display: "flex", gap: 6, marginTop: bajo ? 10 : 16 }}>
-          {datos.dias.map((hecho, i) => (
+          {datos.dias.map((d, i) => { const hecho = d.previstas > 0 && d.seguidas >= d.previstas, parte = !hecho && d.seguidas > 0 && fase >= 1; return (
             <div key={i} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 5 }}>
               <span style={{ fontSize: 12, fontWeight: 900, color: "rgba(255,255,255,0.55)" }}>{(en ? inicialesDias("MTWTFSS") : "LMXJVSD")[i]}</span>
               <div style={{ width: "100%", maxWidth: 32, aspectRatio: "1", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center",
-                background: hecho && fase >= 1 ? T.moneda : "rgba(255,255,255,0.09)", animation: hecho && fase >= 1 && !quieta ? `escSalta 0.45s ease ${i * 0.09}s both` : "none" }}>
+                background: hecho && fase >= 1 ? T.moneda : parte ? `conic-gradient(${T.moneda} ${(d.seguidas / d.previstas) * 360}deg, rgba(255,255,255,0.14) 0)` : "rgba(255,255,255,0.09)", animation: hecho && fase >= 1 && !quieta ? `escSalta 0.45s ease ${i * 0.09}s both` : "none" }}>
                 {hecho && <svg viewBox="0 0 24 24" width="62%" aria-hidden="true"><path d="M5 12.6l4.6 4.6L19 7.6" fill="none" stroke="#10301b" strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+                {parte && <span style={{ width: "74%", aspectRatio: "1", borderRadius: "50%", background: "#0d2b19", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 900, color: T.t1 }}>{d.seguidas}/{d.previstas}</span>}
               </div>
             </div>
-          ))}
+          ); })}
         </div>
         {datos.mejor && <div style={{ display: "flex", gap: 8, marginTop: bajo ? 10 : 16, ...ver(2) }}>
           <Toma ic="⭐" rotulo={en ? "Your best meal" : "Tu mejor toma"} d={datos.mejor} color={T.g2} />
           {datos.margen && <Toma ic="🎯" rotulo={en ? "Room to grow" : "Con más margen"} d={datos.margen} color={T.t1} />}
         </div>}
-        <div style={{ fontSize: 15.5, fontWeight: 800, color: T.t1, lineHeight: 1.35, margin: bajo ? "10px 0" : "16px 0", ...ver(3) }}>{(en ? ing : es).replace("{b}", nombre || "Bo")}</div>
+        <div style={{ fontSize: 15.5, fontWeight: 800, color: T.t1, lineHeight: 1.35, margin: bajo ? "10px 0" : "16px 0", ...ver(3) }}>{(en ? ing : es).replace("{b}", nombre || "Bo").replace("{n}", datos.apuntadas).replace("{t}", datos.previstas)}</div>
         <button onClick={onSeguir} style={{ width: "100%", padding: "14px 12px", borderRadius: 16, border: "none", background: T.g1, color: "#06140A", fontFamily: NUNITO,
           fontSize: 17, fontWeight: 900, cursor: "pointer", boxShadow: "0 4px 0 rgba(0,0,0,0.35)" }}>{en ? "Continue" : "Seguir"}</button>
         <button onClick={onVer} style={{ width: "100%", padding: "13px 12px", marginTop: 6, border: "none", background: "none", color: T.g2, fontFamily: NUNITO,

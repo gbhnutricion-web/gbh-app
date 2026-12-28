@@ -189,7 +189,8 @@ const esProteica = (r) => (parseFloat(r.proteinas_g) || 0) * 4 >= kcalDe(r) * PR
  *  entrantes  Set de id_receta de la lista 'entrante' del servidor, o null
  *  otro       nombre del otro plato del menú: nunca sale
  */
-export function elegirPlatoMenu({ rol, entrantes = null, otro = null, rechazada = () => false, ...resto }) {
+// Lo que cada rol del menú NO admite, y la franja en la que se busca.
+function filtroRol(rol, entrantes, otro, rechazada) {
   const tipo = (r) => String(r.tipo || '');
   const encaja = rol === 'entrante' ? (entrantes ? (r) => entrantes.has(idReceta(r)) : (r) => TIPOS_ENTRANTE.has(tipo(r)))
     : rol === 'segundo' ? (r) => !TIPOS_ENTRANTE.has(tipo(r))
@@ -197,14 +198,113 @@ export function elegirPlatoMenu({ rol, entrantes = null, otro = null, rechazada 
     : rol === 'guarnicion' ? (r) => /guarnici/i.test(String(r.categoria || r.Categoria || ''))
     : () => true;
   const nomOtro = normNombreCambio(otro);
-  const veta = (r) => rechazada(r) || !encaja(r)
-    || (!!nomOtro && normNombreCambio(r.nombre || r.nombre_receta) === nomOtro);
-  const toma = rol === 'postre' ? 'Merienda' : rol === 'guarnicion' ? 'Guarnición' : 'Comida';
+  return {
+    toma: rol === 'postre' ? 'Merienda' : rol === 'guarnicion' ? 'Guarnición' : 'Comida',
+    veta: (r) => rechazada(r) || !encaja(r) || (!!nomOtro && normNombreCambio(r.nombre || r.nombre_receta) === nomOtro),
+  };
+}
+export function elegirPlatoMenu({ rol, entrantes = null, otro = null, rechazada = () => false, ...resto }) {
+  const { toma, veta } = filtroRol(rol, entrantes, otro, rechazada);
   if (rol === 'segundo') {
     const proteica = elegirRecetaCambio({ ...resto, toma, rechazada: (r) => veta(r) || !esProteica(r) });
     if (proteica.receta) return proteica;
   }
   return elegirRecetaCambio({ ...resto, toma, rechazada: veta });
+}
+
+// ── Recetario del cambio (28-dic-2026): el paciente elige, no se sortea ───────
+// El sorteo daba siempre la misma familia (merluza → pescado) porque el mismo tipo
+// iba primero. Ahora «Cambiar» abre las recetas de la franja a ±25 kcal del plato
+// original, agrupadas por alimento. Los filtros duros son los del sorteo.
+export const MARGEN_KCAL = 25;
+export const GRUPOS = ['carne', 'pescado', 'huevo', 'vegetal', 'legumbre', 'ensalada', 'sopa', 'dulce', 'otros'];
+const NUM = { '¼': 0.25, '⅓': 0.33, '½': 0.5, '⅔': 0.67, '¾': 0.75 };
+const aNumero = (t) => (t.match(/\d+(?:[.,]\d+)?|[¼⅓½⅔¾]/g) || []).reduce((s, x) => s + (NUM[x] || parseFloat(x.replace(',', '.')) || 0), 0);
+// Gramos de huevo del plato: «2 huevos (110 g)», «3 huevos duros», «5 claras de huevo».
+export function gramosHuevo(ingredientes) {
+  return String(ingredientes || '').split(/,(?!\d)|\n|;/).reduce((s, parte) => {
+    const m = parte.match(/^\s*(?:-\s*)?([\d.,¼⅓½⅔¾ ]*)\s*(?:g\s+(?:de\s+)?)?(huevos?|claras?)\b/i);
+    if (!m) return s;
+    const g = parte.match(/(\d+)\s*(?:g|ml)\b/i);
+    return s + (g ? +g[1] : aNumero(m[1]) * (/clara/i.test(m[2]) ? 33 : 55));
+  }, 0);
+}
+const LEGUMBRE = /\b(lentejas?|garbanzos?|alubias?|judias? (?:blancas?|pintas?|rojas?)|frijoles?|humus|hummus|falafel|soja texturizada|edamame)\b/;
+export function grupoAlimento(r) {
+  const t = String(r.tipo || r.Tipo || ''), n = normNombreCambio(r.nombre || r.nombre_receta);
+  if (t === 'Carne') return 'carne';
+  if (t === 'Pescado') return 'pescado';
+  if (t === 'Postre') return 'dulce';
+  if (/\b(huevos?|claras|revuelto|frittata|tortilla (?:francesa|de|con))\b/.test(n) && gramosHuevo(r.ingredientes) >= 50) return 'huevo';
+  if (t !== 'Ensalada' && t !== 'Sopa/Crema' && gramosHuevo(r.ingredientes) >= 100) return 'huevo';
+  if (t === 'Ensalada') return 'ensalada';
+  if (t === 'Sopa/Crema') return 'sopa';
+  if (LEGUMBRE.test(n)) return 'legumbre';
+  return t === 'Vegana' || t === 'Vegetariana' ? 'vegetal' : 'otros';
+}
+// Desayuno, almuerzo, merienda y postre van por tipo de plato, no por alimento: 974 de
+// las 2.383 recetas de esa franja son «Postre» y 1.058 vegetarianas o veganas, así que el
+// tipo no separa una tostada de unas gachas. Manda la palabra que sale ANTES en el
+// nombre («Huevos revueltos con tostada» es huevo; «Tostada con huevo», tostada).
+export const GRUPOS_DESAYUNO = ['desayuno', 'tostada', 'postre', 'tortitas', 'huevo', 'batido', 'fruta', 'picoteo'];
+const POR_NOMBRE = [
+  ['tostada', 'tostad[ao]s?|tostas?|pan|panes|panecillos?|panini|sandwich(?:es)?|bocadillos?|bocatas?|bagels?|rollitos?|wraps?|burritos?|fajitas?|quesadillas?|molletes?|montaditos?|pulguitas?|croissants?|biscotes?|medianoches?|pitas?|focaccias?|pizzas?|bruschettas?|pitufos?|serranitos?|tortillas? (?:integral(?:es)?|de (?:trigo|maiz|harina))'],
+  ['tortitas', 'tortitas?|crepes?|creps?|gofres?|pancakes?|panqueques?|blinis?'],
+  ['huevo', 'huevos?|tortillas?|revueltos?|claras|omelettes?|frittatas?|shakshuka'],
+  ['batido', 'batidos?|smoothies?|licuados?|zumos?|vasos?|leche (?:con|dorada)|cafe con|horchata|infusion|limonadas?|granizados?|bebida de'],
+  ['postre', 'bizcoch(?:os?|itos?)|brownies?|blondies?|mug ?cakes?|cheesecakes?|galletas?|cookies?|muffins?|magdalenas?|cupcakes?|tartas?|tartaletas?|tartitas?|mousses?|natillas?|sorbetes?|helados?|polos?|flan(?:es)?|trufas?|bombon(?:es)?|barritas?|bolitas?|bolas?|bocaditos?|rosquill[ao]s?|donuts?|roscon|hojaldres?|pudin(?:g|es)?|budin|coulant|tiramisu|turron|bollitos?|bollos?|cremas? de|compotas?|gelatinas?|arroz con leche|torrijas?|pastel(?:es|itos?)?|palmeritas?|churros?|chocolate|petit suisse|postres?'],
+  ['desayuno', 'gachas|parfaits?|porridges?|avena|overnight|bol(?:es)?|bowls?|yogur(?:es)?|granola|mueslis?|chia|cereales|requeson|cottage|queso|skyr|kefir|cuscus|quinoa|arroz|copos|cuajada'],
+  ['fruta', 'frutas?|brochetas? de fruta|macedonias?|kiwis?|platanos?|manzanas?|peras?|fresas|naranjas?|mango|pina|melon|sandia|melocoton(?:es)?|higos?|uvas|frambuesas|arandanos|pomelo|mandarinas?|papaya|granada|frutos rojos|caquis?|nectarinas?|ciruelas?|albaricoques?|cerezas'],
+  ['picoteo', 'frutos secos|hummus|pates?|untables?|dip|palomitas|crackers?|bastones|palitos|garbanzos|brochetas?|pinchos'],
+].map(([g, x]) => [g, new RegExp(`\\b(?:${x})\\b`)]);
+export function grupoDesayuno(r) {
+  const n = normNombreCambio(r.nombre || r.nombre_receta);
+  let mejor = null, pos = Infinity;
+  for (const [g, x] of POR_NOMBRE) { const i = n.search(x); if (i >= 0 && i < pos) { pos = i; mejor = g; } }
+  return mejor || (String(r.tipo || r.Tipo || '') === 'Postre' ? 'postre' : 'picoteo');
+}
+/**
+ * Todas las recetas por las que se puede cambiar un plato, en grupos por alimento
+ * (comida y cena) o por tipo de plato (el resto de tomas).
+ * Mismos parámetros que elegirRecetaCambio; en un menú, además rol, entrantes y otro.
+ * La ración entera va primero; si el grupo se queda corto, ración ajustada ±15 % y,
+ * si sigue corto, la 0,70-1,40 de siempre. Las kcal que se enseñan son las finales.
+ * → [{grupo, platos: [{receta, factor, kcal, p, h, g}]}], de macros más a menos parecidos.
+ */
+export function recetasParaCambio({ recetas, actual, ancla = null, toma, permitidas = null, rechazada = () => false,
+  descartadas = new Set(), favoritas = new Set(), enPlan = new Set(), rol = null, entrantes = null, otro = null,
+  margen = MARGEN_KCAL, suficientes = 12 }) {
+  const objetivo = parseFloat(actual && actual.kcal_objetivo) || parseFloat(actual && actual.calorias) || 0;
+  if (!objetivo) return [];
+  const f = rol ? filtroRol(rol, entrantes, otro, rechazada) : { toma, veta: rechazada };
+  const bucket = f.toma === 'Guarnición' ? 'g' : (f.toma === 'Comida' || f.toma === 'Cena') ? 'cd' : 'dam';
+  const hayCategorias = (recetas || []).some((r) => catBucket(r) !== null);
+  const nomActual = normNombreCambio(actual.nombre), perfil = perfilReceta(ancla || actual);
+  const niveles = {}, yaEsta = new Set(), agrupar = bucket === 'dam' ? grupoDesayuno : grupoAlimento;
+  for (const r of recetas || []) {
+    const n = normNombreCambio(r.nombre || r.nombre_receta), base = kcalDe(r);
+    if (!n || !base || n === nomActual || yaEsta.has(n)) continue;
+    if (hayCategorias && catBucket(r) !== bucket) continue;
+    if (permitidas && !permitidas.has(idReceta(r))) continue;
+    if (descartadas.has(n) || f.veta(r)) continue;
+    let factor = 1;
+    if (Math.abs(base - objetivo) > margen) factor = Math.round((objetivo / base) * 20) / 20;
+    const kcal = Math.round(base * factor);
+    if (factor < F_MIN || factor > F_MAX || Math.abs(kcal - objetivo) > margen) continue;
+    const d = distanciaMacros(perfil, perfilReceta(r));
+    if (d > MACRO_LAXO) continue;
+    yaEsta.add(n);
+    const g = agrupar(r), nivel = factor === 1 ? 0 : factor >= 0.85 && factor <= 1.15 ? 1 : 2;
+    const x = (k) => Math.round((parseFloat(r[k]) || 0) * factor);
+    ((niveles[g] = niveles[g] || [[], [], []])[nivel]).push({ receta: r, factor, kcal, p: x('proteinas_g'), h: x('hidratos_g'), g: x('grasas_g'),
+      d, n, repe: enPlan.has(n), favorita: favoritas.has(n) });
+  }
+  const orden = (a, b) => (b.favorita - a.favorita) || (a.repe - b.repe) || a.d - b.d || (a.n < b.n ? -1 : 1);
+  return (bucket === 'dam' ? GRUPOS_DESAYUNO : GRUPOS).filter((g) => niveles[g]).map((g) => {
+    const platos = [];
+    for (const nivel of niveles[g]) { if (platos.length >= suficientes) break; platos.push(...nivel.sort(orden)); }
+    return { grupo: g, platos };
+  });
 }
 
 // La celda de un menú con el plato i cambiado, como la compone el servidor
