@@ -38,7 +38,7 @@ export const PODERES = {
     nombre: "Viaje submarino", icono: "🌊", espera: 10.5, usa(p, yo) { p.rayos.push({ cono: true, lado: yo.lado, x: yo.x, y: yo.y, a: yo.mira, i: 0, carga: CONO.avisa, t: CONO.dura, dio: [] }); } },
   llamas: { dice: "¡Arrodillaos! Lanzo fuego en cuatro direcciones y la lava se queda en el suelo: a mi rival lo quema cada vez que la pisa y a mí me cura. Además, arrasa las enredaderas. Solo la ola de Marea la apaga.",
     nombre: "Columna de llamas", icono: "🔥", espera: 10, usa(p, yo) { cruz(p, yo, "lava"); } },
-  nevada: { dice: "Suelto dos muñecos de nieve que se deslizan a toda velocidad, rebotan en las paredes y en la lana, y hielan a mi rival si lo pillan. Dejan escarcha en el suelo y, mientras pasan sobre ella, no se derriten. Solo el chicle me la estropea.",
+  nevada: { dice: "Suelto dos muñecos de nieve que se deslizan a toda velocidad, rebotan en las paredes y en la lana, y hielan a mi rival si lo pillan. Dejan en el suelo una escarcha que ya no se va y, mientras pasan sobre ella, no se derriten. Solo el chicle me la estropea.",
     nombre: "Nevada", icono: "⛄", espera: 9,
     usa(p, yo, el) { // dos muñecos por el campo, lejos de las dos ovejas y entre sí, cada uno hacia un lado al azar
       const [a, c] = pies(p), ya = [{ x: el.x, y: el.y + PIE }, { x: yo.x, y: yo.y + PIE }];
@@ -75,9 +75,9 @@ export const PIE = 26, ZONA = { freno: .5 }, MAGMA = { max: 3, dano: 1, abre: .3
   // desde el primero, se congela `dura` y luego es inmune `inmune` segundos; si no llega a tiempo, se deshiela del todo
   HIELO = { una: 3, max: 4, plazo: 5, freno: .12, dura: 1.4, inmune: 5 },
   // Muñecos de Nevada: se deslizan en línea recta y rebotan. Pierden un nivel cada `cada` segundos y al chocar dejan tantas
-  // cargas de escarcha como niveles les queden. Su rastro dura `suelo` segundos; encima de él no se derriten (el recién
+  // cargas de escarcha como niveles les queden. Su rastro se queda todo el duelo; encima de él no se derriten (el recién
   // dejado, de menos de `reciente`, no cuenta: si no, cada uno se salvaría con el suyo)
-  NIEVE = { cada: 1.35, vel: 230, sale: .6, max: 4, copia: 1, suelo: 5, reciente: .5, ancho: 17, paso: 14, bulto: 40 },
+  NIEVE = { cada: 1.35, vel: 230, sale: .6, max: 4, copia: 1, reciente: .5, ancho: 17, junta: 14, paso: 14, bulto: 40 },
   // Chicle del Barón: charcos que no caducan. Desaparecen cuando alguien los pisa: al rival lo clavan `pega` segundos
   // y le quitan `dano`; el Barón se los come y sube `sube` de glucosa. `cuaja` = lo que tarda en pegar uno recién caído.
   // Tras soltarse, el rival tiene `libre` segundos sin volver a pegarse
@@ -146,10 +146,16 @@ const pies = (p) => { const [a, c] = topeY(p); return [a + PIE, Math.min(c + PIE
 // Los poderes que persiguen al rival caen a su altura, esté en la mitad que esté
 const cerca = (p, y, m = 130) => { const [a, c] = pies(p); return [Math.max(a, Math.min(c - m, y - m)), Math.min(c, Math.max(a + m, y + m))]; };
 const lado = (n, h, y) => ({ lado: n, h, x: ANCHO / 2, y, vx: 0, vy: 0, mira: n ? Math.PI : 0, burbuja: 0, magma: h.defensa === "magma" ? MAGMA.max : 0, glucosa: 0, aturdido: 0, pegado: 0, suelto: 0, arde: 0, tic: 0, sana: 0, zarza: 0, pincho: 0, frio: 0, friot: 0, helado: 0, inmune: 0, preso: false, vida: VIDA, tiro: .5 + n * .1, ataque: 3, defensa: 5, golpe: 9, dispara: 9, obj: null });
+// Racha «¡Seguimos!»: quien gana puede encadenar otro rival sin gastar gema, con la vida que le queda, y cada victoria
+// vale el doble que la anterior (×1, ×2, ×4…). Lo ganado no se pierde nunca; perder o empatar cierra la racha.
+// `cura`: vida que se recupera entre duelo y duelo. `tope`: máximo que el servidor acepta por partida.
+export const RACHA = { cura: 40, tope: 10000 };
+export const sumaRacha = (total, puntos, gana, victorias) => Math.min(RACHA.tope, total + puntos * (gana ? 2 ** victorias : 1));
 // arriba/mitad/abajo: alturas del campo en unidades del juego
-export function creaPartida({ yo, rival, arriba = 60, mitad = 340, abajo = 620, nivel = .5, azar = Math.random }) {
-  return { t: 0, arriba, mitad, abajo, nivel, azar, bolas: [], gomas: [], rayos: [], rastros: [], rv: 0, nieves: [], hielos: [], brotes: [], copias: [], ev: [], fin: null,
+export function creaPartida({ yo, rival, arriba = 60, mitad = 340, abajo = 620, nivel = .5, azar = Math.random, vida = VIDA }) {
+  const p = { t: 0, arriba, mitad, abajo, nivel, azar, bolas: [], gomas: [], rayos: [], rastros: [], rv: 0, nieves: [], hielos: [], brotes: [], copias: [], ev: [], fin: null,
     j: [lado(0, heroe(rival), (arriba + mitad) / 2 - 10), lado(1, heroe(yo), (mitad + abajo) / 2 + 20)], bot: { t: 0, fallo: 0, x: ANCHO / 2, y: 0, esquiva: 0 } };
+  p.j[1].vida = Math.max(1, Math.min(VIDA, vida)); return p;   // en una racha sales con la vida que te quedaba
 }
 function lanza(p, yo, ang = 0, vel = 1, dano = R.dano) {
   const v = R.bola * vel, a = yo.mira + ang, sx = Math.sin(a), sy = Math.cos(a);
@@ -264,11 +270,11 @@ export function paso(p, h, obj) {
     if (Math.hypot(j.x - b.x, j.y + PIE - b.y) < 34) {
     if (j.aturdido > 0) continue; b.x0 = 1; cura(p, j, BROTE.cura, b.x, b.y);
   } }
-  // Escarcha del suelo: cada trozo es un segmento; están en orden de edad, así que caducan por delante
-  { let k = 0; for (const q of p.hielos) q.t += h; while (k < p.hielos.length && p.hielos[k].t > NIEVE.suelo) k++; if (k) p.hielos.splice(0, k); }
+  // Escarcha del suelo: cada trozo es un segmento y no caduca: solo la quita el chicle. Donde ya hay (a menos de `junta`) no se pone otro encima
+  for (const q of p.hielos) q.t += h;
   p.nieves.forEach((m, i) => {
     if (m.x0) return; if (m.sale > 0) { m.sale -= h; return; }
-    const e = p.j[m.lado], yo = p.j[1 - m.lado], [a, c] = pies(p), raya = () => { if (!p.gomas.some(q => !q.x0 && !(q.aviso > 0) && sobre(q, (m.x + m.hx) / 2, (m.y + m.hy) / 2))) p.hielos.push({ lado: yo.lado, ax: m.hx, ay: m.hy, x: m.x, y: m.y, t: 0 }); m.hx = m.x; m.hy = m.y; };
+    const e = p.j[m.lado], yo = p.j[1 - m.lado], [a, c] = pies(p), raya = () => { const mx = (m.x + m.hx) / 2, my = (m.y + m.hy) / 2; if (!p.hielos.some(q => Math.hypot((q.x + q.ax) / 2 - mx, (q.y + q.ay) / 2 - my) < NIEVE.junta) && !p.gomas.some(q => !q.x0 && !(q.aviso > 0) && sobre(q, mx, my))) p.hielos.push({ lado: yo.lado, ax: m.hx, ay: m.hy, x: m.x, y: m.y, t: 0 }); m.hx = m.x; m.hy = m.y; };
     m.x += m.vx * h; m.y += m.vy * h; let bota = false;
     if (m.x < 24 || m.x > ANCHO - 24) { m.x = Math.max(24, Math.min(ANCHO - 24, m.x)); m.vx = m.x < 99 ? Math.abs(m.vx) : -Math.abs(m.vx); bota = true; }
     if (m.y < a || m.y > c) { m.y = Math.max(a, Math.min(c, m.y)); m.vy = m.y === a ? Math.abs(m.vy) : -Math.abs(m.vy); bota = true; }

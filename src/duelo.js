@@ -2,7 +2,7 @@
 // Las reglas están en dueloLogica.js y los dibujos en dueloSuelos.js; aquí solo se pinta y se toca.
 import { crearBo } from "./boBola.js";
 import { urlBo, lienzo } from "./boImagen.js";
-import { ANCHO, HEROES, PIE, PODERES, R, GOMA, COPIA, BURBUJA, RAYO, CONO, DULCE, HIELO, NIEVE, creaPartida, heroe, paso, topeY } from "./dueloLogica.js";
+import { ANCHO, VIDA, HEROES, PIE, PODERES, R, GOMA, COPIA, BURBUJA, RAYO, CONO, DULCE, HIELO, NIEVE, RACHA, sumaRacha, creaPartida, heroe, paso, topeY } from "./dueloLogica.js";
 import { urlBola, urlBrote, urlChicle, urlHielo, urlNieve, urlMagma, urlCampo } from "./dueloSuelos.js";
 import { urlTitulo, urlVs } from "./dueloTitulos.js";
 
@@ -74,7 +74,9 @@ function boCampo(h, giro, estado = "feliz", espiral = null) {
      traduce(s)            textos en el idioma de la app (por defecto, tal cual)
      coma                  decimales con coma
      estado(): {texto,puede}   línea pequeña de los botones de jugar; paga(): bool cobra la partida
-     alMarcar(pts)         marcador vivo · alTerminar({gana,empate,rival,heroe,puntos}) → línea extra del resultado }
+     alMarcar(pts)         marcador vivo: lo ganado en la racha más el duelo en curso
+     alDuelo({gana,empate,rival,heroe,puntos,victorias}) → línea extra del resultado, al acabar cada duelo
+     alCerrar(puntos)      la partida ha terminado: se registra UNA vez, con todo lo de la racha }
    Devuelve { atras(), refresca(), avisa(), destruye() }. */
 // Puntos de la partida: mandan los golpes; ganar vale más cuanta más vida te queda.
 export const puntosDuelo = (p, gana, empate) => gana ? Math.round(240 + 2 * Math.max(0, p.j[1].vida)) : empate ? 150 : Math.min(150, Math.round((100 - Math.max(0, p.j[0].vida)) * 1.5));
@@ -86,9 +88,16 @@ export function montaDuelo(raiz, op = {}) {
   const memo = new Map(), t = (s) => { if (!op.traduce) return s; let r = memo.get(s); if (r == null) { try { r = op.traduce(s) || s; } catch { r = s; } if (memo.size > 600) memo.clear(); memo.set(s, r); } return r; };
   const coma = (s) => op.coma ? s.replace(/(\d)\.(\d)/g, "$1,$2") : s;
   const jugar = (txt) => `<button class="dl-b" data-juega>${t(txt)}<small></small></button>`;
+  const FIN = () => `${jugar("Otro duelo")}<button class="dl-b s">${t("Cambiar de héroe")}</button>`;
   const refresca = () => { const q = op.estado ? op.estado() : { texto: "", puede: true }; caja.querySelectorAll("[data-juega]").forEach(b => { b.disabled = !q.puede; b.lastElementChild.textContent = q.texto || ""; }); };
   let ultimo = null, vivo = true, limpia = () => {}, mio = heroe(op.heroe || HEROES[Math.floor(Math.random() * 6)].id).id;
   const pantalla = (n) => { if (cierra) cierra(); limpia(); limpia = () => {}; caja.replaceChildren(n); return n; };
+
+  // racha: { n: victorias, total: puntos ganados, vida: con la que sale en el siguiente }. null = no hay partida por cerrar
+  let racha = null;
+  const cobra = () => { if (!racha) return; const v = racha.total; racha = null; if (op.alCerrar) op.alCerrar(v); refresca(); };
+  const oculta = () => { if (document.hidden && racha && racha.espera) racha.espera(); };   // si se va con la racha en el aire, se guarda
+  document.addEventListener("visibilitychange", oculta);
 
   const arte = op.arte || ((id) => `/duelo/${id}.webp`);   // retratos 3D del vídeo, 630×1120
   const icono = op.icono || ((k) => `/duelo/poder-${k}.webp`);   // 160×160
@@ -134,7 +143,7 @@ export function montaDuelo(raiz, op = {}) {
   }
 
   // ── 2 · Emparejar: rival y héroe al azar, y pantalla de VS partida por un rayo ──
-  const juega = () => { if (op.paga && !op.paga()) return; son("rival"); empareja(); };
+  const juega = () => { if (op.paga && !op.paga()) return; racha = { n: 0, total: 0, vida: VIDA }; son("rival"); empareja(); };
   async function empareja() {
     const m = heroe(mio), otros = HEROES.filter(h => h.id !== mio), el = otros[Math.floor(Math.random() * otros.length)]; // nunca el mismo: las bolas serían iguales
     const e = pantalla(nodo(`<div class="dl-e" style="--f:#140a24"><div class="dl-m a busca"><img alt=""><div><img alt=""><span></span></div></div><div class="dl-m b"><img alt=""><div><span></span><img alt=""></div></div>
@@ -166,7 +175,7 @@ export function montaDuelo(raiz, op = {}) {
     const caj = caja.getBoundingClientRect(), k = caj.width / W, H = caj.height / k, D = Math.min(window.devicePixelRatio || 1, 2.5) * k;
     cv.width = Math.round(W * D); cv.height = Math.round(H * D);
     const arriba = 54, abajo = H - 90 / k, mitad = Math.round((arriba + abajo) / 2 + 6), L = Math.min(72, (abajo - arriba) * .13);
-    const p = creaPartida({ yo: m.id, rival: el.id, arriba, mitad, abajo, nivel: op.nivel ?? .25 }); ultimo = p;
+    const p = creaPartida({ yo: m.id, rival: el.id, arriba, mitad, abajo, nivel: op.nivel ?? .25, vida: racha ? racha.vida : VIDA }); ultimo = p;
     const img = (u, w, h) => lienzo(u, w, h, D), bw = L * 1.36, bh = L * 1.342;
     const dib = {
       b: [img(urlBola(...el.bola), 26, 26), img(urlBola(...m.bola), 26, 26)],
@@ -205,10 +214,15 @@ export function montaDuelo(raiz, op = {}) {
       if (dulce) { // glucosa: fina y rosa, sobre la vida; late en blanco cuando el siguiente caramelo ya empacha
         const q = j.glucosa / 100, ojo = j.aturdido > 0 || j.glucosa + GOMA.grande.sube >= 100; pildora(x, y - 9, w, 8, ojo && Math.sin(p.t * 14) > 0 ? "#fff" : "#4A1230"); if (q > .02) pildora(x + 1.5, y - 7.5, Math.max(5, (w - 3) * q), 5, "#FF5FA8"); }
       letra(nombre, x + 2, y - (dulce ? 17 : 11), 13, "#fff", null, "left"); pildora(x, y, w, 23, "#0a2e1a"); const g = v / 100, c = g > .5 ? "#4dc97a" : g > .25 ? "#FFC928" : "#F05A4F"; if (v > 0) { pildora(x + 2.5, y + 2.5, Math.max(18, (w - 5) * g), 18, c); } letra(String(Math.ceil(v)), x + w - 10, y + 12.5, 16, "#fff", "rgba(10,46,26,.55)", "right"); };
-    // Escarcha del suelo: tres edades, cada una más fina que la anterior, hasta que se funde
-    const escarcha = () => { if (!p.hielos.length) return; ctx.save(); ctx.lineCap = "round"; ctx.lineJoin = "round";
-      const tira = (w, c, dy) => { for (let k = 0; k < 3; k++) { ctx.beginPath(); for (const q of p.hielos) { const f = q.t / NIEVE.suelo; if ((f > .85 ? 2 : f > .65 ? 1 : 0) !== k) continue; ctx.moveTo(q.ax, q.ay + dy); ctx.lineTo(q.x, q.y + dy); } ctx.lineWidth = w * [1, .7, .35][k]; ctx.strokeStyle = c; ctx.stroke(); } };
-      tira(34, "#7CC4EC", 2); tira(28, "#D8F1FE", 0); ctx.setLineDash([3, 15]); tira(9, "#fff", -3); ctx.restore(); };
+    // Escarcha del suelo: se queda todo el duelo. Se guarda pintada en dos lienzos (hielo y brillos) y solo se añade lo nuevo;
+    // se repinta entera cuando el chicle borra algo, que es cuando la lista cambia por otra
+    const capa = () => { const c = document.createElement("canvas"); c.width = cv.width; c.height = cv.height; const x = c.getContext("2d"); x.setTransform(D, 0, 0, D, 0, 0); x.lineCap = "round"; return x; };
+    let hie = null, bri = null, hlista = null, hn = 0;
+    const escarcha = () => { const l = p.hielos; if (!l.length) return; if (!hie) { hie = capa(); bri = capa(); bri.setLineDash([3, 15]); }
+      if (l !== hlista) { hlista = l; hn = 0; for (const x of [hie, bri]) x.clearRect(0, 0, W, H); }
+      if (hn < l.length) { const tira = (x, w, c, dy, modo) => { x.globalCompositeOperation = modo; x.beginPath(); for (let i = hn; i < l.length; i++) { const q = l[i]; x.moveTo(q.ax, q.ay + dy); x.lineTo(q.x, q.y + dy); } x.lineWidth = w; x.strokeStyle = c; x.stroke(); };
+        tira(hie, 28, "#D8F1FE", 0, "source-over"); tira(hie, 34, "#7CC4EC", 2, "destination-over"); tira(bri, 9, "#fff", -3, "source-over"); hn = l.length; }
+      ctx.drawImage(hie.canvas, 0, 0, W, H); ctx.drawImage(bri.canvas, 0, 0, W, H); };
     // Muñecos: se balancean al andar y se derriten desde abajo, hundiéndose poco a poco en su propio charco
     const nieve = (m) => { {
       const c = Math.max(.05, 1 - m.sale / NIEVE.sale), b = quieto ? 0 : m.vx / NIEVE.vel * .2 + Math.sin(p.t * 14) * .04, w = 1 - (m.nivel - 1 + m.t / NIEVE.cada) / HIELO.max;
@@ -344,12 +358,12 @@ export function montaDuelo(raiz, op = {}) {
       if (v.k === "roto") { pelusa(v.x, v.y, "#5CC25B", 9); son("golpe"); }
       if (v.k === "roba") { textos.push({ x: v.x + Math.random() * 30 - 15, y: v.y - 22, s: "-" + Math.ceil(v.q || 1), t: .1, c: "#B3261E" }); pelusa(v.x, v.y + PIE, v.fuego ? "#FF7A1A" : v.chicle ? "#FF6FB5" : "#5CC25B", v.fuego ? 4 : 2); }
       if (v.k === "atrapa") { textos.push({ x: Math.max(70, Math.min(W - 70, v.x)), y: v.y - L * .5, s: v.chicle ? "¡Pegado!" : "¡Atrapado!", t: -.3, c: v.chicle ? "#B93A70" : "#1F6B2A" }); if (v.n && navigator.vibrate) try { navigator.vibrate(30); } catch { /* sin vibración */ } }
-      if (v.k === "golpe") { pelusa(v.x, v.y, c, 7); textos.push({ x: v.x, y: v.y - 22, s: "-" + v.q, t: 0, c: v.n ? "#B3261E" : "#1a6b3c" }); if (v.n) { tiembla = .25; if (navigator.vibrate) try { navigator.vibrate(18); } catch { /* sin vibración */ } } son(v.n ? "golpe" : "acierto"); }
+      if (v.k === "golpe") { pelusa(v.x, v.y, c, 7); textos.push({ x: v.x, y: v.y - 22, s: "-" + Math.max(1, Math.round(v.q)), t: 0, c: v.n ? "#B3261E" : "#1a6b3c" }); if (v.n) { tiembla = .25; if (navigator.vibrate) try { navigator.vibrate(18); } catch { /* sin vibración */ } } son(v.n ? "golpe" : "acierto"); }
       if (v.k === "poder") { const j = p.j[v.n]; if (v.n) son("cura"); textos.push({ x: Math.max(80, Math.min(W - 80, j.x)), y: j.y - L * .55, s: PODERES[v.id].nombre, t: -.4, c: j.h.ui[1] }); }
       if (v.k === "prisa") { aviso = 1.8; son("rival"); }
     } p.ev.length = 0; };
 
-    let marca = -1, cerrado = false; const anota = () => { const v = puntosDuelo(p, false, false); if (v !== marca && op.alMarcar) op.alMarcar(marca = v); };
+    let marca = -1, cerrado = false; const anota = () => { const v = sumaRacha(racha ? racha.total : 0, puntosDuelo(p, false, false), false, 0); if (v !== marca && op.alMarcar) op.alMarcar(marca = v); };
     function bucle(ya) {
       if (!vivo || cerrado) return; raf = requestAnimationFrame(bucle);
       if (pausa) return; if (!ant) { ant = ya; return; }
@@ -365,17 +379,26 @@ export function montaDuelo(raiz, op = {}) {
     // ── 4 · Resultado ──
     function acaba({ gana, empate }) {
       son(gana ? "victoria" : "derrota");
-      const puntos = puntosDuelo(p, gana, empate);
-      const q = nodo(`<div class="dl-f" style="--c:${m.ui[0]};--o:${m.ui[1]}"><div><svg viewBox="-20 -34 300 296"></svg><h2>${t(gana ? "¡Has ganado!" : empate ? "¡Empate!" : "Esta vez no")}</h2><p>${t(gana ? "El campo entero es tuyo." : empate ? "Las dos ovejas siguen en pie." : "Esta vez el campo es suyo. ¿Revancha?")}</p><p class="pt"></p>${jugar("Otro duelo")}<button class="dl-b s">${t("Cambiar de héroe")}</button></div></div>`);
-      const bo = crearBo(q.querySelector("svg"), { estado: gana ? "feliz" : empate ? "normal" : "triste", quieto, color: lana(m), ropa: m.ropa }), [b1, b2] = q.querySelectorAll("button");
+      const r = racha || (racha = { n: 0, total: 0, vida: VIDA }), v = r.n, base = puntosDuelo(p, gana, empate), antes = r.total;
+      r.total = sumaRacha(antes, base, gana, v); if (gana) { r.n++; r.vida = Math.min(VIDA, p.j[1].vida + RACHA.cura); }
+      const puntos = r.total - antes, sigue = gana && r.total < RACHA.tope, vida = Math.max(1, Math.ceil(r.vida));
+      const q = nodo(`<div class="dl-f" style="--c:${m.ui[0]};--o:${m.ui[1]}"><div><svg viewBox="-20 -34 300 296"></svg><h2>${t(gana ? "¡Has ganado!" : empate ? "¡Empate!" : "Esta vez no")}</h2><p>${t(gana ? (v ? `¡${v + 1} victorias seguidas!` : "El campo entero es tuyo.") : empate ? "Las dos ovejas siguen en pie." : "Esta vez el campo es suyo. ¿Revancha?")}</p><p class="pt"></p>${sigue ? `<button class="dl-b" data-sigue>${t("¡Seguimos!")} ×${2 ** r.n}<small>${t(`Sin gema · sales con ${vida} de vida`)}</small></button><button class="dl-b s">${t("Guardar puntos")}</button>` : FIN()}</div></div>`);
+      const bo = crearBo(q.querySelector("svg"), { estado: gana ? "feliz" : empate ? "normal" : "triste", quieto, color: lana(m), ropa: m.ropa }), pie = q.firstChild;
       if (gana && !quieto && op.gesto) try { bo.gesto(op.gesto); } catch { /* sin baile */ }
-      b1.onclick = () => juega(); b2.onclick = () => elige();
+      const ata = () => { const [a, b] = pie.querySelectorAll("button"); a.onclick = () => juega(); b.onclick = () => elige(); };
       e.appendChild(q); const para = limpia; limpia = () => { bo.para(); para(); };
-      const extra = op.alTerminar && op.alTerminar({ gana, empate, rival, heroe: m.id, puntos });
-      q.querySelector(".pt").textContent = [t(`+${puntos} puntos`), extra].filter(Boolean).join(" · "); refresca();
+      const extra = op.alDuelo && op.alDuelo({ gana, empate, rival, heroe: m.id, puntos, victorias: v });
+      q.querySelector(".pt").textContent = [t(`+${puntos} puntos`), v ? t(`Total: ${r.total}`) : "", extra].filter(Boolean).join(" · ");
+      if (!sigue) { ata(); cobra(); refresca(); return; }
+      if (op.alMarcar) op.alMarcar(r.total);
+      const [b1, b2] = pie.querySelectorAll("button");
+      // Guardar deja la pantalla en su sitio y cambia los botones: el siguiente toque ya es otra partida
+      r.espera = () => { r.espera = null; b1.remove(); b2.remove(); pie.insertAdjacentHTML("beforeend", FIN()); ata(); cobra(); refresca(); };
+      b1.onclick = () => { if (!r.espera) return; r.espera = null; son("rival"); empareja(); };
+      b2.onclick = () => { if (r.espera) r.espera(); };
     }
   }
   elige();
-  return { atras() { if (!cierra) return false; cierra(); return true; }, refresca, avisa, destruye() { if (cierra) cierra(); vivo = false; limpia(); caja.remove(); }, caja, _campo: (a, b) => campo(heroe(a), heroe(b), { id: null, nombre: "Rival de prueba" }), get _p() { return ultimo; } };
+  return { atras() { if (!cierra) return false; cierra(); return true; }, refresca, avisa, destruye() { if (cierra) cierra(); vivo = false; document.removeEventListener("visibilitychange", oculta); limpia(); caja.remove(); }, caja, _campo: (a, b) => campo(heroe(a), heroe(b), { id: null, nombre: "Rival de prueba" }), get _p() { return ultimo; } };
 }
 

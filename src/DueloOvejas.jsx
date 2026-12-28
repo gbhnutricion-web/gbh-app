@@ -32,6 +32,8 @@ export default function DueloOvejas(props) {
     let vivo = true;
     const marcador = (v) => { const q = P.current; if (q.scoreRef) q.scoreRef.current = v; if (q.onScoreVivo) q.onScoreVivo(v); };
     const rivales = cargaRivales(perfilId);
+    let reto = null;
+    const resuelve = async () => { const r = reto; reto = null; if (r) try { await sbReq("POST", "rpc/resolver_duelo", r); } catch (e) { console.warn("duelo", e); } };
     const j = montaDuelo(caja.current, {
       nombre: P.current.nombre, sonido: jfx, traduce: t, coma: P.current.lang !== "en",
       buscaRival: async () => { const l = await rivales; return l.length ? l[Math.floor(Math.random() * l.length)] : null; },
@@ -43,12 +45,16 @@ export default function DueloOvejas(props) {
       // La app cobra y, solo si acepta la partida, llama a arrancarRef en el mismo instante
       paga: () => { let ok = false; const q = P.current; q.arrancarRef.current = () => { ok = true; }; q.onPagarYJugar("duelo"); q.arrancarRef.current = null; if (ok) marcador(0); return ok; },
       alMarcar: marcador,
-      alTerminar: ({ gana, empate, rival, puntos }) => { const q = P.current; if (q.scoreRef) q.scoreRef.current = null;
-        const real = perfilId && rival && rival.id && !empate, quita = Math.min(100, (q.puntosSemana || 0) + puntos);
-        (async () => {   // primero la partida y luego el duelo: el servidor descuenta sobre los puntos ya sumados
-          try { await q.onFinPartida(puntos); if (real) await sbReq("POST", "rpc/resolver_duelo", { p_reta: perfilId, p_rival: rival.id, p_gana: gana }); } catch (e) { console.warn("duelo", e); }
-        })();
+      // Los 100 puntos que se cruzan con el rival van solo en el primer duelo de la partida (el que cuesta la gema):
+      // en los encadenados se dobla el premio propio y no se le quita nada a nadie
+      alDuelo: ({ gana, empate, rival, puntos, victorias }) => { const q = P.current;
+        const real = perfilId && rival && rival.id && !empate && !victorias, quita = Math.min(100, (q.puntosSemana || 0) + puntos);
+        reto = real ? { p_reta: perfilId, p_rival: rival.id, p_gana: gana } : null;
+        if (reto && gana) resuelve();   // ganar no depende de los puntos de esta partida: se apunta ya
         return real ? (gana ? "⚔️ +100" : `⚔️ −${quita}`) : ""; },
+      alCerrar: async (puntos) => { const q = P.current; if (q.scoreRef) q.scoreRef.current = null;
+        // primero la partida y luego el duelo perdido: el servidor descuenta sobre los puntos ya sumados
+        try { await q.onFinPartida(puntos); await resuelve(); } catch (e) { console.warn("duelo", e); } },
     });
     juego.current = j;
     if (P.current.atrasRef) P.current.atrasRef.current = () => j.atras();

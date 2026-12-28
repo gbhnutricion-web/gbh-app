@@ -49,8 +49,11 @@ import { AmbitoRanking, SinGimnasio, SinRedGimnasio, PocosEnGimnasio } from "./R
 import CodigoGimnasio from "./CodigoGimnasio.jsx"; // invitación del dueño de un gimnasio y sus socios
 import { prevision, fechaLarga } from "./prevision";                       // 📅 previsión de llegada al peso objetivo (3-dic-2026)
 import { leerTodo } from "./leerTodo";                                // recetas en bloques: PostgREST corta en 1.000 filas sin avisar (12-oct-2026)
+import { leerGuardado, guardar, recuentoPorCategoria } from './almacenRecetario.js';
 import { crearRegistro, instalarGlobales } from "./registroErrores";   // 🩹 fallos de la App a app_errores (4-dic-2026, PEND-2026-479)
 import { persistirCelda, fusionarPlanes } from "./celdaPlan";            // el plan se escribe por CELDAS: ya no pisa lo cambiado en otro dispositivo (15-oct-2026)
+import { refiereA } from "./guardadas";                                  // favoritas y descartadas: el ID solo cuenta si casa también el nombre (PEND-2026-393)
+import { AvisoVersion } from "./BannerVersionNueva";                          // «hay una versión nueva» en las apps de tienda (PEND-2026-387)
 const Cafeina = React.lazy(() => import("./Cafeina.jsx").then(m => ({ default: m.Cafeina })));
 const Creatina = React.lazy(() => import("./Creatina.jsx").then(m => ({ default: m.Creatina })));
 // Tras pintar, se piden en segundo plano: el service worker los guarda y sin red siguen abriendo.
@@ -1666,8 +1669,10 @@ export const leerRecetarioCompleto = async () => {
   if(_recetarioPromesa) return _recetarioPromesa;
   _recetarioPromesa = (async ()=>{
     try{
+      const g = await leerGuardado();   // hasta 24 h en el dispositivo (27-dic-2026)
+      if(g) return (_recetarioCompleto = g);
       const d = await sbLeerTodo("recipes?select=*&order=id_receta.asc");
-      if(Array.isArray(d)) _recetarioCompleto = d;
+      if(Array.isArray(d)){ _recetarioCompleto = d; guardar(d); }
       return Array.isArray(d) ? d : null;
     } finally { _recetarioPromesa = null; }
   })();
@@ -9841,7 +9846,7 @@ export function GBHApp(){
   const saveRecipeToBook = async () => {
     if(!dailyRecipe||!profile) return;
     if(gems < 20){ sfx("error"); showT({icon:"💎",title:t("insufficientGems"),sub:lang==="en"?"You need 20 💎 to save a recipe":"Necesitas 20 💎 para guardar una receta"}); return; }
-    const alreadySaved = savedRecipes.some(r => r.recipe_id === dailyRecipe.id_receta);
+    const alreadySaved = savedRecipes.some(r => refiereA(r, dailyRecipe));
     if(alreadySaved) return;
     // Descontar gemas
     const newGems = gems - 20;
@@ -9883,10 +9888,8 @@ export function GBHApp(){
   // sin esperar a que la receta caiga en su plan. Comparación por recipe_id Y
   // por nombre normalizado: las entradas creadas desde el plan pueden llevar
   // id 'plan_slug' en vez del 'REC###' del catálogo.
-  const _estaGuardada   = (rec)=>savedRecipes.some(s=>s.recipe_id===rec.id_receta
-                            || normNombreG(s.nombre)===normNombreG(rec.nombre));
-  const _estaDescartada = (rec)=>(descartadas||[]).some(d=>d.recipe_id===rec.id_receta
-                            || normNombreG(d.nombre)===normNombreG(rec.nombre));
+  const _estaGuardada   = (rec)=>savedRecipes.some(s=>refiereA(s, rec));
+  const _estaDescartada = (rec)=>(descartadas||[]).some(d=>refiereA(d, rec));
   const saveRecipeFromCatalog = async (rec) => {
     if(!rec||!profile||_estaGuardada(rec)) return;
     if(gems < 20){ sfx("error"); showT({icon:"💎",title:t("insufficientGems"),sub:lang==="en"?"You need 20 💎 to save a recipe":"Necesitas 20 💎 para guardar una receta"}); return; }
@@ -9926,8 +9929,7 @@ export function GBHApp(){
     if(!rec||!profile) return;
     if(_estaDescartada(rec)){
       // Toggle: restaurar (quitar del repositorio oculto)
-      const fuera = (descartadas||[]).filter(d=>d.recipe_id===rec.id_receta
-                      || normNombreG(d.nombre)===normNombreG(rec.nombre));
+      const fuera = (descartadas||[]).filter(d=>refiereA(d, rec));
       const resto = (descartadas||[]).filter(d=>!fuera.includes(d));
       setDescartadas(resto); lsSet(`gbh:discarded:${profile.id}`,resto);
       fuera.forEach(q=>sbReq("DELETE",`discarded_recipes?profile_id=eq.${profile.id}&recipe_id=eq.${encodeURIComponent(q.recipe_id)}`));
@@ -10098,11 +10100,10 @@ export function GBHApp(){
     recCountsRef.current = true;
     (async()=>{
       try{
-        const data = await sbLeerTodo("recipes?select=tipo,categoria&order=id_receta.asc");
-        const rows = Array.isArray(data)?data:[];
-        const byId = {};
-        for(const cat of CATS_COMPLETO) byId[cat.id] = rows.filter(cat.match).length;
-        setRecCounts({total:rows.length, byId});
+        // La suma la hace la base: 21 filas en vez de 8.566 (27-dic-2026). Si faltara la vista, como antes.
+        let data = await sbReq("GET","recipes_recuento?select=tipo,categoria,n");
+        if(!Array.isArray(data) || !data.length) data = await sbLeerTodo("recipes?select=tipo,categoria&order=id_receta.asc");
+        setRecCounts(recuentoPorCategoria(Array.isArray(data)?data:[], CATS_COMPLETO));
       }catch(e){ recCountsRef.current=false; }  // reintentará al reentrar
     })();
   },[tab]);  // eslint-disable-line react-hooks/exhaustive-deps
@@ -12180,7 +12181,7 @@ export function GBHApp(){
           const tc = r ? (tipoColor[r.tipo]||T.g1) : T.g1;
           const ti = r ? emojiPlato(r.nombre, r.tipo) : "🍽️";
           const ingList = r?.ingredientes?.split(/[,;](?![^(]*\))/).map(s=>s.trim()).filter(Boolean) || [];
-          const alreadySaved = r && savedRecipes.some(s => s.recipe_id === r.id_receta);
+          const alreadySaved = r && savedRecipes.some(s => refiereA(s, r));
           const tieneAccesoCompleto = profile?.plan==='premium' || profile?.plan==='standard';
 
           return(
@@ -12853,6 +12854,8 @@ export function GBHApp(){
       {/* ── BOTTOM NAV ────────────────────────────────────────────────────── */}
       {/* src/BarraPestanas.jsx (26-sep-2026): las 8 pestañas iguales, etiquetas en minúscula a 10 px,
           difuminado en el borde por el que quedan pestañas y la activa siempre entera a la vista. */}
+      {/* src/BannerVersionNueva.jsx (PEND-2026-387): solo en las apps de tienda; en la web no lee nada ni sale. */}
+      <AvisoVersion plataforma={ES_IOS_NATIVO?"ios":ES_ANDROID_NATIVO?"android":"web"} sbReq={sbReq} lang={lang} T={T}/>
       <BarraPestanas tab={tab} setTab={irA} t={t} lang={lang} T={T} sfx={sfx} gimnasio={esDuenoGym}/>
     </div>
     </LangCtx.Provider>
