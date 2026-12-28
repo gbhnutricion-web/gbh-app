@@ -214,10 +214,15 @@ export function montaDuelo(raiz, op = {}) {
       if (dulce) { // glucosa: fina y rosa, sobre la vida; late en blanco cuando el siguiente caramelo ya empacha
         const q = j.glucosa / 100, ojo = j.aturdido > 0 || j.glucosa + GOMA.grande.sube >= 100; pildora(x, y - 9, w, 8, ojo && Math.sin(p.t * 14) > 0 ? "#fff" : "#4A1230"); if (q > .02) pildora(x + 1.5, y - 7.5, Math.max(5, (w - 3) * q), 5, "#FF5FA8"); }
       letra(nombre, x + 2, y - (dulce ? 17 : 11), 13, "#fff", null, "left"); pildora(x, y, w, 23, "#0a2e1a"); const g = v / 100, c = g > .5 ? "#4dc97a" : g > .25 ? "#FFC928" : "#F05A4F"; if (v > 0) { pildora(x + 2.5, y + 2.5, Math.max(18, (w - 5) * g), 18, c); } letra(String(Math.ceil(v)), x + w - 10, y + 12.5, 16, "#fff", "rgba(10,46,26,.55)", "right"); };
-    // Escarcha del suelo: tres edades, cada una más fina que la anterior, hasta que se funde
-    const escarcha = () => { if (!p.hielos.length) return; ctx.save(); ctx.lineCap = "round"; ctx.lineJoin = "round";
-      const tira = (w, c, dy) => { for (let k = 0; k < 3; k++) { ctx.beginPath(); for (const q of p.hielos) { const f = q.t / NIEVE.suelo; if ((f > .85 ? 2 : f > .65 ? 1 : 0) !== k) continue; ctx.moveTo(q.ax, q.ay + dy); ctx.lineTo(q.x, q.y + dy); } ctx.lineWidth = w * [1, .7, .35][k]; ctx.strokeStyle = c; ctx.stroke(); } };
-      tira(34, "#7CC4EC", 2); tira(28, "#D8F1FE", 0); ctx.setLineDash([3, 15]); tira(9, "#fff", -3); ctx.restore(); };
+    // Escarcha del suelo: se queda todo el duelo. Se guarda pintada en dos lienzos (hielo y brillos) y solo se añade lo nuevo;
+    // se repinta entera cuando el chicle borra algo, que es cuando la lista cambia por otra
+    const capa = () => { const c = document.createElement("canvas"); c.width = cv.width; c.height = cv.height; const x = c.getContext("2d"); x.setTransform(D, 0, 0, D, 0, 0); x.lineCap = "round"; return x; };
+    let hie = null, bri = null, hlista = null, hn = 0;
+    const escarcha = () => { const l = p.hielos; if (!l.length) return; if (!hie) { hie = capa(); bri = capa(); bri.setLineDash([3, 15]); }
+      if (l !== hlista) { hlista = l; hn = 0; for (const x of [hie, bri]) x.clearRect(0, 0, W, H); }
+      if (hn < l.length) { const tira = (x, w, c, dy, modo) => { x.globalCompositeOperation = modo; x.beginPath(); for (let i = hn; i < l.length; i++) { const q = l[i]; x.moveTo(q.ax, q.ay + dy); x.lineTo(q.x, q.y + dy); } x.lineWidth = w; x.strokeStyle = c; x.stroke(); };
+        tira(hie, 28, "#D8F1FE", 0, "source-over"); tira(hie, 34, "#7CC4EC", 2, "destination-over"); tira(bri, 9, "#fff", -3, "source-over"); hn = l.length; }
+      ctx.drawImage(hie.canvas, 0, 0, W, H); ctx.drawImage(bri.canvas, 0, 0, W, H); };
     // Muñecos: se balancean al andar y se derriten desde abajo, hundiéndose poco a poco en su propio charco
     const nieve = (m) => { {
       const c = Math.max(.05, 1 - m.sale / NIEVE.sale), b = quieto ? 0 : m.vx / NIEVE.vel * .2 + Math.sin(p.t * 14) * .04, w = 1 - (m.nivel - 1 + m.t / NIEVE.cada) / HIELO.max;
