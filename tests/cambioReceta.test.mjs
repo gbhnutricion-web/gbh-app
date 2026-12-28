@@ -7,6 +7,7 @@ import {
   permitidasTodas, puedeComer, recetaDelDiaAlAzar, recetaDelDiaFija,
   estacionDe, deTemporada, CATEGORIAS_GENERALES,
   rolPlatoMenu, listasPlatoMenu, elegirPlatoMenu, recomponerMenu,
+  recetasParaCambio, grupoAlimento, grupoDesayuno, GRUPOS_DESAYUNO, MARGEN_KCAL,
 } from '../src/cambioReceta.js';
 
 const ok = (c, m) => { if (!c) throw new Error(m || 'no se cumple'); };
@@ -391,6 +392,62 @@ export const CASOS = [
     const vistos = new Set();   // control negativo: sin estación ni categorías, como antes, sí salen
     for (let k = 0; k < 90; k++) vistos.add(recetaDelDiaAlAzar({ recetas: todas, azar: () => k / 90 }).id_receta);
     ok(vistos.has('T1') && vistos.has('T2'), 'sin filtros salen las dos');
+  } },
+  // ── Recetario emergente de «Cambiar» (28-dic-2026) ──
+  { que: 'recetario: solo platos de la franja a ±25 kcal del original, y nunca el original', prueba: () => {
+    const lejos = R('REC8', 'Cordero asado', 'Carne', { calorias: 900, proteinas_g: 67, hidratos_g: 90, grasas_g: 31 });
+    const g = recetasParaCambio({ recetas: [...BASE, lejos], actual: ATUN, toma: 'Cena' });
+    const platos = g.flatMap((x) => x.platos);
+    ok(platos.length >= 5, `solo ${platos.length}`);
+    ok(platos.every((p) => Math.abs(p.kcal - 500) <= MARGEN_KCAL), 'kcal fuera de margen');
+    const nombres = platos.map((p) => p.receta.nombre);
+    ok(!nombres.includes('Atún con patatas') && !nombres.includes('Tortitas de avena'), nombres.join());
+  } },
+  { que: 'recetario: un plato de merluza ofrece carne y legumbre, no solo pescado', prueba: () => {
+    const g = recetasParaCambio({ recetas: BASE, actual: { ...ATUN, nombre: 'Merluza en salsa' }, toma: 'Cena' });
+    const grupos = g.map((x) => x.grupo);
+    ok(grupos.includes('carne') && grupos.includes('pescado') && grupos.includes('legumbre'), grupos.join());
+  } },
+  { que: 'recetario: respeta rechazados, descartadas y la lista del servidor', prueba: () => {
+    const n = (o) => recetasParaCambio({ recetas: BASE, actual: ATUN, toma: 'Cena', ...o }).flatMap((x) => x.platos.map((p) => p.receta.id_receta)).sort();
+    igual(n({}), ['REC1', 'REC2', 'REC3', 'REC4', 'REC5']);
+    igual(n({ rechazada: (r) => r.tipo === 'Pescado' }), ['REC4', 'REC5']);
+    igual(n({ descartadas: new Set([normNombreCambio('Pollo asado')]) }), ['REC1', 'REC2', 'REC3', 'REC5']);
+    igual(n({ permitidas: new Set(['REC1', 'REC4']) }), ['REC1', 'REC4']);
+  } },
+  { que: 'recetario: la ración se ajusta y sus macros son los que se enseñan', prueba: () => {
+    const g = recetasParaCambio({ recetas: [R('X', 'Pavo a la plancha', 'Carne', { calorias: 400, proteinas_g: 30, hidratos_g: 40, grasas_g: 13 })], actual: ATUN, toma: 'Cena' });
+    const p = g[0].platos[0]; igual([p.factor, p.kcal, p.p, p.h], [1.25, 500, 38, 50]);
+  } },
+  { que: 'recetario: el centro del margen es la programación, no el último plato elegido', prueba: () => {
+    const g = recetasParaCambio({ recetas: BASE, actual: { ...ATUN, calorias: 524, kcal_objetivo: 500 }, toma: 'Cena' });
+    ok(g.flatMap((x) => x.platos).every((p) => p.kcal === 500), 'se desvió');
+  } },
+  { que: 'recetario: sin nada que encaje devuelve vacío; sin kcal, también', prueba: () => {
+    igual(recetasParaCambio({ recetas: BASE, actual: ATUN, toma: 'Cena', rechazada: () => true }), []);
+    igual(recetasParaCambio({ recetas: BASE, actual: { nombre: 'X' }, toma: 'Cena' }), []);
+  } },
+  { que: 'recetario: cada plato va a su alimento', prueba: () => {
+    const h = (n, t, i) => grupoAlimento({ nombre: n, tipo: t, ingredientes: i });
+    igual([h('Tortilla de espinacas', 'Vegetariana', 'Huevo (120 g), Espinacas (100 g)'), h('Merluza al horno', 'Pescado', 'Merluza (180 g)'),
+      h('Lentejas con verduras', 'Vegana', 'Lentejas (80 g), Zanahoria (50 g)')], ['huevo', 'pescado', 'legumbre']);
+  } },
+  { que: 'recetario: en el desayuno manda la primera palabra del plato', prueba: () => {
+    const d = (nombre, tipo = 'Vegetariana') => grupoDesayuno({ nombre, tipo });
+    igual([d('Gachas de avena con cacao', 'Postre'), d('Tostada con huevo'), d('Huevos revueltos con tostada'), d('Tarta de queso'),
+      d('Tortitas de avena', 'Postre'), d('Batido de plátano y avena'), d('Kiwi con coco'), d('Frutos secos: nueces y pasas'), d('Algo nuevo'), d('Leche frita', 'Postre'),
+      d('Postre de fresas', 'Postre'), d('Brochetas de fruta')],
+      ['desayuno', 'tostada', 'huevo', 'postre', 'tortitas', 'batido', 'fruta', 'picoteo', 'picoteo', 'postre', 'postre', 'fruta']);
+  } },
+  { que: 'recetario: merienda por tipo de plato y cena por alimento', prueba: () => {
+    const R = (id_receta, nombre, tipo, categoria) => ({ id_receta, nombre, tipo, categoria, calorias: 300, proteinas_g: 15, hidratos_g: 35, grasas_g: 10, ingredientes: '' });
+    const recetas = [R(1, 'Bizcocho de cacao', 'Postre', 'Desayuno/Almuerzo/Merienda'), R(2, 'Tostada de pavo', 'Carne', 'Desayuno/Almuerzo/Merienda'),
+      R(3, 'Yogur con nueces', 'Vegetariana', 'Desayuno/Almuerzo/Merienda'), R(4, 'Pollo con arroz', 'Carne', 'Comida/Cena')];
+    const actual = { ...R(9, 'Otro', 'Postre', 'x'), kcal_objetivo: 300 };
+    const g = (toma) => recetasParaCambio({ recetas, actual, toma }).map((x) => x.grupo);
+    for (const t of ['Desayuno', 'Almuerzo', 'Merienda']) igual(g(t), ['desayuno', 'tostada', 'postre']);
+    igual(g('Cena'), ['carne']);
+    igual(GRUPOS_DESAYUNO.slice(0, 3), ['desayuno', 'tostada', 'postre']);
   } },
 ];
 

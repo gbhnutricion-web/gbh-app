@@ -82,6 +82,7 @@ import { leerObjetivo } from "./AvisoPeso.jsx";
 import { RenovarObjetivo, textosCaduco } from "./RenovarObjetivo.jsx";                // objetivo desfasado: se renueva en un minuto (24-dic-2026)
 import { EligePlazo } from "./EligePlazo.jsx";
 import { BoVivo } from "./BoVivo.jsx";                                       // Bo articulado (26-dic-2026)
+import { resumenSemana, respuestaSemana, tomasPrevistas } from "./semanaPasada.js"; // porcentaje sobre todo el plan, no sobre lo apuntado
 import { Cuenta, FONDO_ESCENA, MisionEscena, RachaEscena, SemanaEscena } from "./EscenaBo.jsx"; // celebraciones con Bo (26-dic-2026)
 import { Cofre3D, Moneda3D } from "./Volumen.jsx";                            // volumen sin librerías (26-dic-2026)
 import { PLAZO_ANTIGUO, llegaEnPlazo, pidePlazo, plazoValido, textoKg, textoPlazo } from "./plazoObjetivo.js";
@@ -9460,7 +9461,9 @@ export function GBHApp(){
         if(lsGet(`gbh:consejodia:${id}`,"")===toKey()) return;
         // Algo abierto (o la pantalla en segundo plano): se vuelve a mirar, sin gastar el día.
         if(consejoBloqueoRef.current||document.hidden){ if(++vueltas<20) tm=setTimeout(mirar,4000); return; }
-        const sem=semanaPasada(id,logs);
+        const sem=await semanaPasada(id);
+        if(!vivo||lsGet(`gbh:consejodia:${id}`,"")===toKey()) return;
+        if(sem&&consejoBloqueoRef.current){ if(++vueltas<20) tm=setTimeout(mirar,4000); return; }   // se abrió algo mientras leía
         if(sem){ lsSet(`gbh:consejodia:${id}`,toKey()); sfx("misiones"); setSemana(sem); return; }
         const ctx=consejoCtxRef.current(), vistos=leerVistos(id);
         if(ctx.plan!=="premium"&&ctx.targetKcal&&!ctx.enPausa&&!Object.values(vistos).includes(toKey())){
@@ -13899,7 +13902,7 @@ export const PLAN_CUMPL = [
   {k:'menos',    es:'Menos',       en:'Less',     ic:'➖', c:T.au1},
   {k:'anadida',  es:'Añadí',       en:'Added',    ic:'➕', c:T.blue},   // la receta y, además, otros platos o ingredientes
   {k:'fuera',    es:'La cambié',   en:'Swapped',  ic:'🔄', c:T.pur},    // otra cosa en vez de la receta (fuera o en casa)
-  {k:'saltada',  es:'Me la salté', en:'Skipped',  ic:'⏭️', c:T.red},
+  {k:'saltada',  es:'Me la salté', en:'Skipped',  ic:'❌', c:T.red},
   {k:'cambiada', es:'La cambié',   en:'Swapped',  ic:'🔄', c:T.pur, oculto:true},   // clave histórica: se lee, no se ofrece
 ];
 const PLAN_TIPO_IC = {Carne:'🥩',Pescado:'🐟',Vegetariana:'🥗',Vegana:'🌱',Ensalada:'🥬','Sopa/Crema':'🍲',Postre:'🍰',Directo:'🍃',
@@ -13994,54 +13997,54 @@ async function exportarSeguimientoCSV(profileId, nombre){
 // Agregación de cumplimiento — UN solo cálculo, dos consumidores (SeguimientoView
 // y el espejo). `mealsDe(key)` devuelve el meals_log de esa fecha; `fechas` es la
 // ventana (mes natural o lunes-domingo); `semanaDe(key,i)` agrupa en semanas
-// (opcional: sin él, todo cae en el grupo 0).
-function espejoAgregar(mealsDe, fechas, semanaDe){
-  const porEstado={seguida:0,menos:0,anadida:0,fuera:0,saltada:0};
+// (opcional: sin él, todo cae en el grupo 0). `tocan` = {fecha:[tomas]}: la que tocaba y
+// no se apuntó cuenta como NO hecha (`sin`); si no, siempre saldría cerca del 100 %.
+function espejoAgregar(mealsDe, fechas, semanaDe, tocan){
+  const porEstado={seguida:0,menos:0,anadida:0,fuera:0,saltada:0,sin:0};
   const porToma={}; PLAN_TOMAS.forEach(t=>porToma[t]={seguida:0,total:0});
-  const semanas={}; let totalReg=0;
+  const semanas={}; let totalReg=0, total=0;
   fechas.forEach((k,i)=>{
     const meals = mealsDe(k)||{};
     const w = semanaDe? semanaDe(k,i) : 0;
-    PLAN_TOMAS.forEach(t=>{ let e=meals[t]; if(!e) return; if(e==='cambiada') e='fuera';   // clave histórica (hasta 14-sep-2026) = «la cambié»
-      totalReg++;
+    PLAN_TOMAS.forEach(t=>{ let e=meals[t]; if(!e){ if(!tocan?.[k]?.includes(t)) return; e='sin'; } if(e==='cambiada') e='fuera';   // clave histórica (hasta 14-sep-2026) = «la cambié»
+      total++; if(e!=='sin') totalReg++;
       if(porEstado[e]!==undefined) porEstado[e]++;
       porToma[t].total++; if(e==='seguida') porToma[t].seguida++;
       if(!semanas[w]) semanas[w]={seguida:0,total:0};
       semanas[w].total++; if(e==='seguida') semanas[w].seguida++;
     });
   });
-  const cumpl = totalReg? Math.round(porEstado.seguida/totalReg*100):0;
-  return {porEstado,porToma,semanas,totalReg,cumpl};
+  const cumpl = total? Math.min(porEstado.seguida<total?99:100, Math.round(porEstado.seguida/total*100)):0;   // 100 % es TODO
+  return {porEstado,porToma,semanas,totalReg,total,cumpl};
 }
 
-// Redacción: números literales, nunca culpa. Estos términos NO pueden aparecer
-// en ninguna frase generada (hay test que lo comprueba).
-const ESPEJO_PROHIBIDO = ["solo","deberías","deberias","te has saltado","otra vez"];
+// Redacción: números literales, nunca culpa (palabras vetadas: tests/semanaPasada.cases.mjs).
 const ESPEJO_SING = {
   es:{Desayuno:'el desayuno',Almuerzo:'el almuerzo de media mañana',Comida:'la comida del mediodía',Merienda:'la merienda',Cena:'la cena'},
   en:{Desayuno:'breakfast',Almuerzo:'the morning snack',Comida:'lunch',Merienda:'the afternoon snack',Cena:'dinner'}};
 
 // ── Resumen de la semana pasada (lo pinta SemanaEscena, a pantalla completa) ──
-// Mismos agregados (espejoAgregar) sobre la ventana lunes-domingo anterior. De lunes a
-// miércoles y una vez por semana. Sin registros devuelve null: ni resumen vacío ni reproche.
-function semanaPasada(id, logs){
+// De lunes a miércoles y una vez por semana. Cuenta sobre TODAS las comidas del plan y con
+// los registros del SERVIDOR (los del móvil pueden venir a medias); sin red, null y ya saldrá.
+const tomasDePlan=(p)=>({fecha_gen:p.fecha_gen, tomas:Object.fromEntries(PLAN_TOMAS.map(t=>[t,
+  Object.fromEntries(Object.entries(p.plan_json?.[t]||{}).map(([d,c])=>[d,!!c?.Nombre_Receta]))]))});
+async function semanaPasada(id){
   const hoy=new Date(); hoy.setHours(12,0,0,0);
   const dow=(hoy.getDay()+6)%7;
   if(!id||dow>2) return null;
   const lunes=new Date(hoy); lunes.setDate(hoy.getDate()-dow);
-  const lsKey=`gbh:espejo:sem:${id}:${toKey(lunes)}`;
+  const lsKey=`gbh:espejo:sem2:${id}:${toKey(lunes)}`;
   if(lsGet(lsKey,false)) return null;
   const fechas=[]; for(let i=7;i>=1;i--){ const d=new Date(lunes); d.setDate(lunes.getDate()-i); fechas.push(toKey(d)); }
-  const logsMap={}; (logs||[]).forEach(l=>{ if(l?.date) logsMap[l.date]=l.meals||{}; });
-  const stats=espejoAgregar(k=>logsMap[k], fechas);
-  if(!stats.totalReg) return null;
-  const tomas=PLAN_TOMAS
-    .map(t=>({es:ESPEJO_SING.es[t], en:ESPEJO_SING.en[t], total:stats.porToma[t].total, p:stats.porToma[t].total?Math.round(stats.porToma[t].seguida/stats.porToma[t].total*100):0}))
-    .filter(x=>x.total>=3);                             // en una semana, 3 registros de una toma ya son base
-  let mejor=null, margen=null;
-  if(tomas.length){ const m=tomas.reduce((a,b)=>b.p>a.p?b:a); if(m.p>0) mejor=m; }
-  if(mejor&&tomas.length>1){ const v=tomas.filter(x=>x!==mejor).reduce((a,b)=>b.p<a.p?b:a); if(v.p<mejor.p) margen=v; }
-  return {lsKey, cumpl:stats.cumpl, dias:fechas.map(k=>PLAN_TOMAS.some(t=>logsMap[k]?.[t])), mejor, margen};
+  const [filas,planes]=await Promise.all([
+    sbReq("GET",`daily_logs?profile_id=eq.${id}&log_date=gte.${fechas[0]}&log_date=lte.${fechas[6]}&select=log_date,meals_log`),
+    sbReq("GET",`weekly_plans?profile_id=eq.${id}&fecha_gen=lt.${toKey(lunes)}&select=plan_json,fecha_gen&order=fecha_gen.desc.nullslast&limit=4`)]);
+  if(!Array.isArray(filas)||!Array.isArray(planes)) return null;
+  const registros={}; filas.forEach(f=>{ registros[f.log_date]=f.meals_log||{}; });
+  const r=resumenSemana({registros, fechas, planes:planes.map(tomasDePlan)});
+  if(!r) return null;
+  const pon=(x)=>x&&({...x, es:ESPEJO_SING.es[x.toma], en:ESPEJO_SING.en[x.toma]});
+  return {...r, lsKey, mejor:pon(r.mejor), margen:pon(r.margen), resp:respuestaSemana(r,Math.round(lunes.getTime()/604800000))};
 }
 
 // ── Vista de SEGUIMIENTO: calendario de cumplimiento por comida + gráficas ────
@@ -14063,6 +14066,7 @@ export function SeguimientoView({profile, lang}){
   const [mes,setMes]   = React.useState(hoy.getMonth());
   const [tomaSel,setTomaSel] = React.useState(PLAN_TOMAS[0]);
   const [logs,setLogs] = React.useState({});
+  const [planesSeg,setPlanesSeg] = React.useState([]);   // qué comidas tocaban cada día
   const [card,setCard] = React.useState(0);
   const scRef = React.useRef(null);
 
@@ -14074,6 +14078,8 @@ export function SeguimientoView({profile, lang}){
       (Array.isArray(cache)?cache:[]).forEach(l=>{ if(l?.date && (l.meals||l.note)) seed[l.date]={meals:l.meals||{}, note:l.note||''}; });
       setLogs(seed);
     }catch{}
+    sbReq('GET',`weekly_plans?profile_id=eq.${profile.id}&select=plan_json,fecha_gen&order=fecha_gen.desc.nullslast&limit=12`)
+      .then(rows=>{ if(Array.isArray(rows)) setPlanesSeg(rows.map(tomasDePlan)); }).catch(()=>{});
     sbReq('GET',`daily_logs?profile_id=eq.${profile.id}&select=log_date,meals_log,day_note&order=log_date.desc&limit=370`)
       .then(rows=>{ if(!Array.isArray(rows)) return;
         const m={}; rows.forEach(r=>{ const k=r.log_date; if(k) m[k]={meals:r.meals_log||{}, note:r.day_note||''}; });
@@ -14095,8 +14101,12 @@ export function SeguimientoView({profile, lang}){
   // semanal, cambia en un único sitio para los dos consumidores.
   const stats = React.useMemo(()=>{
     const fechas=[]; for(let d=1; d<=diasEnMes; d++) fechas.push(keyDe(d));
-    return espejoAgregar(k=>logs[k]?.meals, fechas, (k,i)=>Math.floor((offset+i)/7));
-  },[logs,anio,mes,offset,diasEnMes]); // eslint-disable-line react-hooks/exhaustive-deps
+    const registros=Object.fromEntries(Object.entries(logs).map(([k,l])=>[k,l?.meals]));
+    const desde=Object.keys(registros).filter(k=>PLAN_TOMAS.some(t=>registros[k]?.[t])).sort()[0];
+    const ayer=new Date(); ayer.setDate(ayer.getDate()-1);
+    const tocan=tomasPrevistas({registros,planes:planesSeg,fechas,desde,hasta:toKey(ayer)});
+    return espejoAgregar(k=>logs[k]?.meals, fechas, (k,i)=>Math.floor((offset+i)/7), tocan);
+  },[logs,planesSeg,anio,mes,offset,diasEnMes]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const mesAnt = ()=>{ if(mes===0){setMes(11);setAnio(a=>a-1);} else setMes(m=>m-1); };
   const mesSig = ()=>{ if(enMesActual) return; if(mes===11){setMes(0);setAnio(a=>a+1);} else setMes(m=>m+1); };
@@ -14180,7 +14190,8 @@ export function SeguimientoView({profile, lang}){
                 <div style={{flex:1}}>
                   <div style={{fontSize:12,color:T.t2,fontFamily:"'DM Sans',sans-serif",lineHeight:1.6}}>
                     <div><b style={{color:T.g1}}>{stats.porEstado.seguida}</b> {EN?'meals followed':'comidas seguidas'}</div>
-                    <div><b style={{color:T.t1}}>{stats.totalReg}</b> {EN?'meals logged':'comidas registradas'}</div>
+                    <div><b style={{color:T.t1}}>{stats.total}</b> {EN?'planned meals':'comidas previstas'}</div>
+                    <div><b style={{color:T.t3}}>{stats.porEstado.sin}</b> {EN?'not logged':'sin apuntar'}</div>
                     <div><b style={{color:T.pur}}>{stats.porEstado.fuera}</b> {EN?'eaten out':'comiste fuera'}</div>
                   </div>
                 </div>
@@ -14198,7 +14209,7 @@ export function SeguimientoView({profile, lang}){
             {/* 3 · Reparto de estados */}
             <div style={{...cardSty,marginRight:12}}>
               <div style={{fontWeight:900,fontSize:13.5,color:T.t1,marginBottom:12,...TT}}>{EN?'Breakdown':'Reparto de estados'}</div>
-              {PLAN_CUMPL.filter(c=>!c.oculto).map((c,i)=>{ const n=stats.porEstado[c.k]||0; const pct=stats.totalReg?Math.round(n/stats.totalReg*100):0; return(
+              {[...PLAN_CUMPL.filter(c=>!c.oculto),{k:'sin',ic:'▫️',es:'Sin apuntar',en:'Not logged',c:T.t3}].map((c,i)=>{ const n=stats.porEstado[c.k]||0; const pct=stats.total?Math.round(n/stats.total*100):0; return(
                 <div key={c.k} className="stagger-in" style={{animationDelay:escalon(i),marginBottom:9}}>
                   <div style={{display:'flex',justifyContent:'space-between',fontSize:11.5,marginBottom:3,fontFamily:"'DM Sans',sans-serif"}}><span style={{color:T.t2}}>{c.ic} {EN?c.en:c.es}</span><span style={{color:c.c,fontWeight:800}}>{n} · {pct}%</span></div>
                   <BarraProgreso pct={pct} color={c.c}/>
