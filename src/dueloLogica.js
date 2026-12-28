@@ -146,10 +146,16 @@ const pies = (p) => { const [a, c] = topeY(p); return [a + PIE, Math.min(c + PIE
 // Los poderes que persiguen al rival caen a su altura, esté en la mitad que esté
 const cerca = (p, y, m = 130) => { const [a, c] = pies(p); return [Math.max(a, Math.min(c - m, y - m)), Math.min(c, Math.max(a + m, y + m))]; };
 const lado = (n, h, y) => ({ lado: n, h, x: ANCHO / 2, y, vx: 0, vy: 0, mira: n ? Math.PI : 0, burbuja: 0, magma: h.defensa === "magma" ? MAGMA.max : 0, glucosa: 0, aturdido: 0, pegado: 0, suelto: 0, arde: 0, tic: 0, sana: 0, zarza: 0, pincho: 0, frio: 0, friot: 0, helado: 0, inmune: 0, preso: false, vida: VIDA, tiro: .5 + n * .1, ataque: 3, defensa: 5, golpe: 9, dispara: 9, obj: null });
+// Racha «¡Seguimos!»: quien gana puede encadenar otro rival sin gastar gema, con la vida que le queda, y cada victoria
+// vale el doble que la anterior (×1, ×2, ×4…). Lo ganado no se pierde nunca; perder o empatar cierra la racha.
+// `cura`: vida que se recupera entre duelo y duelo. `tope`: máximo que el servidor acepta por partida.
+export const RACHA = { cura: 0, tope: 10000 };
+export const sumaRacha = (total, puntos, gana, victorias) => Math.min(RACHA.tope, total + puntos * (gana ? 2 ** victorias : 1));
 // arriba/mitad/abajo: alturas del campo en unidades del juego
-export function creaPartida({ yo, rival, arriba = 60, mitad = 340, abajo = 620, nivel = .5, azar = Math.random }) {
-  return { t: 0, arriba, mitad, abajo, nivel, azar, bolas: [], gomas: [], rayos: [], rastros: [], rv: 0, nieves: [], hielos: [], brotes: [], copias: [], ev: [], fin: null,
+export function creaPartida({ yo, rival, arriba = 60, mitad = 340, abajo = 620, nivel = .5, azar = Math.random, vida = VIDA }) {
+  const p = { t: 0, arriba, mitad, abajo, nivel, azar, bolas: [], gomas: [], rayos: [], rastros: [], rv: 0, nieves: [], hielos: [], brotes: [], copias: [], ev: [], fin: null,
     j: [lado(0, heroe(rival), (arriba + mitad) / 2 - 10), lado(1, heroe(yo), (mitad + abajo) / 2 + 20)], bot: { t: 0, fallo: 0, x: ANCHO / 2, y: 0, esquiva: 0 } };
+  p.j[1].vida = Math.max(1, Math.min(VIDA, vida)); return p;   // en una racha sales con la vida que te quedaba
 }
 function lanza(p, yo, ang = 0, vel = 1, dano = R.dano) {
   const v = R.bola * vel, a = yo.mira + ang, sx = Math.sin(a), sy = Math.cos(a);
