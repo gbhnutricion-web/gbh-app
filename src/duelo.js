@@ -381,8 +381,8 @@ export function montaDuelo(raiz, op = {}) {
       son(gana ? "victoria" : "derrota");
       const r = racha || (racha = { n: 0, total: 0, vida: VIDA }), v = r.n, base = puntosDuelo(p, gana, empate), antes = r.total;
       r.total = sumaRacha(antes, base, gana, v); if (gana) { r.n++; r.vida = Math.min(VIDA, p.j[1].vida + RACHA.cura); }
-      const puntos = r.total - antes, sigue = gana && r.total < RACHA.tope, vida = Math.max(1, Math.ceil(r.vida));
-      const q = nodo(`<div class="dl-f" style="--c:${m.ui[0]};--o:${m.ui[1]}"><div><svg viewBox="-20 -34 300 296"></svg><h2>${t(gana ? "¡Has ganado!" : empate ? "¡Empate!" : "Esta vez no")}</h2><p>${t(gana ? (v ? `¡${v + 1} victorias seguidas!` : "El campo entero es tuyo.") : empate ? "Las dos ovejas siguen en pie." : "Esta vez el campo es suyo. ¿Revancha?")}</p><p class="pt"></p>${sigue ? `<button class="dl-b" data-sigue>${t("¡Seguimos!")} ×${2 ** r.n}<small>${t(`Sin gema · sales con ${vida} de vida`)}</small></button><button class="dl-b s">${t("Guardar puntos")}</button>` : FIN()}</div></div>`);
+      const puntos = r.total - antes, sigue = gana && r.total < RACHA.tope;
+      const q = nodo(`<div class="dl-f" style="--c:${m.ui[0]};--o:${m.ui[1]}"><div><svg viewBox="-20 -34 300 296"></svg><h2>${t(gana ? "¡Has ganado!" : empate ? "¡Empate!" : "Esta vez no")}</h2><p>${t(gana ? (v ? `¡${v + 1} victorias seguidas!` : "El campo entero es tuyo.") : empate ? "Las dos ovejas siguen en pie." : "Esta vez el campo es suyo. ¿Revancha?")}</p><p class="pt"></p>${sigue ? `<button class="dl-b" data-sigue>${t("Siguiente partida")}<small>${t("Duplica tus ganancias")}</small></button><button class="dl-b s">${t("Guardar puntos")}</button>` : FIN()}</div></div>`);
       const bo = crearBo(q.querySelector("svg"), { estado: gana ? "feliz" : empate ? "normal" : "triste", quieto, color: lana(m), ropa: m.ropa }), pie = q.firstChild;
       if (gana && !quieto && op.gesto) try { bo.gesto(op.gesto); } catch { /* sin baile */ }
       const ata = () => { const [a, b] = pie.querySelectorAll("button"); a.onclick = () => juega(); b.onclick = () => elige(); };

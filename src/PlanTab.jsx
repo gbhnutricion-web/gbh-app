@@ -20,7 +20,7 @@ import { costePorRacion, racionesDeLaLista, textosCajaRacion } from "./raciones"
 import { fusionarPlanes, persistirCelda } from "./celdaPlan";
 import { abrirCompraApple } from "./CompraApple"; // compra de Apple del Estándar en iOS (PEND-2026-319, 11-nov-2026)
 import { seguirEsperando } from './esperaPlan.js';
-import { BotonCompartirReceta, EnlaceAnual, ES_ANDROID_NATIVO, ES_IOS_NATIVO, ES_NATIVO, GBHApp, GBH_GEN_TOKEN, GBH_SERVER_URL, GBH_WHATSAPP, MiniListaCompra, OverlayGenerando, PLAN_CUMPL, PLAN_DIAS, PLAN_DIAS_F, PLAN_TIPO_BG, PLAN_TIPO_COLOR, PLAN_TOMAS, PLAN_TOMA_IC, PlanConfig, REDUCED_MOTION, SUPL_IC, SeguimientoView, Sheep, T, _fmtCompra, abrirCheckoutStripe, agregarListaCompra, alpha, boIA, boIAConsentir, boRegistrar, costeListaItems, costeRecetaJS, emojiPlato, enqueue, escalarIngredientesJS, escalon, eurES, fusionarIngredientesJS, getSesion, apuntarVisto, entrenosSabidos, guardarKcalAjustadas, guardarObjetivo, leerVistos, interpretarRechazados, leerRecetarioCompleto, lsGet, lsSet, menuEtiqueta, menuEtiquetaCorta, normSupl, racionEtiqueta, racionTextoJS, recetaRechazadaJS, sbDirect, sbReq, suplHechosKey, suplTrasToma, toKey, txtWebAndroid, setPerfilActualId } from "./App.jsx";
+import { BotonCompartirReceta, EnlaceAnual, ES_ANDROID_NATIVO, ES_IOS_NATIVO, ES_NATIVO, GBHApp, GBH_GEN_TOKEN, GBH_SERVER_URL, GBH_WHATSAPP, MiniListaCompra, OverlayGenerando, PLAN_CUMPL, PLAN_DIAS, PLAN_DIAS_F, PLAN_TIPO_BG, PLAN_TIPO_COLOR, PLAN_TOMAS, PLAN_TOMA_IC, PlanConfig, REDUCED_MOTION, SUPL_IC, SeguimientoView, Sheep, T, _fmtCompra, abrirCheckoutStripe, agregarListaCompra, alpha, boIA, boIAConsentir, boRegistrar, costeListaItems, costeRecetaJS, emojiPlato, enqueue, escalarIngredientesJS, escalon, eurES, fusionarIngredientesJS, getSesion, apuntarVisto, entrenosSabidos, guardarKcalAjustadas, guardarObjetivo, leerVistos, interpretarRechazados, leerCandidatasCambio, precargarCandidatasCambio, leerInstrucciones, leerRecetarioCompleto, lsGet, lsSet, menuEtiqueta, menuEtiquetaCorta, normSupl, racionEtiqueta, racionTextoJS, recetaRechazadaJS, sbDirect, sbReq, suplHechosKey, suplTrasToma, toKey, txtWebAndroid, setPerfilActualId } from "./App.jsx";
 import { precioEstandar } from "./precioEstandar.js";
 import { avisoGenerada, esConjunta, filtroPlanPareja, planDeLaPareja } from "./parejaSemana.js"; // la misma semana para los dos (24-dic-2026)
 import { AvisoPeso, leerObjetivo, responderAviso } from "./AvisoPeso.jsx"; // peso real frente al esperado (24-dic-2026)
@@ -804,6 +804,31 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
     return mapa;
   }
 
+  // Para «Cambiar» no hace falta el recetario entero: bastan las candidatas del hueco, ligeras. La
+  // preparación de la elegida se pide sola al elegirla. Un nombre repetido cuenta una vez, como en la caché.
+  const recetasDeCambio = async (kcal, toma)=>{
+    const mapa = {};
+    ((await leerCandidatasCambio(kcal, toma))||[]).forEach(r=>{ if(r.nombre) mapa[normNombre(r.nombre)] = r; });
+    return Object.values(mapa);
+  };
+  const franjaPlato = (rol)=> rol==='postre'?'Merienda':rol==='guarnicion'?'Guarnición':'Comida';   // la de filtroRol
+  React.useEffect(()=>{
+    if(!openToma||!tomaReceta) return;
+    const rol = tomaMenu ? rolPlatoMenu(tomaMenu.etiquetas, platoSel) : null;
+    precargarCandidatasCambio(tomaReceta.kcal_objetivo||tomaReceta.calorias, rol?franjaPlato(rol):openToma);
+  },[openToma, platoSel, tomaReceta?.nombre]); // eslint-disable-line react-hooks/exhaustive-deps
+  // La preparación de la elegida. Sin red no se cambia ni se cobra: el plato quedaría guardado sin pasos.
+  const conPreparacion = async (r)=>{
+    if(r.instrucciones!==undefined) return r;
+    const pasos = await leerInstrucciones(r.id_receta);
+    if(pasos===null){
+      sfx&&sfx("error");
+      showT&&showT({icon:"📶",title:lang==='en'?'No connection':'Sin conexión',sub:lang==='en'?'Nothing changed. Try again.':'No se ha cambiado nada. Inténtalo de nuevo.'});
+      return null;
+    }
+    return {...r, instrucciones:pasos};
+  };
+
   // Normaliza un plato del menú desglosado al formato de tomaReceta.
   // Los platos vienen del plan YA escalados a la ración del paciente (kcal,
   // macros e ingredientes), igual que las celdas normales de planes nuevos.
@@ -940,8 +965,7 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
     }
     // Menú de dos platos: se cambia SOLO el plato que se ve (12-oct-2026).
     if(tomaMenu) return await cambiarPlatoMenu({sinIng, tipoR, costeCambio, listar, aMano});
-    const mapa = await cargarRecetasCache();
-    const recetas = Object.values(mapa);
+    const recetas = aMano ? [] : await recetasDeCambio(tomaReceta.kcal_objetivo||tomaReceta.calorias, openToma);
     // ── Qué receta sale: src/cambioReceta.js (28-sep-2026) ────────────────────
     // DURO: la franja, la lista del servidor (plan_json.cambio_receta: dieta,
     // sin gluten, sin carne, desayuno realista, rechazados y alergias de su
@@ -983,7 +1007,8 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
       showT&&showT({icon:"🚫",title:lang==='en'?'No alternative':'Sin alternativa',sub:lang==='en'?'No similar recipe available':'No hay receta similar disponible'});
       return {ok:false, motivo:'sin_alternativa'};
     }
-    const elegida = res.receta;
+    const elegida = await conPreparacion(res.receta);
+    if(!elegida) return {ok:false, motivo:'red'};
     guardarMemoriaCambio(almacen, memClave, {...mem, actual:tomaReceta, elegida, reinicio:res.reinicio});
     // Descontar gemas (0 durante la prueba: invita la casa)
     if(costeCambio>0){
@@ -1054,11 +1079,10 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
     const celda = planJ?.[openToma]?.[String(selDay)];
     const platos = Array.isArray(celda?.platos) ? celda.platos : [];
     if(!plan || !celda?.compuesta || platos.length<2 || !platos[i]) return {ok:false};
-    const mapa = await cargarRecetasCache();
-    const recetas = Object.values(mapa);
     const etiqueta = (Array.isArray(celda.etiquetas)&&celda.etiquetas[i]) || (i===0?'1º':'2º');
     const rol = rolPlatoMenu(celda.etiquetas, i);
     const actual = platoMenuAReceta(platos[i]);     // kcal_objetivo: las del plato en la programación
+    const recetas = aMano ? [] : await recetasDeCambio(actual.kcal_objetivo||actual.calorias, franjaPlato(rol));
     let almacen = null;
     try{ almacen = window.localStorage; }catch(e){ almacen = null; }
     const memClave = claveMemoriaCambio(profile.id, plan?.semana ?? '', `${openToma}:${i+1}`, selDay);
@@ -1091,7 +1115,8 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
       showT&&showT({icon:"🚫",title:lang==='en'?'No alternative':'Sin alternativa',sub:lang==='en'?'No similar dish available':'No hay plato similar disponible'});
       return {ok:false, motivo:'sin_alternativa'};
     }
-    const elegida = res.receta;
+    const elegida = await conPreparacion(res.receta);
+    if(!elegida) return {ok:false, motivo:'red'};
     guardarMemoriaCambio(almacen, memClave, {...mem, actual, elegida, reinicio:res.reinicio});
     if(costeCambio>0){
       const newGems = gems - costeCambio;
@@ -1969,6 +1994,47 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
               ))}
             </div>
           </div>
+          {/* Botones: cambiar receta (10💎), guardar (20💎) y descartar (gratis).
+              Justo bajo la tarjeta de macros, antes de los ingredientes (Alejandro, 29-dic-2026). */}
+          <div style={{display:'flex',gap:10,marginBottom:12}}>
+            {/* Cambiar receta. En un MENÚ DESGLOSADO cambia solo el plato que
+                se ve («Cambiar 1º», «Cambiar 2º») y la celda se recompone con
+                los totales nuevos (cambiarPlatoMenu, 12-oct-2026); hasta ese
+                día el botón no salía en los menús. Guardar/descartar operan
+                también sobre el plato visible (son recetas del recetario). */}
+            <button data-abrir-recetario onClick={()=>{sfx&&sfx('tap');setRecetario(true);}}
+              style={{flex:1,background:'rgba(100,181,246,0.15)',border:'1.5px solid rgba(100,181,246,0.4)',
+                      borderRadius:16,padding:'14px 10px',cursor:'pointer',
+                      display:'flex',flexDirection:'column',alignItems:'center',gap:4}}>
+              <span style={{fontSize:20}}>🔄</span>
+              <span style={{fontSize:12,fontWeight:900,color:T.platos,fontFamily:"'Nunito',sans-serif"}}>
+                {lang==='en'?'Change':'Cambiar'}{tomaMenu?' '+menuEtiquetaCorta(tomaMenu.etiquetas[platoSel],lang):''}
+              </span>
+              <span style={{fontSize:10,color:enTrial?T.g1:T.t3,fontWeight:enTrial?900:400}}>{enTrial?(lang==='en'?'Free · trial':'Gratis · prueba'):'10 💎'}</span>
+            </button>
+            <button onClick={recetaYaGuardada?undefined:guardarRecetaToma}
+              style={{flex:1,background:recetaYaGuardada?alpha(T.g1,0.15):(gems<20?'rgba(255,255,255,0.05)':alpha(T.au1,0.12)),
+                      border:recetaYaGuardada?'1.5px solid '+T.bG:(gems<20?'1.5px solid rgba(255,255,255,0.08)':`1.5px solid ${alpha(T.au1,0.35)}`),
+                      borderRadius:16,padding:'14px 10px',cursor:recetaYaGuardada?'default':(gems<20?'default':'pointer'),
+                      display:'flex',flexDirection:'column',alignItems:'center',gap:4}}>
+              <span style={{fontSize:20}}>{recetaYaGuardada?'✅':'📖'}</span>
+              <span style={{fontSize:12,fontWeight:900,color:recetaYaGuardada?T.g1:(gems<20?T.t3:T.au1),fontFamily:"'Nunito',sans-serif"}}>
+                {recetaYaGuardada?(lang==='en'?'Saved':'Guardada'):(lang==='en'?'Save':'Guardar')}
+              </span>
+              <span style={{fontSize:10,color:T.t3}}>{recetaYaGuardada?'✓':'20 💎'}</span>
+            </button>
+            <button onClick={descartarRecetaToma}
+              style={{flex:1,background:recetaDescartada?'rgba(255,90,90,0.18)':'rgba(255,90,90,0.08)',
+                      border:recetaDescartada?'1.5px solid rgba(255,90,90,0.55)':'1.5px solid rgba(255,90,90,0.25)',
+                      borderRadius:16,padding:'14px 10px',cursor:'pointer',
+                      display:'flex',flexDirection:'column',alignItems:'center',gap:4}}>
+              <span style={{fontSize:20}}>{recetaDescartada?'🚫':'🗑️'}</span>
+              <span style={{fontSize:12,fontWeight:900,color:'#FF6B6B',fontFamily:"'Nunito',sans-serif"}}>
+                {recetaDescartada?(lang==='en'?'Discarded':'Descartada'):(lang==='en'?'Dislike':'No me gusta')}
+              </span>
+              <span style={{fontSize:10,color:T.t3}}>{recetaDescartada?(lang==='en'?'Tap to undo':'Toca para deshacer'):(lang==='en'?'Free':'Gratis')}</span>
+            </button>
+          </div>
           {ingList.length>0&&(<div style={{background:T.bgCard,borderRadius:20,padding:'18px 18px',marginBottom:12,border:'1px solid rgba(255,255,255,0.07)'}}>
             <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,flexWrap:'wrap',marginBottom:12}}>
               <div style={{fontSize:11,color:T.au1,fontWeight:900,textTransform:'uppercase',letterSpacing:'0.1em'}}>{lang==='en'?'Ingredients':'Ingredientes'}</div>
@@ -2093,51 +2159,11 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
           </div>
           <BotonCompartirReceta rec={tomaReceta} lang={lang} sfx={sfx}/>
 
-          {/* Botones: cambiar receta (10💎), guardar (20💎) y descartar (gratis) */}
-          <div style={{display:'flex',gap:10,marginTop:12}}>
-            {/* Cambiar receta. En un MENÚ DESGLOSADO cambia solo el plato que
-                se ve («Cambiar 1º», «Cambiar 2º») y la celda se recompone con
-                los totales nuevos (cambiarPlatoMenu, 12-oct-2026); hasta ese
-                día el botón no salía en los menús. Guardar/descartar operan
-                también sobre el plato visible (son recetas del recetario). */}
-            <button data-abrir-recetario onClick={()=>{sfx&&sfx('tap');setRecetario(true);}}
-              style={{flex:1,background:'rgba(100,181,246,0.15)',border:'1.5px solid rgba(100,181,246,0.4)',
-                      borderRadius:16,padding:'14px 10px',cursor:'pointer',
-                      display:'flex',flexDirection:'column',alignItems:'center',gap:4}}>
-              <span style={{fontSize:20}}>🔄</span>
-              <span style={{fontSize:12,fontWeight:900,color:T.platos,fontFamily:"'Nunito',sans-serif"}}>
-                {lang==='en'?'Change':'Cambiar'}{tomaMenu?' '+menuEtiquetaCorta(tomaMenu.etiquetas[platoSel],lang):''}
-              </span>
-              <span style={{fontSize:10,color:enTrial?T.g1:T.t3,fontWeight:enTrial?900:400}}>{enTrial?(lang==='en'?'Free · trial':'Gratis · prueba'):'10 💎'}</span>
-            </button>
-            <button onClick={recetaYaGuardada?undefined:guardarRecetaToma}
-              style={{flex:1,background:recetaYaGuardada?alpha(T.g1,0.15):(gems<20?'rgba(255,255,255,0.05)':alpha(T.au1,0.12)),
-                      border:recetaYaGuardada?'1.5px solid '+T.bG:(gems<20?'1.5px solid rgba(255,255,255,0.08)':`1.5px solid ${alpha(T.au1,0.35)}`),
-                      borderRadius:16,padding:'14px 10px',cursor:recetaYaGuardada?'default':(gems<20?'default':'pointer'),
-                      display:'flex',flexDirection:'column',alignItems:'center',gap:4}}>
-              <span style={{fontSize:20}}>{recetaYaGuardada?'✅':'📖'}</span>
-              <span style={{fontSize:12,fontWeight:900,color:recetaYaGuardada?T.g1:(gems<20?T.t3:T.au1),fontFamily:"'Nunito',sans-serif"}}>
-                {recetaYaGuardada?(lang==='en'?'Saved':'Guardada'):(lang==='en'?'Save':'Guardar')}
-              </span>
-              <span style={{fontSize:10,color:T.t3}}>{recetaYaGuardada?'✓':'20 💎'}</span>
-            </button>
-            <button onClick={descartarRecetaToma}
-              style={{flex:1,background:recetaDescartada?'rgba(255,90,90,0.18)':'rgba(255,90,90,0.08)',
-                      border:recetaDescartada?'1.5px solid rgba(255,90,90,0.55)':'1.5px solid rgba(255,90,90,0.25)',
-                      borderRadius:16,padding:'14px 10px',cursor:'pointer',
-                      display:'flex',flexDirection:'column',alignItems:'center',gap:4}}>
-              <span style={{fontSize:20}}>{recetaDescartada?'🚫':'🗑️'}</span>
-              <span style={{fontSize:12,fontWeight:900,color:'#FF6B6B',fontFamily:"'Nunito',sans-serif"}}>
-                {recetaDescartada?(lang==='en'?'Discarded':'Descartada'):(lang==='en'?'Dislike':'No me gusta')}
-              </span>
-              <span style={{fontSize:10,color:T.t3}}>{recetaDescartada?(lang==='en'?'Tap to undo':'Toca para deshacer'):(lang==='en'?'Free':'Gratis')}</span>
-            </button>
-          </div>
           {recetario&&<RecetarioCambio T={T} lang={lang} original={tomaReceta.nombre} kcal={tomaReceta.kcal_objetivo||tomaReceta.calorias}
             cargar={async()=>(await cambiarRecetaToma({listar:true})).lista} coste={enTrial?0:10} gemas={gems}
             ingredientesDe={(p)=>escalarIngredientesJS(p.receta.ingredientes||'',p.factor).split(/[,;](?![^(]*\))/).map(s=>s.trim()).filter(Boolean).map(x=>ingEn(x))}
             onElegir={(p)=>cambiarRecetaToma({elegida:p})} onCerrar={()=>setRecetario(false)}/>}
-          {/* «Pregúntale a Bo» sobre esta receta: las acciones son las tres de arriba, por sus
+          {/* «Pregúntale a Bo» sobre esta receta: las acciones son las tres de los botones, por sus
               mismas funciones (cambiarRecetaToma admite {sinIngrediente}). */}
           {boActivo(profile)&&(
             <button data-bo-abrir-receta onClick={()=>{sfx&&sfx('tap');setBoHoja(true);}}

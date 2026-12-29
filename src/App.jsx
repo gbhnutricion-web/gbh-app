@@ -1685,6 +1685,31 @@ export const recetarioEnMemoria = () => _recetarioCompleto;
 // Lista LIGERA de una categoría: todo menos las instrucciones, que son la mitad del peso (Carnes, 2.261
 // recetas: 2,20 MB → 0,98 MB; medido el 3-dic-2026). Las instrucciones se piden al abrir la tarjeta.
 export const CAMPOS_LISTA_RECETAS = "id_receta,nombre,tipo,categoria,calorias,proteinas_g,hidratos_g,grasas_g,raciones,ingredientes";
+// Candidatas de UN cambio de plato (29-dic-2026): solo su franja y las kcal que caben en una ración de
+// 0,70-1,40, sin instrucciones. Antes «Cambiar» esperaba al recetario entero (8.566 recetas, 7,9 MB): ahora
+// son 0,1-0,3 MB. Si falla, el camino de siempre (la copia del teléfono o la descarga entera).
+const _candidatas = {};   // por hueco: la promesa, para que abrir el plato y tocar «Cambiar» compartan petición
+const rutaCandidatas = (k, toma) => {
+  const franja = toma==="Guarnición" ? ["guarnici"] : (toma==="Comida"||toma==="Cena") ? ["comida","cena"] : ["desayuno","almuerzo","merienda"];
+  return `recipes?select=${CAMPOS_LISTA_RECETAS}&or=(${franja.map(f=>`categoria.ilike.*${f}*`).join(",")})`
+    + `&calorias=gte.${Math.floor(Math.min(k/1.43, k-26))}&calorias=lte.${Math.ceil(Math.max(k/0.67, k+26))}&order=id_receta.asc`;
+};
+async function pedirCandidatas(ruta){
+  const pagina = (o)=>sbPagina(`${ruta}&limit=1000&offset=${o}`);
+  const una = await pagina(0);
+  if(!Array.isArray(una?.filas) || una.total==null) return null;
+  const resto = await Promise.all(Array.from({length:Math.max(0, Math.ceil(una.total/1000)-1)}, (_,i)=>pagina((i+1)*1000)));
+  const filas = [una, ...resto].flatMap(x=>x?.filas||[]);
+  return filas.length && filas.length>=una.total ? filas : null;   // a medias no vale
+}
+// Al abrir un plato, para que la lista ya esté cuando se toque «Cambiar». null si no hay red: aquí no se insiste.
+export const precargarCandidatasCambio = (kcal, toma) => {
+  const k = parseFloat(kcal)||0;
+  if(!k || _recetarioCompleto) return Promise.resolve(null);
+  const ruta = rutaCandidatas(k, toma);
+  return _candidatas[ruta] || (_candidatas[ruta] = pedirCandidatas(ruta).then(f=>{ if(!f) delete _candidatas[ruta]; return f; }));
+};
+export const leerCandidatasCambio = async (kcal, toma) => (await precargarCandidatasCambio(kcal, toma)) || leerRecetarioCompleto();
 const _instrucciones = {};
 export const leerInstrucciones = async (idReceta) => {
   if(_instrucciones[idReceta] !== undefined) return _instrucciones[idReceta];
