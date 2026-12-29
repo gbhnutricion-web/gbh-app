@@ -18,7 +18,7 @@ export default {
     ud: "un.", uds: "un.", cda: "c. sopa", cdas: "c. sopa", cdta: "c. chá", cdtas: "c. chá", cucharada: "c. sopa", cucharadas: "c. sopa", cucharadita: "c. chá", cucharaditas: "c. chá",
     o: "ou", y: "e", de: "de", para: "para", veces: "vezes", vez: "vez" },
   alGusto: "a gosto", manojoOBote: "molho ou frasco de ervas secas", ud1: "1 un.",
-  DIAS: ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"], cortos: 3,
+  DIAS: ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"], cortos: ["Seg.", "Ter.", "Qua.", "Qui.", "Sex.", "Sáb.", "Dom."], // «Sex» a secas es la clave inglesa de «Sexo»
   raiz: (w) => (w.length > 3 ? w.replace(/s$/, "") : w),
   // Se escribe «feijao» y «pure»; en la base está «feijão» y «puré» (en ilike, _ vale por cualquier letra)
   raizNombre: (w) => { const r = w.length > 3 ? w.replace(/s$/, "") : w; return r.length > 3 ? r.replace(/ao|ã[o]?/g, "_o").replace(/[eéêaáâàoóôõ](?=[^eéêaáâàoóôõ]*$)|c(?=[ao_])/g, "_") : r; },
