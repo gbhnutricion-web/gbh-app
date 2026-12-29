@@ -3,6 +3,7 @@
 // deja el español. Los números viajan como «#»: "Te quedan 2 hoy" busca "Te quedan # hoy".
 // Las variables de texto van con llaves: tx("Personalizar a {n}", { n: nombre }).
 export const TEXTOS = {
+  "Sin conexión": "No connection", "No ha cambiado nada. Prueba dentro de un rato.": "Nothing has changed. Try again in a while.",
   "Lanas": "Wools",
   "Superhéroes": "Superheroes",
   "Selecciones": "National teams",
