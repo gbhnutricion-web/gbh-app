@@ -3244,4 +3244,8 @@ export default {
 "Go back to your usual plan?": "Zurück zu deinem gewohnten Plan?",
 "Great": "Super",
 "# days": "# Tage",
+"lost": "abgenommen",
+"gained": "zugenommen",
+"maintained": "gehalten",
+"week": "Woche",
 };
