@@ -81,6 +81,8 @@ import { DistribucionKcal, AlimentosDescartados, leerDescartes, escribirDescarte
 import { hechos, elegirConsejo, unirVistos } from "./consejosBo";                 // consejos de la oveja: uno al día, una vez cada uno (24-dic-2026)
 import { ConsejoBo } from "./ConsejoBo.jsx";
 import { leerObjetivo } from "./AvisoPeso.jsx";
+import AvisoCompeticion from "./AvisoCompeticion.jsx";                          // 🏆 dos semanas antes de competir (29-dic-2026)
+import { avisoCompeticion, claveRegen } from "./competicion.js";
 import { RenovarObjetivo, textosCaduco } from "./RenovarObjetivo.jsx";                // objetivo desfasado: se renueva en un minuto (24-dic-2026)
 import { EligePlazo } from "./EligePlazo.jsx";
 import { BoVivo } from "./BoVivo.jsx";                                       // Bo articulado (26-dic-2026)
@@ -9407,10 +9409,12 @@ export function GBHApp(){
   // cualquier otro pop-up: si hoy ya ha salido uno de la app, la oveja se calla hasta mañana.
   const [consejo,setConsejo]=useState(null);
   const [semana,setSemana]=useState(null);               // resumen de la semana pasada (SemanaEscena), de lunes a miércoles
+  const [compeAviso,setCompeAviso]=useState(null);       // 🏆 aviso de la próxima competición (AvisoCompeticion)
+  const [compeEditar,setCompeEditar]=useState(false);    // «Cambiar de categoría»: Haltero abre la ficha
   const consejoBloqueoRef=useRef(false);
   consejoBloqueoRef.current=!!(tutoPaso||tutoReoffer||pinPrompt||compraApple||fuentesTema!==undefined||suplAbierta||cafeinaAbierta||creatinaAbierta
     ||zonaJuego||panelBo||showChallenges||showQuiz||showRuleta||showChest||showWeekChest||rewardsOpen||streakAnim||missionsAnim||levelUpAnim
-    ||avisoNuevoPlan||avisoRegistro||avisoSupl||avisoTrial||hitoCard||avisoVictoria||avisoRacha||metaAsk||metaLograda||semana||refCard
+    ||avisoNuevoPlan||avisoRegistro||avisoSupl||avisoTrial||hitoCard||avisoVictoria||avisoRacha||metaAsk||metaLograda||semana||compeAviso||refCard
     ||showAvisos||showPhotoPicker||boInicio||fotoHoja);
   const otroPopupHoy=!!(avisoNuevoPlan||avisoRegistro||avisoTrial||hitoCard||avisoRacha||avisoVictoria||metaAsk||metaLograda||refCard);
   useEffect(()=>{ if(profile?.id&&otroPopupHoy) lsSet(`gbh:consejodia:${profile.id}`,toKey()); },[profile?.id,otroPopupHoy]);
@@ -9479,7 +9483,7 @@ export function GBHApp(){
       sub:nuevo.plan==="standard"?(lang==="en"?"Your next plan will use these calories.":"Tu próxima programación saldrá con estas calorías."):(r.res.loseGain?((x)=>lang==="en"?`We'll go over it in ${x}.`:`En ${x} lo repasamos.`)(textoPlazo(Math.min(r.res.plazo||PLAZO_ANTIGUO,PLAZO_ANTIGUO),lang)):(lang==="en"?"We'll go over it when it's time.":"Cuando toque, lo repasamos."))});
   };
   useEffect(()=>{
-    if(!profile?.id||screen!=="main"||tab!=="home"||consejo||caducoInicio||semana) return;
+    if(!profile?.id||screen!=="main"||tab!=="home"||consejo||caducoInicio||semana||compeAviso) return;
     const id=profile.id;
     if(lsGet(`gbh:consejodia:${id}`,"")===toKey()) return;
     let tm=null, vueltas=0, vivo=true;
@@ -9490,6 +9494,17 @@ export function GBHApp(){
         if(lsGet(`gbh:consejodia:${id}`,"")===toKey()) return;
         // Algo abierto (o la pantalla en segundo plano): se vuelve a mirar, sin gastar el día.
         if(consejoBloqueoRef.current||document.hidden){ if(++vueltas<20) tm=setTimeout(mirar,4000); return; }
+        // La competición va primero: tiene fecha. Solo se mira en quien usa Haltero.
+        if(lsGet(`gbh:haltero:${id}`,null)){
+          const av=avisoCompeticion(await sbPinRpc("gbh_compe_ver",{p_profile:id}));
+          if(!vivo||lsGet(`gbh:consejodia:${id}`,"")===toKey()) return;
+          if(av&&!(av.tipo==="pesate"&&lsGet(`gbh:compe:pesate:${id}`,"")===av.fecha)){
+            if(consejoBloqueoRef.current){ if(++vueltas<20) tm=setTimeout(mirar,4000); return; }   // se abrió algo mientras leía
+            lsSet(`gbh:consejodia:${id}`,toKey());
+            if(av.tipo==="pesate") lsSet(`gbh:compe:pesate:${id}`,av.fecha);   // una vez por competición
+            sfx("misiones"); setCompeAviso(av); return;
+          }
+        }
         const sem=await semanaPasada(id);
         if(!vivo||lsGet(`gbh:consejodia:${id}`,"")===toKey()) return;
         if(sem&&consejoBloqueoRef.current){ if(++vueltas<20) tm=setTimeout(mirar,4000); return; }   // se abrió algo mientras leía
@@ -9511,7 +9526,15 @@ export function GBHApp(){
     return ()=>{ vivo=false; clearTimeout(tm); };
   // logs y weights a propósito: cada llegada del servidor reinicia la espera y se decide con datos frescos
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[profile?.id,screen,tab,logs,weights,planFechaGen,lang,consejo,caducoInicio,semana]);
+  },[profile?.id,screen,tab,logs,weights,planFechaGen,lang,consejo,caducoInicio,semana,compeAviso]);
+  // La dieta ha cambiado (Descarga o vuelta): la programación se rehace en Plan. La marca sobrevive a un cierre o a un fallo.
+  const compeRehacer=()=>{ lsSet(claveRegen(profile.id),true); setTab("plan"); };
+  const compeFin=(accion,cambio)=>{
+    setCompeAviso(null); sfx("tap");
+    if(cambio) compeRehacer();
+    else if(accion==="peso"){ setMedidasVista("peso"); irA("peso"); }
+    else if(accion==="categoria"){ setCompeEditar(true); setProgVista("haltero"); setTab("progreso"); }
+  };
   const cerrarSemana=(ver)=>{ if(semana) lsSet(semana.lsKey,true); setSemana(null); sfx("tap"); if(ver) espejoAbrirSeguimiento(); };
   const cerrarConsejo=(c)=>{
     setConsejo(null); sfx("tap");
@@ -12004,7 +12027,7 @@ export function GBHApp(){
         {tab==="progreso"&&progVista==="haltero"&&conHaltero&&(
           <React.Suspense fallback={null}>
             <Halterofilia key={profile.id} id={profile.id} datos={haltero&&haltero.id===profile.id?haltero.r:null} recargar={verHaltero} pesoHoy={weights.filter(w=>!w.isInitial).slice(-1)[0]?.weight||null}
-              lang={lang} T={T} sfx={sfx} rpc={sbPinRpc}/>
+              lang={lang} T={T} sfx={sfx} rpc={sbPinRpc} editarCompe={compeEditar} onEditado={()=>setCompeEditar(false)} onCambioDieta={compeRehacer}/>
           </React.Suspense>)}
         {tab==="progreso"&&progVista==="ranking"&&(()=>{
           // Las tablas son las mismas en las dos pestañas; solo cambia de quién son las filas.
@@ -12899,6 +12922,7 @@ export function GBHApp(){
           <MetaLogradaOverlay meta={metaLograda} boColor={boColor} boEquipados={boEquipados} lang={lang}
             onElegir={elegirMeta} onCerrar={()=>{sfx("tap");setMetaLograda(null);}}/>
         )}
+        {compeAviso&&<AvisoCompeticion key={profile.id} aviso={compeAviso} lang={lang} rpc={sbPinRpc} id={profile.id} bo={{equipados:boEquipados,color:boColor}} onFin={compeFin}/>}
         {semana&&<SemanaEscena datos={semana} lang={lang} nombre={boNombre} bo={{equipados:boEquipados,color:boColor}} onSeguir={()=>cerrarSemana(false)} onVer={()=>cerrarSemana(true)}/>}
         {caducoInicio&&!consejo&&<RenovarObjetivo datos={caducoInicio.datos} perfil={caducoInicio.perfil} entSabido={entrenosSabidos(profile.id)} lang={lang} bo={{equipados:boEquipados,color:boColor}}
           onListo={renovarCaduco} onNo={cerrarCaduco} onCalculadora={()=>{ cerrarCaduco(); setMedidasVista("peso"); irA("objetivo"); }}/>}

@@ -23,15 +23,17 @@ export async function leerObjetivo(profileId, metaNueva) {
       sbDirect("GET", `calorie_targets?${q}&select=calculated_at,plazo_dias,current_weight,goal_weight,tdee,target_kcal,sex,height_cm,age_range,activity&order=calculated_at.desc&limit=1`),
       sbDirect("GET", `weight_logs?${q}&select=log_date,weight_kg&order=log_date.desc&limit=40`),
       sbDirect("GET", `ajustes_kcal_estandar?${q}&select=creado_at,tipo,respuesta,kcal_base,kcal_antes,kcal_despues&order=creado_at.desc&limit=40`),
+      sbDirect("GET", `patient_config?${q}&select=tipo_dieta&limit=1`),
     ]), TOPE_LECTURA_MS);
     if (!r) return nada;
-    const [perfiles, calculos, pesajes, ajustes] = r.map(filas);
+    const [perfiles, calculos, pesajes, ajustes, config] = r.map(filas);
     const p = perfiles[0], calculo = calculos[0];
     if (!p || p.plan === "premium") return nada;
     // Lo que falte en el perfil, de su último cálculo.
     const perfil = { ...p, goal_weight: metaNueva ?? p.goal_weight };
     for (const k of ["sex", "height_cm", "age_range", "activity"]) perfil[k] = p[k] ?? calculo?.[k] ?? null;
-    const d = { perfil, calculo, pesajes, ajustes }, a = p.plan === "standard" ? avisoPeso(d) : null;
+    const d = { perfil, calculo, pesajes, ajustes }, // En la Descarga el peso se mueve a propósito: no se le proponen otras kcal hasta que vuelva a la suya.
+      a = p.plan === "standard" && config[0]?.tipo_dieta !== "Descarga" ? avisoPeso(d) : null;
     return { aviso: a?.preguntar ? a : null, caduco: objetivoCaduco(d), perfil };
   } catch { return nada; }
 }

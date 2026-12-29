@@ -23,6 +23,7 @@ import { seguirEsperando } from './esperaPlan.js';
 import { BotonCompartirReceta, EnlaceAnual, ES_ANDROID_NATIVO, ES_IOS_NATIVO, ES_NATIVO, GBHApp, GBH_GEN_TOKEN, GBH_SERVER_URL, GBH_WHATSAPP, MiniListaCompra, OverlayGenerando, PLAN_CUMPL, PLAN_DIAS, PLAN_DIAS_F, PLAN_TIPO_BG, PLAN_TIPO_COLOR, PLAN_TOMAS, PLAN_TOMA_IC, PlanConfig, REDUCED_MOTION, SUPL_IC, SeguimientoView, Sheep, T, _fmtCompra, abrirCheckoutStripe, agregarListaCompra, alpha, boIA, boIAConsentir, boRegistrar, costeListaItems, costeRecetaJS, emojiPlato, enqueue, escalarIngredientesJS, escalon, eurES, fusionarIngredientesJS, getSesion, apuntarVisto, entrenosSabidos, guardarKcalAjustadas, guardarObjetivo, leerVistos, interpretarRechazados, leerCandidatasCambio, precargarCandidatasCambio, leerInstrucciones, leerRecetarioCompleto, lsGet, lsSet, menuEtiqueta, menuEtiquetaCorta, normSupl, racionEtiqueta, racionTextoJS, recetaRechazadaJS, sbDirect, sbReq, suplHechosKey, suplTrasToma, toKey, txtWebAndroid, setPerfilActualId } from "./App.jsx";
 import { precioEstandar } from "./precioEstandar.js";
 import { avisoGenerada, esConjunta, filtroPlanPareja, planDeLaPareja } from "./parejaSemana.js"; // la misma semana para los dos (24-dic-2026)
+import { claveRegen } from "./competicion.js";
 import { AvisoPeso, leerObjetivo, responderAviso } from "./AvisoPeso.jsx"; // peso real frente al esperado (24-dic-2026)
 import { RenovarObjetivo } from "./RenovarObjetivo.jsx";
 import { Atras, usarSitio, NIVEL_VISTA, NIVEL_DETALLE } from "./atras.js";
@@ -478,6 +479,7 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
     }finally{
       setGenerando(false);
     }
+    return exito;
   }
   // Al cambiar de semana se vuelve al menú. Pero ni al montarse ni cuando la pestaña se coloca sola en la semana
   // vigente: ahí borraba la vista que se acababa de pedir («Ver mi seguimiento», la lista, la oveja). 24-dic-2026.
@@ -608,6 +610,15 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
     })();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[vigenteDeDos]);
+  // 🏆 Ha activado o dejado la Descarga (AvisoCompeticion / Haltero): se rehace la programación una vez. Si falla, la
+  // marca se queda y se reintenta la próxima vez que abra Plan; dentro de la misma visita no se insiste.
+  const compeIntento=React.useRef(false);
+  React.useEffect(()=>{
+    if(!profile?.id||loading||generando||!isStandard||compeIntento.current||!lsGet(claveRegen(profile.id),null)) return;
+    compeIntento.current=true;
+    (async()=>{ if(await generarProgramacion({reracion:true})) lsSet(claveRegen(profile.id),null); })();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[profile?.id,loading,generando,isStandard]);
   // ── Medicación/suplementación de HOY ─────────────────────────────────────────
   // Premium: viene del Excel vía plan_json.suplementacion (automatización).
   // Standard: la define el PROPIO paciente en su configuración de plan

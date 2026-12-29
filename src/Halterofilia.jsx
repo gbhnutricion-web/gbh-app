@@ -3,6 +3,7 @@
 // (fedehalter.org). El servidor funde cada importación con lo guardado (gbh_haltero_importar) y no duplica.
 import React, { useEffect, useRef, useState } from "react";
 import { regional } from "./i18n/capa.js";
+import ProximaCompeticion from "./ProximaCompeticion.jsx";
 
 const Grafica = React.lazy(() => import("./GraficaHaltero.jsx"));
 const LOGO = "";   // el de la federación entra cuando dé permiso: ruta aquí y fichero en public/haltero/
@@ -39,12 +40,13 @@ const estilos = (T) => ({
 });
 const chip = (T, a) => ({ flex: 1, padding: "9px 4px", borderRadius: 11, border: `1.5px solid ${a ? T.g2 : T.bW}`, background: a ? T.g3 : "transparent", color: a ? T.t1 : T.t2, fontWeight: 900, fontSize: 12.5, fontFamily: NUN, cursor: "pointer" });
 
-export default function Halterofilia({ id, datos, recargar, pesoHoy, lang, T, sfx, rpc }) {
+export default function Halterofilia({ id, datos, recargar, pesoHoy, lang, T, sfx, rpc, editarCompe, onEditado, onCambioDieta }) {
   const en = lang === "en", E = estilos(T), anio = new Date().getFullYear();
   const entrada = useRef(null);
   const [ocupado, setOcupado] = useState(false);
   const [parte, setParte] = useState("importar");   // importar | marcas | evolucion | historial
   const [aviso, setAviso] = useState(null);          // { mal, texto }
+  useEffect(() => { if (editarCompe) setParte("marcas"); }, [editarCompe]);   // viene de «Cambiar de categoría»
   const [ver, setVer] = useState("marcas");
   const [todas, setTodas] = useState(false);
   const [borrando, setBorrando] = useState(false);
@@ -137,6 +139,7 @@ export default function Halterofilia({ id, datos, recargar, pesoHoy, lang, T, sf
         </>}
       </div>}
 
+      {parte === "marcas" && <ProximaCompeticion id={id} rpc={rpc} lang={lang} T={T} E={E} sfx={sfx} ultima={filas[0]} editarYa={editarCompe} onEditado={onEditado} onCambioDieta={onCambioDieta} />}
       {parte !== "importar" && !filas.length && <div style={{ ...E.caja, textAlign: "center" }}>
         <div style={{ ...E.letra, marginBottom: 12 }}>{en ? "Import your Excel to see it here." : "Importa tu Excel para verlo aquí."}</div>
         <button onClick={() => { sfx && sfx("tap"); setParte("importar"); }} style={E.boton}>{en ? "Import Excel" : "Importar Excel"}</button>
