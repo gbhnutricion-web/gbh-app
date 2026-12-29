@@ -11923,7 +11923,7 @@ export function GBHApp(){
                 </div>
                 <div style={{display:"flex",justifyContent:"center",gap:8,marginTop:18}}>
                   {WLABELS.map((d,i)=>(
-                    <div key={d} style={{width:34,height:34,borderRadius:11,display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:900,background:(i===2||i>=5)?`${T.g1}40`:"rgba(255,255,255,0.06)",color:(i===2||i>=5)?T.g2:T.t2,border:i===Math.max(0,new Date().getDay()-1)?`2.5px solid ${T.au1}`:"2px solid transparent",boxShadow:(i===2||i>=5)?`0 3px 0 ${T.g3}`:"none"}}>{d}</div>
+                    <div key={d} style={{width:34,height:34,borderRadius:11,display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:900,background:(i===2||i>=5)?`${T.g1}40`:"rgba(255,255,255,0.06)",color:(i===2||i>=5)?T.g2:T.t2,border:i===Math.max(0,new Date().getDay()-1)?`2.5px solid ${T.au1}`:"2px solid transparent",boxShadow:(i===2||i>=5)?`0 3px 0 ${T.g3}`:"none"}}>{lang==="en"?inicialesDias("MTWTFSS")[i]:d}</div>
                   ))}
                 </div>
               </Card>
@@ -14232,7 +14232,7 @@ export function SeguimientoView({profile, lang}){
       {/* Navegación de mes */}
       <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'12px 16px 8px'}}>
         <button onClick={mesAnt} style={{background:'rgba(255,255,255,0.06)',border:'none',borderRadius:10,width:36,height:36,color:T.t1,fontSize:18,cursor:'pointer'}}>‹</button>
-        <div style={{fontWeight:900,fontSize:15,color:T.t1,...TT}}>{MESES[mes]} {anio}</div>
+        <div style={{fontWeight:900,fontSize:15,color:T.t1,...TT}}>{cadena(MESES[mes])} {anio}</div>
         <button onClick={mesSig} disabled={enMesActual} style={{background:enMesActual?'rgba(255,255,255,0.02)':'rgba(255,255,255,0.06)',border:'none',borderRadius:10,width:36,height:36,color:enMesActual?T.t3:T.t1,fontSize:18,cursor:enMesActual?'default':'pointer',opacity:enMesActual?0.4:1}}>›</button>
       </div>
 
