@@ -12132,7 +12132,8 @@ export function GBHApp(){
                         boxShadow:`0 4px 0 ${T.au3}`,
                       }}>
                         <div style={{width:34,textAlign:"center",flexShrink:0}}>
-                          <span style={{fontSize:15,fontWeight:900,color:T.au1}}>#{myGlobalPos+1}</span>
+                          {/* Nunca el puesto exacto: el del último diría cuántos usuarios hay (Alejandro, 29-dic-2026) */}
+                          <span style={{fontSize:15,fontWeight:900,color:T.au1}}>+10</span>
                         </div>
                         <AvatarRankBo color={boColor||myEntry.bo_color}
                           equipados={boEquipados} nivel={getLevel(myEntry.xp||0).l} isMe/>
