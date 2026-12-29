@@ -11,6 +11,8 @@ import { SelectorMedidas, MedidasCorporales } from "./MedidasCorporales";
 // en Mac/Windows «./Cafeina» encontraba cafeina.js (comprobar_mayusculas.py).
 const CicloPeso = React.lazy(() => import("./CicloPeso.jsx").then(m => ({ default: m.CicloPeso })));
 const GraficaPeso = React.lazy(() => import("./GraficaPeso.jsx"));
+const Halterofilia = React.lazy(() => import("./Halterofilia.jsx"));
+const RankingSinclair = React.lazy(() => import("./RankingSinclair.jsx"));
 const DueloOvejas = React.lazy(() => import("./DueloOvejas.jsx"));
 const EditorBo = React.lazy(() => import("./EditorBo.jsx"));
 const FotoPlatoInicio = React.lazy(() => import("./FotoPlato.jsx").then(m => ({ default: m.FotoPlato })));   // 📸 en Inicio
@@ -1685,6 +1687,31 @@ export const recetarioEnMemoria = () => _recetarioCompleto;
 // Lista LIGERA de una categoría: todo menos las instrucciones, que son la mitad del peso (Carnes, 2.261
 // recetas: 2,20 MB → 0,98 MB; medido el 3-dic-2026). Las instrucciones se piden al abrir la tarjeta.
 export const CAMPOS_LISTA_RECETAS = "id_receta,nombre,tipo,categoria,calorias,proteinas_g,hidratos_g,grasas_g,raciones,ingredientes";
+// Candidatas de UN cambio de plato (29-dic-2026): solo su franja y las kcal que caben en una ración de
+// 0,70-1,40, sin instrucciones. Antes «Cambiar» esperaba al recetario entero (8.566 recetas, 7,9 MB): ahora
+// son 0,1-0,3 MB. Si falla, el camino de siempre (la copia del teléfono o la descarga entera).
+const _candidatas = {};   // por hueco: la promesa, para que abrir el plato y tocar «Cambiar» compartan petición
+const rutaCandidatas = (k, toma) => {
+  const franja = toma==="Guarnición" ? ["guarnici"] : (toma==="Comida"||toma==="Cena") ? ["comida","cena"] : ["desayuno","almuerzo","merienda"];
+  return `recipes?select=${CAMPOS_LISTA_RECETAS}&or=(${franja.map(f=>`categoria.ilike.*${f}*`).join(",")})`
+    + `&calorias=gte.${Math.floor(Math.min(k/1.43, k-26))}&calorias=lte.${Math.ceil(Math.max(k/0.67, k+26))}&order=id_receta.asc`;
+};
+async function pedirCandidatas(ruta){
+  const pagina = (o)=>sbPagina(`${ruta}&limit=1000&offset=${o}`);
+  const una = await pagina(0);
+  if(!Array.isArray(una?.filas) || una.total==null) return null;
+  const resto = await Promise.all(Array.from({length:Math.max(0, Math.ceil(una.total/1000)-1)}, (_,i)=>pagina((i+1)*1000)));
+  const filas = [una, ...resto].flatMap(x=>x?.filas||[]);
+  return filas.length && filas.length>=una.total ? filas : null;   // a medias no vale
+}
+// Al abrir un plato, para que la lista ya esté cuando se toque «Cambiar». null si no hay red: aquí no se insiste.
+export const precargarCandidatasCambio = (kcal, toma) => {
+  const k = parseFloat(kcal)||0;
+  if(!k || _recetarioCompleto) return Promise.resolve(null);
+  const ruta = rutaCandidatas(k, toma);
+  return _candidatas[ruta] || (_candidatas[ruta] = pedirCandidatas(ruta).then(f=>{ if(!f) delete _candidatas[ruta]; return f; }));
+};
+export const leerCandidatasCambio = async (kcal, toma) => (await precargarCandidatasCambio(kcal, toma)) || leerRecetarioCompleto();
 const _instrucciones = {};
 export const leerInstrucciones = async (idReceta) => {
   if(_instrucciones[idReceta] !== undefined) return _instrucciones[idReceta];
@@ -6147,6 +6174,8 @@ export function GBHApp(){
   // 6-oct-2026 (PEND-2026-353): la barra tiene 5 pestañas. Peso, Objetivo y Ranking son vistas de «progreso»;
   // Consulta vive en «tu». irA() traduce los destinos de siempre (banner de pesaje, tutorial, botones).
   const [progVista,setProgVista]=useState("peso");
+  // 🏋️ Halterofilia (29-dic-2026): la pestaña solo existe para quien la enciende en Tú → Ajustes.
+  const [haltero,setHaltero]=useState(null);          // {id, r: respuesta de gbh_haltero_ver | {error}}
   const [suplAbierta,setSuplAbierta]=useState(false);   // 💊 Suplementación, encima de Plan
   const irA=(d)=>{
     if(d==="peso"||d==="weight"){ setProgVista("peso"); setTab("progreso"); }
@@ -10090,6 +10119,22 @@ export function GBHApp(){
   usarSitio(screen==="admin"?(vistaAdmin==="home"?"admin":`admin/${vistaAdmin}`)
     :screen!=="main"?screen
     :tab!=="receta"||recipeView==="menu"?`main/${tab}`:`main/receta/${recipeView}${completoCat?`/${completoCat.id||completoCat}`:""}`);
+  const conHaltero = haltero&&haltero.id===profile?.id&&haltero.r.ok ? !!haltero.r.activo : !!lsGet(`gbh:haltero:${profile?.id}`,false);
+  const verHaltero = async () => {
+    const id=profile?.id; if(!id) return;
+    const r=await sbPinRpc("gbh_haltero_ver",{p_profile:id});
+    if(r?.ok) lsSet(`gbh:haltero:${id}`,!!r.activo);
+    setHaltero(h=>r?.ok?{id,r}:(h&&h.id===id&&h.r.ok?h:{id,r:{error:true}}));
+  };
+  const ponHaltero = async () => {
+    const id=profile?.id, activo=!conHaltero;
+    const r=await sbPinRpc("gbh_haltero_ajustes",{p_profile:id,p_activo:activo,p_ranking:false,p_mayor:false});
+    if(!r?.ok){ showT({title:"Sin conexión",sub:"No ha cambiado nada. Prueba dentro de un rato.",icon:"📡"}); return; }
+    lsSet(`gbh:haltero:${id}`,activo); await verHaltero();
+    if(!activo&&progVista==="haltero") setProgVista("peso");
+    return activo;
+  };
+  useEffect(()=>{ if(profile?.id&&(tab==="tu"||(tab==="progreso"&&conHaltero))) verHaltero(); },[tab,progVista==="haltero",profile?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
   // Cargar ranking cuando se activa la pestaña
   useEffect(()=>{ if(tab==="progreso"&&progVista==="ranking") (rankAmbito==="gym"?loadRankingGym:loadRanking)(); },[tab,progVista,rankAmbito,profile?.id]);
   useEffect(()=>{ if(tab==="receta"&&!dailyRecipe&&!recipeLoading) fetchDailyRecipe(); },[tab]);
@@ -11831,7 +11876,7 @@ export function GBHApp(){
         </>}
 
         {/* ── WEIGHT ────────────────────────────────────────────────────────── */}
-        {tab==="progreso"&&<SelectorProgreso vista={progVista} setVista={v=>{sfx("tap");setProgVista(v);}} lang={lang} T={T}/>}
+        {tab==="progreso"&&<SelectorProgreso vista={progVista} setVista={v=>{sfx("tap");setProgVista(v);}} lang={lang} T={T} haltero={conHaltero}/>}
         {tab==="progreso"&&progVista==="peso"&&(
           <>
             <SelectorMedidas vista={medidasVista} setVista={v=>{sfx("tap");setMedidasVista(v);}} lang={lang} T={T}/>
@@ -11956,6 +12001,11 @@ export function GBHApp(){
 
         {/* ── ACHIEVEMENTS ──────────────────────────────────────────────────── */}
         {/* ── RANKING ──────────────────────────────────────────────────────── */}
+        {tab==="progreso"&&progVista==="haltero"&&conHaltero&&(
+          <React.Suspense fallback={null}>
+            <Halterofilia key={profile.id} id={profile.id} datos={haltero&&haltero.id===profile.id?haltero.r:null} recargar={verHaltero} pesoHoy={weights.filter(w=>!w.isInitial).slice(-1)[0]?.weight||null}
+              lang={lang} T={T} sfx={sfx} rpc={sbPinRpc}/>
+          </React.Suspense>)}
         {tab==="progreso"&&progVista==="ranking"&&(()=>{
           // Las tablas son las mismas en las dos pestañas; solo cambia de quién son las filas.
           const enGym      = rankAmbito==="gym";
@@ -11992,6 +12042,7 @@ export function GBHApp(){
             {key:"streak", icon:"🔥", title:t("rankStreak"), subtitle:t("rankStreakSub"),  list:byStreak,  statFn:p=>`${p.streak||0}🔥`,  statLabel:t("rankDays")},
             {key:"weight", icon:"⚖️", title:t("rankWeight"), subtitle:t("rankWeightSub"),   list:byWeight,  statFn:p=>p.weightDiff!==null?`${p.weightDiff>=0?"+":""}${p.weightDiff}kg`:"—", statLabel:"kg"},
             {key:"juego",  icon:"🎮", title:tx("Juego"), subtitle:tx("Puntos de juego · se reinicia cada lunes"), list:byJuego, statFn:p=>`${p.juegoPts||0} pts`, statLabel:"pts"},
+            {key:"sinclair", icon:"🏋️", title:"Sinclair", subtitle:lang==="en"?`Best Sinclair of ${new Date().getFullYear()}`:`Mejor Sinclair de ${new Date().getFullYear()}`, list:[], statFn:()=>"", statLabel:""},
           ];
 
           const curTable = tables[tabla];
@@ -12020,11 +12071,11 @@ export function GBHApp(){
               <div style={{display:"flex",gap:0,marginBottom:16,background:"rgba(255,255,255,0.06)",borderRadius:18,padding:4,border:`1.5px solid ${T.bW}`}}>
                 {tables.map((t,i)=>sinPeso&&t.key==="weight"?null:(
                   <button key={t.key} onClick={()=>setRankTab(i)} style={{
-                    flex:1,padding:"10px 6px",borderRadius:14,border:"none",cursor:"pointer",
+                    flex:"1 1 auto",padding:"10px 3px",borderRadius:14,border:"none",cursor:"pointer",whiteSpace:"nowrap",
                     background:tabla===i?`linear-gradient(135deg,${T.g1},${T.g2})`:"transparent",
                     color:tabla===i?T.t1:T.t2,
                     fontWeight:tabla===i?900:700,
-                    fontSize:13,fontFamily:"'Nunito',sans-serif",
+                    fontSize:12,fontFamily:"'Nunito',sans-serif",
                     boxShadow:tabla===i?`0 3px 0 ${T.g3}`:"none",
                     transition:"all 0.2s",
                   }}>
@@ -12059,6 +12110,30 @@ export function GBHApp(){
                 </div>
               )}
 
+              {curTable.key==="sinclair"&&(
+                <React.Suspense fallback={<div style={{height:300}}/>}>
+                  <RankingSinclair key={profile.id} id={profile.id} ambito={rankAmbito} sexoMio={profile.sex} lang={lang} T={T} sfx={sfx} rpc={sbPinRpc} alCambiar={verHaltero}
+                    irProgreso={async()=>{ sfx("tap"); if(conHaltero||await ponHaltero()) setProgVista("haltero"); }}
+                    fila={(f)=>{ const lv2=getLevel(f.xp||0); return (
+                      <div key={f.clave} data-puesto={f.puesto} className="stagger-in" style={{animationDelay:escalon(f.i),
+                        background:f.yo?`linear-gradient(135deg,${alpha(T.au1,0.22)},${alpha(T.g1,0.1)})`:f.primero?`linear-gradient(135deg,${alpha(T.au1,0.1)},rgba(255,160,0,0.05))`:T.bgWood,
+                        border:`2px solid ${f.yo?T.au1:f.primero?alpha(T.au1,0.35):T.bW}`,borderRadius:18,padding:"11px 14px",display:"flex",alignItems:"center",gap:10,
+                        boxShadow:f.yo?`0 4px 0 ${T.au3}`:f.primero?"0 4px 0 rgba(180,130,0,0.4)":"0 3px 0 rgba(0,0,0,0.35)"}}>
+                        <div style={{width:34,textAlign:"center",flexShrink:0}}><span style={f.medalla?{fontSize:24}:{fontSize:15,fontWeight:900,color:f.yo?T.au1:T.t2}}>{f.puesto}</span></div>
+                        <AvatarRankBo color={f.yo?(boColor||f.bo_color):f.bo_color} equipados={f.yo?boEquipados:f.bo_equipados} nivel={lv2.l} isMe={f.yo}/>
+                        <div style={{flex:1,minWidth:0}}>
+                          <div style={{fontSize:14,fontWeight:900,color:f.yo?T.au1:T.wh,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{f.nombre||"—"}{f.yo?" 👈":""}</div>
+                          <div style={{fontSize:10,color:T.t2,fontFamily:"'DM Sans',sans-serif"}}>{translateLvName(lv2.n,lang)} · Lv {lv2.l}</div>
+                        </div>
+                        <div style={{textAlign:"right",flexShrink:0}}>
+                          <div style={{fontSize:16,fontWeight:900,color:T.au1}}>{f.dato}</div>
+                          <div style={{fontSize:11,color:T.t2}}>{f.pie}</div>
+                        </div>
+                      </div>);}}/>
+                </React.Suspense>
+              )}
+
+              {curTable.key!=="sinclair"&&(<>
               {/* ── Lista ── */}
               {cargando?(
                 <div style={{textAlign:"center",padding:"40px 0",color:T.t2,fontSize:14}}>
@@ -12132,7 +12207,8 @@ export function GBHApp(){
                         boxShadow:`0 4px 0 ${T.au3}`,
                       }}>
                         <div style={{width:34,textAlign:"center",flexShrink:0}}>
-                          <span style={{fontSize:15,fontWeight:900,color:T.au1}}>#{myGlobalPos+1}</span>
+                          {/* Nunca el puesto exacto: el del último diría cuántos usuarios hay (Alejandro, 29-dic-2026) */}
+                          <span style={{fontSize:15,fontWeight:900,color:T.au1}}>+10</span>
                         </div>
                         <AvatarRankBo color={boColor||myEntry.bo_color}
                           equipados={boEquipados} nivel={getLevel(myEntry.xp||0).l} isMe/>
@@ -12162,6 +12238,7 @@ export function GBHApp(){
                 </button>
               </div>
               )}
+              </>)}
               </>)}
             </div>
           );
@@ -12849,7 +12926,8 @@ export function GBHApp(){
           onCerrar={()=>setBoInicio(false)}/>}
         {tab==="tu"&&<TuTab profile={profile} lang={lang} sfx={sfx} T={T} lv={lv} xp={xp} streak={streak} badges={badges.length} userPhoto={userPhoto}
           onPerfil={()=>setShowPhotoPicker(true)} avisosOn={avisosOn} onAvisos={()=>setShowAvisos(true)}
-          muted={muted} onMute={()=>{ const nm=!muted; setMuted(nm); lsSet("gbh:mute",nm); if(!nm) SFX.tap(); }} globoBo={globoBo} onGlobo={()=>ponGlobo(!globoBo)} switchLang={switchLang}/>}
+          muted={muted} onMute={()=>{ const nm=!muted; setMuted(nm); lsSet("gbh:mute",nm); if(!nm) SFX.tap(); }} globoBo={globoBo} onGlobo={()=>ponGlobo(!globoBo)} switchLang={switchLang}
+          haltero={conHaltero} onHaltero={ponHaltero}/>}
         {tab==="afiliados"&&esDuenoGym&&<React.Suspense fallback={<div style={{minHeight:240}}/>}><Afiliados panel={panelGym} lang={lang} T={T} sfx={sfx}/></React.Suspense>}
       </LimiteSeccion>
       </div>
@@ -13136,20 +13214,21 @@ function TarjetaInvitarAmigo({profile,lang,sfx}){
 // - Tú lleva la tarjeta de perfil (abre la ficha de siempre), lo que vivía en Consulta (Premium, pareja,
 //   invitar) y los ajustes (avisos, sonidos, idioma, PIN y cuenta). El 🔊 que estaba junto a Bo vive aquí.
 // - Suplementación es una tarjeta de Plan que abre su pantalla encima (ver suplAbierta en App).
-function SelectorProgreso({vista,setVista,lang,T}){
+function SelectorProgreso({vista,setVista,lang,T,haltero}){
   const ops=[["peso","⚖️",lang==='en'?'Weight':'Peso'],["objetivo","🎯",lang==='en'?'Goal':'Objetivo'],["ranking","👑","Ranking"]];
+  if(haltero) ops.splice(2,0,["haltero","🏋\uFE0F",lang==='en'?'Lifting':'Haltero']);
   return(
     <div data-progreso={vista} style={{display:"flex",background:"rgba(255,255,255,0.07)",borderRadius:14,padding:3,margin:"6px 0 12px"}}>
       {ops.map(([id,ic,tx])=>{ const a=vista===id; return(
         <button key={id} data-vista={id} aria-current={a?"page":undefined} onClick={()=>{ if(!a) setVista(id); }}
-          style={{flex:1,padding:"9px 0",borderRadius:11,border:"none",cursor:"pointer",fontFamily:"'Nunito',sans-serif",fontWeight:900,fontSize:12.5,
+          style={{flex:haltero?"1 1 auto":1,padding:"9px 0",borderRadius:11,border:"none",cursor:"pointer",fontFamily:"'Nunito',sans-serif",fontWeight:900,fontSize:haltero?11.5:12.5,whiteSpace:"nowrap",
             background:a?T.g3:"transparent",color:a?T.t1:T.t2,boxShadow:a?"0 2px 6px rgba(0,0,0,0.4)":"none",transition:"all 0.18s"}}>
-          <span style={{marginRight:5}}>{ic}</span>{tx}
+          <span style={{marginRight:haltero?3:5}}>{ic}</span>{tx}
         </button>); })}
     </div>
   );
 }
-function TuTab({profile,lang,sfx,T,lv,xp,streak,badges,userPhoto,onPerfil,avisosOn,onAvisos,muted,onMute,globoBo,onGlobo,switchLang}){
+function TuTab({profile,lang,sfx,T,lv,xp,streak,badges,userPhoto,onPerfil,avisosOn,onAvisos,muted,onMute,globoBo,onGlobo,switchLang,haltero,onHaltero}){
   const EN=lang==='en';
   const fila=(icono,titulo,sub,onClick,derecha)=>(
     <button onClick={()=>{ sfx&&sfx("tap"); onClick&&onClick(); }} style={{width:"100%",boxSizing:"border-box",display:"flex",alignItems:"center",gap:12,background:T.bgWood,border:`2px solid ${T.bW}`,borderRadius:16,padding:"12px 14px",marginBottom:8,textAlign:"left",cursor:"pointer",boxShadow:"0 3px 0 rgba(0,0,0,0.35)",fontFamily:"inherit"}}>
@@ -13180,6 +13259,7 @@ function TuTab({profile,lang,sfx,T,lv,xp,streak,badges,userPhoto,onPerfil,avisos
       {avisosOn&&fila("🔔",EN?'Notifications':'Avisos',EN?'Meals, water and weigh-in':'Comidas, agua y pesaje',onAvisos)}
       {fila(muted?"🔇":"🔊",EN?'Sounds':'Sonidos',muted?(EN?'Off · tap to turn on':'Apagados · toca para encender'):(EN?'On · tap to mute':'Encendidos · toca para silenciar'),onMute,muted?"○":"●")}
       {fila("💬",EN?"Bo's messages":'Mensajes de Bo',globoBo?(EN?'Shown on Home · tap to hide':'Se ven en Inicio · toca para quitarlos'):(EN?'Hidden · tap to show them':'Quitados · toca para verlos'),onGlobo,globoBo?"●":"○")}
+      {fila("🏋\uFE0F",EN?'Weightlifting':'Halterofilia',haltero?(EN?'Your lifts are in Progress · tap to hide':'Tus marcas, en Progreso · toca para quitarla'):(EN?'Do you compete? Tap to see your lifts in Progress':'¿Compites? Toca para ver tus marcas en Progreso'),onHaltero,haltero?"●":"○")}
       <div style={{display:"flex",alignItems:"center",flexWrap:"wrap",gap:10,background:T.bgWood,border:`2px solid ${T.bW}`,borderRadius:16,padding:"10px 14px",marginBottom:8,boxShadow:"0 3px 0 rgba(0,0,0,0.35)"}}>
         <span style={{fontSize:22,lineHeight:1}}>🌐</span>
         <span style={{flex:1,minWidth:70,fontSize:14,fontWeight:900,color:T.t1,fontFamily:"'Nunito',sans-serif"}}>{EN?'Language':'Idioma'}</span>

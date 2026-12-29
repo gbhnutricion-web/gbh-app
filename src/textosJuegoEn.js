@@ -3,6 +3,7 @@
 // deja el español. Los números viajan como «#»: "Te quedan 2 hoy" busca "Te quedan # hoy".
 // Las variables de texto van con llaves: tx("Personalizar a {n}", { n: nombre }).
 export const TEXTOS = {
+  "Sin conexión": "No connection", "No ha cambiado nada. Prueba dentro de un rato.": "Nothing has changed. Try again in a while.",
   "Lanas": "Wools",
   "Superhéroes": "Superheroes",
   "Selecciones": "National teams",
@@ -82,9 +83,9 @@ export const TEXTOS = {
   "Las dos ovejas siguen en pie.": "Both sheep are still standing.",
   "Esta vez el campo es suyo. ¿Revancha?": "This time the field is theirs. Rematch?",
   "Otro duelo": "Another duel",
-  "¡Seguimos!": "Keep going!",
+  "Siguiente partida": "Next match",
   "Guardar puntos": "Bank points",
-  "Sin gema · sales con # de vida": "No gem · you start with # health",
+  "Duplica tus ganancias": "Double your winnings",
   "¡# victorias seguidas!": "# wins in a row!",
   "Total: #": "Total: #",
   "Cambiar de héroe": "Change hero",

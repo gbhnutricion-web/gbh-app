@@ -32,7 +32,7 @@ const NOMBRES = new Set([]);
 
 // Los textos con números van en plantillas `${}` y el extractor no los ve: se nombran aquí
 test("los textos de la racha están en los tres idiomas", () => {
-  for (const s of ["¡Seguimos!", "Guardar puntos", "Sin gema · sales con # de vida", "¡# victorias seguidas!", "Total: #"]) {
+  for (const s of ["Siguiente partida", "Guardar puntos", "¡# victorias seguidas!", "Total: #"]) {
     assert.ok(TEXTOS[s], "en: " + s); assert.ok(de[TEXTOS[s]], "de: " + s); assert.ok(fr[TEXTOS[s]], "fr: " + s);
   }
 });
