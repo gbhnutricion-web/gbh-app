@@ -12,6 +12,7 @@ import { SelectorMedidas, MedidasCorporales } from "./MedidasCorporales";
 const CicloPeso = React.lazy(() => import("./CicloPeso.jsx").then(m => ({ default: m.CicloPeso })));
 const GraficaPeso = React.lazy(() => import("./GraficaPeso.jsx"));
 const Halterofilia = React.lazy(() => import("./Halterofilia.jsx"));
+const RankingSinclair = React.lazy(() => import("./RankingSinclair.jsx"));
 const DueloOvejas = React.lazy(() => import("./DueloOvejas.jsx"));
 const EditorBo = React.lazy(() => import("./EditorBo.jsx"));
 const FotoPlatoInicio = React.lazy(() => import("./FotoPlato.jsx").then(m => ({ default: m.FotoPlato })));   // 📸 en Inicio
@@ -10131,6 +10132,7 @@ export function GBHApp(){
     if(!r?.ok){ showT({title:"Sin conexión",sub:"No ha cambiado nada. Prueba dentro de un rato.",icon:"📡"}); return; }
     lsSet(`gbh:haltero:${id}`,activo); await verHaltero();
     if(!activo&&progVista==="haltero") setProgVista("peso");
+    return activo;
   };
   useEffect(()=>{ if(profile?.id&&(tab==="tu"||(tab==="progreso"&&conHaltero))) verHaltero(); },[tab,progVista==="haltero",profile?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
   // Cargar ranking cuando se activa la pestaña
@@ -12002,7 +12004,7 @@ export function GBHApp(){
         {tab==="progreso"&&progVista==="haltero"&&conHaltero&&(
           <React.Suspense fallback={null}>
             <Halterofilia key={profile.id} id={profile.id} datos={haltero&&haltero.id===profile.id?haltero.r:null} recargar={verHaltero} pesoHoy={weights.filter(w=>!w.isInitial).slice(-1)[0]?.weight||null}
-              lang={lang} T={T} sfx={sfx} rpc={sbPinRpc} leer={(i)=>lsGet(`gbh:migym:${i}`,null)} guardar={(i,v)=>lsSet(`gbh:migym:${i}`,v)}/>
+              lang={lang} T={T} sfx={sfx} rpc={sbPinRpc}/>
           </React.Suspense>)}
         {tab==="progreso"&&progVista==="ranking"&&(()=>{
           // Las tablas son las mismas en las dos pestañas; solo cambia de quién son las filas.
@@ -12040,6 +12042,7 @@ export function GBHApp(){
             {key:"streak", icon:"🔥", title:t("rankStreak"), subtitle:t("rankStreakSub"),  list:byStreak,  statFn:p=>`${p.streak||0}🔥`,  statLabel:t("rankDays")},
             {key:"weight", icon:"⚖️", title:t("rankWeight"), subtitle:t("rankWeightSub"),   list:byWeight,  statFn:p=>p.weightDiff!==null?`${p.weightDiff>=0?"+":""}${p.weightDiff}kg`:"—", statLabel:"kg"},
             {key:"juego",  icon:"🎮", title:tx("Juego"), subtitle:tx("Puntos de juego · se reinicia cada lunes"), list:byJuego, statFn:p=>`${p.juegoPts||0} pts`, statLabel:"pts"},
+            {key:"sinclair", icon:"🏋️", title:"Sinclair", subtitle:lang==="en"?`Best Sinclair of ${new Date().getFullYear()}`:`Mejor Sinclair de ${new Date().getFullYear()}`, list:[], statFn:()=>"", statLabel:""},
           ];
 
           const curTable = tables[tabla];
@@ -12068,11 +12071,11 @@ export function GBHApp(){
               <div style={{display:"flex",gap:0,marginBottom:16,background:"rgba(255,255,255,0.06)",borderRadius:18,padding:4,border:`1.5px solid ${T.bW}`}}>
                 {tables.map((t,i)=>sinPeso&&t.key==="weight"?null:(
                   <button key={t.key} onClick={()=>setRankTab(i)} style={{
-                    flex:1,padding:"10px 6px",borderRadius:14,border:"none",cursor:"pointer",
+                    flex:"1 1 auto",padding:"10px 3px",borderRadius:14,border:"none",cursor:"pointer",whiteSpace:"nowrap",
                     background:tabla===i?`linear-gradient(135deg,${T.g1},${T.g2})`:"transparent",
                     color:tabla===i?T.t1:T.t2,
                     fontWeight:tabla===i?900:700,
-                    fontSize:13,fontFamily:"'Nunito',sans-serif",
+                    fontSize:12,fontFamily:"'Nunito',sans-serif",
                     boxShadow:tabla===i?`0 3px 0 ${T.g3}`:"none",
                     transition:"all 0.2s",
                   }}>
@@ -12107,6 +12110,30 @@ export function GBHApp(){
                 </div>
               )}
 
+              {curTable.key==="sinclair"&&(
+                <React.Suspense fallback={<div style={{height:300}}/>}>
+                  <RankingSinclair key={profile.id} id={profile.id} ambito={rankAmbito} sexoMio={profile.sex} lang={lang} T={T} sfx={sfx} rpc={sbPinRpc} alCambiar={verHaltero}
+                    irProgreso={async()=>{ sfx("tap"); if(conHaltero||await ponHaltero()) setProgVista("haltero"); }}
+                    fila={(f)=>{ const lv2=getLevel(f.xp||0); return (
+                      <div key={f.clave} data-puesto={f.puesto} className="stagger-in" style={{animationDelay:escalon(f.i),
+                        background:f.yo?`linear-gradient(135deg,${alpha(T.au1,0.22)},${alpha(T.g1,0.1)})`:f.primero?`linear-gradient(135deg,${alpha(T.au1,0.1)},rgba(255,160,0,0.05))`:T.bgWood,
+                        border:`2px solid ${f.yo?T.au1:f.primero?alpha(T.au1,0.35):T.bW}`,borderRadius:18,padding:"11px 14px",display:"flex",alignItems:"center",gap:10,
+                        boxShadow:f.yo?`0 4px 0 ${T.au3}`:f.primero?"0 4px 0 rgba(180,130,0,0.4)":"0 3px 0 rgba(0,0,0,0.35)"}}>
+                        <div style={{width:34,textAlign:"center",flexShrink:0}}><span style={f.medalla?{fontSize:24}:{fontSize:15,fontWeight:900,color:f.yo?T.au1:T.t2}}>{f.puesto}</span></div>
+                        <AvatarRankBo color={f.yo?(boColor||f.bo_color):f.bo_color} equipados={f.yo?boEquipados:f.bo_equipados} nivel={lv2.l} isMe={f.yo}/>
+                        <div style={{flex:1,minWidth:0}}>
+                          <div style={{fontSize:14,fontWeight:900,color:f.yo?T.au1:T.wh,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{f.nombre||"—"}{f.yo?" 👈":""}</div>
+                          <div style={{fontSize:10,color:T.t2,fontFamily:"'DM Sans',sans-serif"}}>{translateLvName(lv2.n,lang)} · Lv {lv2.l}</div>
+                        </div>
+                        <div style={{textAlign:"right",flexShrink:0}}>
+                          <div style={{fontSize:16,fontWeight:900,color:T.au1}}>{f.dato}</div>
+                          <div style={{fontSize:11,color:T.t2}}>{f.pie}</div>
+                        </div>
+                      </div>);}}/>
+                </React.Suspense>
+              )}
+
+              {curTable.key!=="sinclair"&&(<>
               {/* ── Lista ── */}
               {cargando?(
                 <div style={{textAlign:"center",padding:"40px 0",color:T.t2,fontSize:14}}>
@@ -12211,6 +12238,7 @@ export function GBHApp(){
                 </button>
               </div>
               )}
+              </>)}
               </>)}
             </div>
           );
