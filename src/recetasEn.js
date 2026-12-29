@@ -184,6 +184,6 @@ export const terminosEs = (q) => {
 };
 // Dia de la semana (1 = lunes) para pintar; los datos siguen en espanol.
 const DIAS_EN = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-export const diaEn = (i, es, corto) => (activo && DIAS_EN[i] ? (X ? (corto ? X.DIAS[i].slice(0, X.cortos) : X.DIAS[i]) : corto ? DIAS_EN[i].slice(0, 3) : DIAS_EN[i]) : es);
+export const diaEn = (i, es, corto) => (activo && DIAS_EN[i] ? (X ? (corto ? (Array.isArray(X.cortos) ? X.cortos[i] : X.DIAS[i].slice(0, X.cortos)) : X.DIAS[i]) : corto ? DIAS_EN[i].slice(0, 3) : DIAS_EN[i]) : es);
 // Decimales con punto en ingles y con coma en espanol.
 export const decimal = (s) => (activo && !X ? s : s.replace(".", ","));
