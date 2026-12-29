@@ -10134,7 +10134,7 @@ export function GBHApp(){
     if(!activo&&progVista==="haltero") setProgVista("peso");
     return activo;
   };
-  useEffect(()=>{ if(profile?.id&&(tab==="tu"||(tab==="progreso"&&conHaltero))) verHaltero(); },[tab,progVista==="haltero",profile?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(()=>{ if(profile?.id&&(tab==="tu"||tab==="progreso")) verHaltero(); },[tab,progVista==="haltero",profile?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
   // Cargar ranking cuando se activa la pestaña
   useEffect(()=>{ if(tab==="progreso"&&progVista==="ranking") (rankAmbito==="gym"?loadRankingGym:loadRanking)(); },[tab,progVista,rankAmbito,profile?.id]);
   useEffect(()=>{ if(tab==="receta"&&!dailyRecipe&&!recipeLoading) fetchDailyRecipe(); },[tab]);
