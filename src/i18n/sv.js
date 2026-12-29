@@ -3244,4 +3244,8 @@ export default {
 "4 servings": "4 portioner",
 "5 servings": "5 portioner",
 "6 servings": "6 portioner",
+"lost": "tappade",
+"gained": "ökade",
+"maintained": "bibehållna",
+"week": "vecka",
 };
