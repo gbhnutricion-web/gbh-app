@@ -16,6 +16,7 @@ html,body{margin:0;background:#0b1a12}
 .gy header{background:#0f4a2a;color:#fff;padding:22px 20px 44px}
 .gy .marca{display:flex;align-items:center;gap:12px;font-weight:600}
 .gy .idiomas{margin-left:auto;display:flex;gap:6px}
+@media(max-width:480px){.gy .marca{flex-wrap:wrap}.gy .marca>span:not(.idiomas){flex:1}.gy .idiomas{flex-basis:100%;margin-left:0}}
 .gy .idioma{font:inherit;font-size:15px;min-height:44px;min-width:44px;padding:8px 8px;border:1.5px solid #7fe89c;border-radius:10px;background:none;color:#e8faf0;cursor:pointer}
 .gy .idioma:focus-visible{outline:3px solid #e0bd55;outline-offset:2px}
 .gy .marca .lema{display:block;font-size:13px;font-weight:500;line-height:1.3;opacity:.8}
