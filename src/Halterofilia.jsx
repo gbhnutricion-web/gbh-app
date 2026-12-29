@@ -5,7 +5,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { regional } from "./i18n/capa.js";
 
 const Grafica = React.lazy(() => import("./GraficaHaltero.jsx"));
-const LOGO = "/haltero/federacion.webp";   // no se publica hasta que la federación dé permiso; "" lo quita
+const LOGO = "";   // el de la federación entra cuando dé permiso: ruta aquí y fichero en public/haltero/
 const TARIMA = "https://fedehalter.org/tarima/buscar";
 const XLSX = ".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const NUN = "'Nunito',sans-serif", DM = "'DM Sans',sans-serif";
