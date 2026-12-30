@@ -160,7 +160,7 @@ export default function Halterofilia({ id, datos, recargar, pesoHoy, lang, T, sf
   const pestanas = [["importar", en ? "Import" : "Importar"], ["marcas", en ? "Results" : "Marcas"], ["evolucion", en ? "Progress" : "Evolución"], ["historial", en ? "History" : "Historial"]];
   return (
     <div data-haltero={parte}>
-      <div role="tablist" style={{ display: "flex", gap: 5, marginBottom: 14 }}>
+      <div role="tablist" style={{ display: "flex", flexWrap: "wrap", gap: 5, marginBottom: 14 }}>
         {pestanas.map(([k, t]) => <button key={k} role="tab" aria-selected={parte === k} onClick={() => { sfx && sfx("tap"); setParte(k); setEligiendo(false); }} style={{ ...chip(T, parte === k), flex: "1 1 auto", padding: "10px 6px" }}>{t}</button>)}
       </div>
 
