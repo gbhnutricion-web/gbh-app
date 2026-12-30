@@ -148,10 +148,12 @@ export default function Halterofilia({ id, datos, recargar, pesoHoy, lang, T, sf
             <span style={{ flexShrink: 0, width: 26, height: 26, borderRadius: 13, background: T.g3, color: T.t1, fontWeight: 900, fontSize: 14, fontFamily: NUN, display: "flex", alignItems: "center", justifyContent: "center" }}>{i + 1}</span>
             <span style={{ ...E.letra, color: T.t1, paddingTop: 2 }}>{t}</span>
           </div>))}
+        {/* Condición de la RFEH para usar su logo (30-dic-2026): decir de dónde salen los datos y que no hay patrocinio ni colaboración. */}
+        <div data-nota-fed style={{ ...E.letra, fontSize: 12.5, lineHeight: 1.4, marginBottom: 14 }}>{en ? "Data taken from the public section of the website of the Spanish Weightlifting Federation (RFEH). This app is not sponsored by the RFEH and is not a collaboration with it." : "Datos extraídos de la web de la Real Federación Española de Halterofilia (RFEH) a través de su parte pública. Esta app no está patrocinada por la RFEH ni es una colaboración con ella."}</div>
         {irTarima}{elegir}
         {filas.length > 0 && <>
-          <div style={{ ...E.letra, fontSize: 12.5, marginTop: 12, textAlign: "center" }}>{en ? "Source: Spanish Weightlifting Federation" : "Fuente: Real Federación Española de Halterofilia"}
-            {datos.exportado && <><br />{en ? "Excel from" : "Excel del"} {new Date(datos.exportado).toLocaleDateString(regional(en), { day: "numeric", month: "long", year: "numeric" })}</>}</div>
+          <div style={{ ...E.letra, fontSize: 12.5, marginTop: 12, textAlign: "center" }}>
+            {datos.exportado && <>{en ? "Excel from" : "Excel del"} {new Date(datos.exportado).toLocaleDateString(regional(en), { day: "numeric", month: "long", year: "numeric" })}</>}</div>
           <div style={{ textAlign: "center" }}>{borrando
             ? <><div style={{ ...E.letra, color: T.t1, margin: "10px 0" }}>{en ? "Delete your whole lifting history from the app?" : "¿Borrar de la app todo tu historial de halterofilia?"}</div>
               <div style={{ display: "flex", gap: 8 }}><button onClick={() => setBorrando(false)} style={E.hueco}>{en ? "Keep it" : "Conservarlo"}</button><button disabled={ocupado} onClick={borrar} style={{ ...E.hueco, borderColor: T.red }}>{en ? "Delete" : "Borrar"}</button></div></>
