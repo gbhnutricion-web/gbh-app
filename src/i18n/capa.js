@@ -117,12 +117,19 @@ const buscar = (s) => {
     if (t.length > 1) { const u = t.map((x, i) => (i % 2 ? x : cadena(x))); if (u.some((x, i) => x !== t[i])) return u.join(""); }
   }
 };
+// «P:15g · C:10g · F:2g»: tres letras sueltas que el diccionario no ve; cada idioma tiene las suyas.
+const LETRAS = { de: ["E", "KH", "F"], fr: ["P", "G", "L"], pt: ["P", "H", "G"], sv: ["P", "K", "F"], fi: ["P", "H", "R"], it: ["P", "C", "G"] };
+const RE_MACROS = /\bP([: ]+[\d.,]+ ?g?) · C([: ]+[\d.,]+ ?g?) · F([: ]+[\d.,]+)/g;
+const macros = (s) => {
+  const l = LETRAS[idiomaApp0];
+  return l && s.includes(" · C") ? s.replace(RE_MACROS, (_, p, c, f) => l[0] + p + " · " + l[1] + c + " · " + l[2] + f) : s;
+};
 /** Un texto suelto: traducido si lo hay; si no, tal cual (con los números a la manera del idioma). */
 export const cadena = (s) => {
   if (!dic || typeof s !== "string" || !/[A-Za-z\d]/.test(s)) return s;
   let r = memo.get(s);
   if (r !== undefined) return r;
-  const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(s);
+  const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(macros(s));
   const x = /[A-Za-z]{2}/.test(m[2]) ? buscar(m[2]) : undefined;
   if (x === undefined && /[A-Za-z]{3}/.test(m[2])) faltas.add(m[2]);
   r = m[1] + numeros(x ?? m[2]) + m[3];
