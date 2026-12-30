@@ -50,9 +50,28 @@ test("buscador de país: sin acentos ni mayúsculas, en tres idiomas y por el no
   assert.deepEqual(ids("  "), []); assert.deepEqual(ids("."), []); assert.deepEqual(ids("japon"), []);
   lista.forEach((f) => ["es", "en", "de", "fr", "pt", "sv", "fi", "it"].forEach((l) => assert.ok(ids(de(l)(f), l).includes(f.id), `${l} ${f.id}`)));
 });
-test("los logos se deslizan como el selector de programación: centrados y sin flechas", () => {
-  assert.match(src, /scrollSnapType: "x mandatory"/); assert.match(src, /scrollSnapAlign: "center"/);
-  assert.doesNotMatch(src, /Previous|Anterior|flecha/);
+test("cambiar de federación: buscador primero y debajo la lista por orden alfabético, sin deslizable", () => {
+  assert.ok(src.indexOf("data-busca-federacion") < src.indexOf("halladas.map")); assert.match(src, /localeCompare\(nombre\(b\), idiomaApp\(\)\)/);
+  assert.doesNotMatch(src, /scrollSnap|gbh-fed-tira/);
+});
+const huso = new Function(lee("src/federacionPorHuso.js").replace(/export /g, "") + ";return { HUSOS, paisDelHuso, federacionesDelHuso }")();
+const lista = ids.map((id) => ({ id })), deHuso = (z) => huso.federacionesDelHuso(lista, z).map((f) => f.id);
+test("federación según el huso: una, las dos belgas o ninguna", () => {
+  assert.deepEqual(deHuso("Europe/Madrid"), ["es"]); assert.deepEqual(deHuso("Atlantic/Canary"), ["es"]); assert.deepEqual(deHuso("Europe/Dublin"), ["ie"]);
+  assert.deepEqual(deHuso("America/Argentina/Ushuaia"), ["ar"]); assert.deepEqual(deHuso("Europe/Brussels"), ["be-fr", "be-vl"]);
+  for (const z of ["Asia/Tokyo", "UTC", "Etc/GMT-1", "Europe/Andorra", "", null]) assert.deepEqual(deHuso(z), [], String(z));
+});
+test("cada país de la lista tiene husos, sin repetir, y el navegador los devuelve con un nombre que conocemos", () => {
+  new Set(ids.map((i) => i.slice(0, 2))).forEach((c) => assert.ok(huso.HUSOS[c]?.length, c));
+  const todos = Object.values(huso.HUSOS).flat(); assert.equal(new Set(todos).size, todos.length);
+  for (const [c, zs] of Object.entries(huso.HUSOS)) zs.forEach((z) => assert.equal(huso.paisDelHuso(new Intl.DateTimeFormat("en", { timeZone: z }).resolvedOptions().timeZone), c, z));
+});
+test("la propuesta no pisa a quien ya eligió ni a quien tiene marcas, y se guarda antes de traerlas", () => {
+  const h = lee("src/Halterofilia.jsx");
+  assert.match(h, /datos && !guardada && !filas\.length \? federacionesDelHuso/); assert.match(h, /fed = guardada \|\| propuesta/); assert.match(h, /if \(f === guardada\) return/);
+  assert.ok(h.indexOf('ruta === "importar" && propuesta') < h.indexOf("return marcasFed(ruta, cuerpo)")); assert.match(h, /pedir=\{conFed\}/);
+  assert.doesNotMatch(h, /eres miembro|dado de alta|you are a member/i);
+  for (const l of ["de", "fr", "pt", "sv", "fi", "it"]) assert.ok(lee(`src/i18n/${l}.js`).includes('"Based on your country":'), l);
 });
 test("marcas por nombre: solo si el servidor la abre, con confirmación antes de traer y sin teclear marcas", () => {
   const h = lee("src/Halterofilia.jsx"), b = lee("src/BuscaMarcas.jsx"), app = lee("src/App.jsx");

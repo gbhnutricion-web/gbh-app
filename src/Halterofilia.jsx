@@ -4,7 +4,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { regional } from "./i18n/capa.js";
 import ProximaCompeticion from "./ProximaCompeticion.jsx";
-import Federaciones, { FEDERACIONES } from "./Federaciones.jsx";
+import Federaciones, { FEDERACIONES, LogoFederacion } from "./Federaciones.jsx";
+import { federacionesDelHuso } from "./federacionPorHuso.js";
 import BuscaMarcas, { porqueFed } from "./BuscaMarcas.jsx";
 import { Bandera, nombrePais } from "./Desplegable.jsx";
 import { Atras, NIVEL_DETALLE } from "./atras.js";
@@ -56,7 +57,11 @@ export default function Halterofilia({ id, datos, recargar, pesoHoy, lang, T, sf
   const [tocada, setTocada] = useState(null);        // la que se acaba de tocar, mientras se guarda
   const [eligiendo, setEligiendo] = useState(false);  // los logos solo salen sin federación o al tocar «Cambiar de federación»
   const filas = datos?.filas || [];
-  const fed = tocada || datos?.federacion || null, laFed = FEDERACIONES.find((f) => f.id === fed);
+  // Sin federación guardada se propone la de su país. No se guarda sola: se guarda al traer marcas o al elegir.
+  const guardada = tocada || datos?.federacion || null;
+  const propias = datos && !guardada && !filas.length ? federacionesDelHuso(FEDERACIONES) : [];
+  const propuesta = propias.length === 1 ? propias[0].id : null;
+  const fed = guardada || propuesta, laFed = FEDERACIONES.find((f) => f.id === fed);
   // Las que se buscan por nombre: el servidor dice cuáles están abiertas para esta cuenta. null = aún no lo sabemos.
   const [abiertas, setAbiertas] = useState(null);
   const porNombre = !!laFed && !laFed.lista, abierta = porNombre && !!abiertas?.includes(fed);
@@ -69,11 +74,16 @@ export default function Halterofilia({ id, datos, recargar, pesoHoy, lang, T, sf
   const ponFed = async (f) => {
     if (ocupado) return;
     setEligiendo(false);
-    if (f === fed) return;
+    if (f === guardada) return;
     sfx && sfx("tap"); setTocada(f); setAviso(null); setBorrando(false);
     const r = await rpc("gbh_haltero_federacion", { p_profile: id, p_fed: f });
     if (r?.ok) await recargar(); else setAviso({ mal: true, texto: porque("red", en) });
     setTocada((t) => (t === f ? null : t));          // guardada, ya viene en `datos`; sin conexión, vuelve la que había
+  };
+  // Se guarda ANTES de traer nada: unas marcas sin federación se leerían como españolas.
+  const conFed = async (ruta, cuerpo) => {
+    if (ruta === "importar" && propuesta) { const r = await rpc("gbh_haltero_federacion", { p_profile: id, p_fed: propuesta }); if (!r?.ok) return { ok: false, motivo: "red" }; }
+    return marcasFed(ruta, cuerpo);
   };
   const num = (n, k) => (n == null ? "—" : Number(n).toLocaleString(regional(en), k === "sinclair" ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 2 }));
 
@@ -155,18 +165,23 @@ export default function Halterofilia({ id, datos, recargar, pesoHoy, lang, T, sf
       </div>
 
       {parte === "importar" && <div style={E.caja}>
-        {(!laFed || eligiendo) && <Federaciones elegida={fed} alElegir={ponFed} en={en} T={T} />}
+        {(!laFed || eligiendo) && <Federaciones elegida={fed} alElegir={ponFed} en={en} T={T} propias={eligiendo ? [] : propias} />}
         {laFed && eligiendo && <div style={{ textAlign: "center" }}><Atras nivel={NIVEL_DETALLE} cerrar={() => setEligiendo(false)} />
           <button onClick={() => { sfx && sfx("tap"); setEligiendo(false); }} style={E.enlace}>{en ? "Keep the one I have" : "Dejar la que tengo"}</button></div>}
         {laFed && !eligiendo && <div data-mi-federacion={fed}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
-            <Bandera code={fed.slice(0, 2)} w={30} />
-            <div style={{ minWidth: 0 }}><div style={{ ...E.titulo, marginBottom: 0 }}>{nombrePais(fed.slice(0, 2), en, laFed.pais)}</div>
-              <div translate="no" style={{ ...E.letra, fontSize: 12.5, lineHeight: 1.3 }}>{laFed.nombre}</div></div>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <LogoFederacion f={laFed} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              {propuesta && <div data-segun-pais style={{ ...E.letra, fontSize: 12.5, lineHeight: 1.3 }}>{en ? "Based on your country" : "Según tu país"}</div>}
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}><Bandera code={fed.slice(0, 2)} w={26} /><span style={{ ...E.titulo, marginBottom: 0 }}>{nombrePais(fed.slice(0, 2), en, laFed.pais)}</span></div>
+              <div translate="no" style={{ ...E.letra, fontSize: 12.5, lineHeight: 1.3, marginTop: 3, overflowWrap: "anywhere" }}>{laFed.nombre}</div>
+              <button data-cambiar-federacion onClick={() => { sfx && sfx("tap"); setAviso(null); setBorrando(false); setEligiendo(true); }} style={{ ...E.enlace, minHeight: 44, padding: 0 }}>{en ? "Change federation" : "Cambiar de federación"}</button>
+            </div>
           </div>
+          {porNombre && <div data-nota-logos style={{ ...E.letra, fontSize: 12.5, lineHeight: 1.4, marginBottom: 12 }}>{en ? "Logos only identify each federation: there is no sponsorship or collaboration." : "Los logos solo identifican a cada federación: no hay patrocinio ni colaboración."}</div>}
         </div>}
         {porNombre && !eligiendo && !abiertas && <div style={{ ...E.letra, textAlign: "center" }}>{en ? "Loading…" : "Cargando…"}</div>}
-        {abierta && !eligiendo && <BuscaMarcas key={fed} fed={fed} deportista={datos.deportista} pedir={marcasFed} ponAviso={setAviso} porque={(m) => porqueFed(m, en) || porque(m, en)} num={num} en={en} T={T} E={E} sfx={sfx}
+        {abierta && !eligiendo && <BuscaMarcas key={fed} fed={fed} deportista={datos.deportista} pedir={conFed} ponAviso={setAviso} porque={(m) => porqueFed(m, en) || porque(m, en)} num={num} en={en} T={T} E={E} sfx={sfx}
           alTraer={async (r) => { await recargar(); sfx && sfx("coin"); setAviso({ texto: cuenta(r) }); }} />}
         {porNombre && !eligiendo && abiertas && !abierta && <div data-fed-espera>
           <div style={{ ...E.letra, color: T.t1, marginBottom: 8 }}>{en ? "Not available yet: we’re waiting for news from this federation." : "Todavía no está disponible: estamos a la espera de noticias de esta federación."}</div>
@@ -187,8 +202,6 @@ export default function Halterofilia({ id, datos, recargar, pesoHoy, lang, T, sf
         {irTarima}{elegir}
         {pie}
         </>}
-        {laFed && !eligiendo && <div style={{ textAlign: "center", marginTop: 10 }}>
-          <button data-cambiar-federacion onClick={() => { sfx && sfx("tap"); setAviso(null); setBorrando(false); setEligiendo(true); }} style={E.enlace}>{en ? "Change federation" : "Cambiar de federación"}</button></div>}
       </div>}
 
       {parte === "marcas" && <ProximaCompeticion id={id} rpc={rpc} lang={lang} T={T} E={E} sfx={sfx} ultima={filas[0]} editarYa={editarCompe} onEditado={onEditado} onCambioDieta={onCambioDieta} />}
