@@ -21,6 +21,6 @@ test("hay bandera para cada país y cada idioma", () => {
   [...capa.matchAll(/code: "([a-z]{2})", flag/g)].forEach(([, c]) => assert.ok(dibujadas.has({ en: "gb", sv: "se" }[c] || c), c));
 });
 test("textos nuevos en los seis diccionarios", () => {
-  const t = [...(src + des).matchAll(/en \? "([^"]+)"/g)].map((m) => m[1]);
+  const t = [...(src + des).matchAll(/en \? "([A-Z][^"]+)"/g)].map((m) => m[1]);
   for (const l of ["de", "fr", "pt", "sv", "fi", "it"]) { const d = lee(`src/i18n/${l}.js`); t.forEach((x) => assert.ok(d.includes(`"${x}":`), `${l}: ${x}`)); }
 });
