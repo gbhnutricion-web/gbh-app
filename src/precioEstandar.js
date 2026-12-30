@@ -14,9 +14,9 @@ export const CAMBIO_PRECIO = {
 };
 
 // Libras en la web (30-dic-2026). El enlace de Stripe es EL MISMO: con un importe fijo en GBP dentro del precio,
-// Stripe cobra en libras a quien paga desde el Reino Unido. APAGADO hasta que ese importe exista en Stripe:
-// encenderlo antes sería enseñar £8.99 y cobrar 9,99 €. Para encender: activo: true.
-export const LIBRAS = { activo: false, mes: '£8.99', anual: '£71.99' };
+// Stripe cobra en libras a quien paga desde el Reino Unido. ENCENDIDO el 30-dic-2026: los dos precios llevan ya 8,99 y 71,99 GBP.
+// Vuelta atrás: activo: false. Si se quita el importe en Stripe, apagarlo aquí a la vez.
+export const LIBRAS = { activo: true, mes: '£8.99', anual: '£71.99' };
 const HUSOS_GB = ['Europe/London', 'Europe/Belfast'];
 const husoLocal = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return ''; } };
 export const enLibras = (libras = LIBRAS, huso = husoLocal()) => !!(libras && libras.activo && HUSOS_GB.includes(huso));

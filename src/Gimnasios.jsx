@@ -128,7 +128,7 @@ export default function Gimnasios({ verificar, guardar }) {
   const [plazas, setPlazas] = useState(20);
   const [socios, setSocios] = useState(20);
   const c = cuentasGimnasio(plazas);
-  const gb = enLibras();   // apagado hoy: ver LIBRAS en precioEstandar.js
+  const gb = enLibras();   // ver LIBRAS en precioEstandar.js
   const pvp = precioEstandar({ created_at: new Date().toISOString() })[en ? "en" : "es"];
   useEffect(() => { try { document.title = cadena(t("GBH Nutrición para gimnasios", "GBH Nutrition for gyms")); } catch { /* sin título */ } }, [en]);
 
