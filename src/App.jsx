@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { LEMA_EN, marca } from "./marca.js";
-import { BANDERAS, cadena, elegirIdioma, encima, idiomaApp, inicialesDias, recetasEncima, regional, rotuloMarca } from "./i18n/capa.js"; // alemán y francés encima del inglés (27-dic-2026)
+import { cadena, encima, inicialesDias, recetasEncima, regional, rotuloMarca } from "./i18n/capa.js"; // alemán y francés encima del inglés (27-dic-2026)
+import { SelectorIdioma } from "./Desplegable.jsx";
 import { urlBo, pngBo } from "./boImagen.js";                                  // Bo dibujado una vez: rankings y juegos
 // Medidas corporales (silueta por zonas, perímetros y pliegues): módulo aparte,
 // recibe sbReq/T/Card por props para que este fichero solo cambie en 3 sitios.
@@ -2752,13 +2753,7 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
           <Atras nivel={NIVEL_VISTA} cerrar={atras}/>
           <button onClick={atras} aria-label={EN?'Back':'Volver'} style={{background:'none',border:'none',color:T.t2,fontSize:20,cursor:'pointer',padding:'8px 12px',margin:'-8px 0 -8px -8px',lineHeight:1}}>←</button>
           <div style={{flex:1,fontWeight:900,fontSize:14,color:T.g2}}>{EN?'Sign-up with Bo':'Tu alta con Bo'} 🐑</div>
-          {BANDERAS.map(({code,flag,nombre})=>(
-            <button key={code} aria-label={nombre} aria-pressed={idiomaApp()===code} onClick={()=>elegirIdioma(code,setLang)}
-              style={{fontSize:16,background:idiomaApp()===code?'rgba(45,155,90,0.2)':'rgba(255,255,255,0.08)',
-                border:`2px solid ${idiomaApp()===code?T.g1:'rgba(255,255,255,0.15)'}`,borderRadius:9,padding:'2px 6px',cursor:'pointer'}}>
-              {flag}
-            </button>
-          ))}
+          <SelectorIdioma setLang={setLang}/>
         </div>
         <div style={{height:7,borderRadius:5,background:'rgba(255,255,255,0.10)',overflow:'hidden'}}>
           <div style={{height:'100%',width:`${Math.round(paso/(PASOS.length-1)*100)}%`,borderRadius:5,background:`linear-gradient(90deg,${T.g1},${T.g2})`,transition:'width 0.35s'}}/>
@@ -5674,15 +5669,7 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 0",borderBottom:"1px solid rgba(255,255,255,0.07)"}}>
             <div style={{fontSize:10,color:T.t2,textTransform:"uppercase",letterSpacing:"0.08em",fontFamily:"'DM Sans',sans-serif"}}>{t("langLabel")}</div>
             <div style={{display:"flex",gap:6}}>
-              {BANDERAS.map(({code,flag,nombre})=>(
-                <button key={code} aria-label={nombre} aria-pressed={idiomaApp()===code} onClick={()=>elegirIdioma(code,setLang)}
-                  style={{fontSize:22,background:idiomaApp()===code?alpha(T.g1,0.2):"rgba(255,255,255,0.06)",
-                    border:`2px solid ${idiomaApp()===code?T.g1:"rgba(255,255,255,0.1)"}`,
-                    borderRadius:10,padding:"4px 8px",cursor:"pointer",
-                    boxShadow:idiomaApp()===code?`0 2px 0 ${T.g3}`:"none",transition:"all 0.15s"}}>
-                  {flag}
-                </button>
-              ))}
+              <SelectorIdioma setLang={setLang}/>
             </div>
           </div>
           {/* PIN de acceso (30-sep-2026, MAESTRO-2026-715): cambiarlo por uno que se recuerde.
@@ -10413,15 +10400,7 @@ export function GBHApp(){
 
       {/* Selector de idioma — arriba derecha */}
       <div style={{position:"fixed",top:16,right:16,display:"flex",gap:6,zIndex:100}}>
-        {BANDERAS.map(({code,flag,nombre})=>(
-          <button key={code} aria-label={nombre} aria-pressed={idiomaApp()===code} onClick={()=>elegirIdioma(code,setLang)}
-            style={{fontSize:20,background:idiomaApp()===code?alpha(T.g1,0.2):"rgba(255,255,255,0.08)",
-              border:`2px solid ${idiomaApp()===code?T.g1:"rgba(255,255,255,0.15)"}`,
-              borderRadius:10,padding:"4px 8px",cursor:"pointer",
-              boxShadow:idiomaApp()===code?`0 2px 0 ${T.g3}`:"none",transition:"all 0.15s"}}>
-            {flag}
-          </button>
-        ))}
+        <SelectorIdioma setLang={setLang}/>
       </div>
 
       {/* Mascota */}
@@ -10529,15 +10508,7 @@ export function GBHApp(){
       </button>
       {/* Selector de idioma — esquina superior derecha */}
       <div style={{position:"fixed",top:"calc(16px + env(safe-area-inset-top, 0px))",right:16,display:"flex",gap:6,zIndex:100}}>
-        {BANDERAS.map(({code,flag,nombre})=>(
-          <button key={code} aria-label={nombre} aria-pressed={idiomaApp()===code} onClick={()=>elegirIdioma(code,setLang)}
-            style={{fontSize:20,background:idiomaApp()===code?alpha(T.g1,0.2):"rgba(255,255,255,0.08)",
-              border:`2px solid ${idiomaApp()===code?T.g1:"rgba(255,255,255,0.15)"}`,
-              borderRadius:10,padding:"4px 8px",cursor:"pointer",
-              boxShadow:idiomaApp()===code?`0 2px 0 ${T.g3}`:"none",transition:"all 0.15s"}}>
-            {flag}
-          </button>
-        ))}
+        <SelectorIdioma setLang={setLang}/>
       </div>
       <div onClick={tapSheep} style={{cursor:"pointer",marginBottom:4}}>
         <LogoEntrada size={160}/>
@@ -13288,9 +13259,7 @@ function TuTab({profile,lang,sfx,T,lv,xp,streak,badges,userPhoto,onPerfil,avisos
       <div style={{display:"flex",alignItems:"center",flexWrap:"wrap",gap:10,background:T.bgWood,border:`2px solid ${T.bW}`,borderRadius:16,padding:"10px 14px",marginBottom:8,boxShadow:"0 3px 0 rgba(0,0,0,0.35)"}}>
         <span style={{fontSize:22,lineHeight:1}}>🌐</span>
         <span style={{flex:1,minWidth:70,fontSize:14,fontWeight:900,color:T.t1,fontFamily:"'Nunito',sans-serif"}}>{EN?'Language':'Idioma'}</span>
-        <span style={{display:"flex",gap:6}}>{BANDERAS.map(({code,flag,nombre})=>(
-          <button key={code} aria-label={nombre} aria-pressed={idiomaApp()===code} onClick={()=>{ sfx&&sfx("tap"); elegirIdioma(code,switchLang); }}
-            style={{fontSize:20,lineHeight:1,background:idiomaApp()===code?alpha(T.g1,0.2):"rgba(255,255,255,0.06)",border:`2px solid ${idiomaApp()===code?T.g1:"rgba(255,255,255,0.1)"}`,borderRadius:10,padding:"6px 8px",cursor:"pointer"}}>{flag}</button>))}</span>
+        <span style={{display:"flex",gap:6}}><SelectorIdioma setLang={switchLang} alTocar={()=>sfx&&sfx("tap")}/></span>
       </div>
       {fila("🔐",EN?'PIN and account':'PIN y cuenta',EN?'Change PIN, edit your data, delete account':'Cambiar el PIN, editar tus datos, borrar la cuenta',onPerfil)}
     </div>

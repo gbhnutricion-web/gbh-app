@@ -3281,4 +3281,12 @@ export default {
 "Almost...": "Melkein...",
 "Until now: # kcal.": "Tähän asti: # kcal.",
 "# of 7 days complete": "#/7 päivää valmiina",
+"Your federation": "Liittosi",
+"Swipe and tap your country": "Pyyhkäise ja napauta maatasi",
+"See federations": "Katso liitot",
+"Not available yet: we’re waiting for news from this federation.": "Ei vielä saatavilla: odotamme uutisia tältä liitolta.",
+"Meanwhile, you can add your next competition and Bo will help you make weight.": "Sillä välin voit lisätä seuraavan kilpailusi, ja Bo auttaa sinua pääsemään painoosi.",
+"Add my next competition": "Lisää seuraava kilpailuni",
+"Choose your federation to bring your results.": "Valitse liittosi, niin voit tuoda tuloksesi.",
+"You’ll see it here when your federation is available.": "Näet sen täällä, kun liittosi on saatavilla.",
 };

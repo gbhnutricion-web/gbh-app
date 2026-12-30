@@ -3,7 +3,8 @@ import { COMISION, MIN_PLAZAS, PRECIO_PLAZA, cuentasGimnasio, guardarPendiente, 
 import { precioEstandar } from "./precioEstandar.js";
 import { urlBo } from "./boImagen.js";
 import { LEMA_EN, marca } from "./marca.js";
-import { BANDERAS, cadena, elegirIdioma, encima, idiomaApp } from "./i18n/capa.js";
+import { cadena, encima } from "./i18n/capa.js";
+import { SelectorIdioma } from "./Desplegable.jsx";
 
 // /gimnasios · landing para dueños de gimnasio (MAESTRO-2026-1944). Solo web.
 // Se llega con la invitación del correo (?c=GYM-…), que se comprueba sola y sin gastarse; se canjea al entrar
@@ -16,9 +17,7 @@ html,body{margin:0;background:#0b1a12}
 .gy header{background:#0f4a2a;color:#fff;padding:22px 20px 44px}
 .gy .marca{display:flex;align-items:center;gap:12px;font-weight:600}
 .gy .idiomas{margin-left:auto;display:flex;gap:6px}
-@media(max-width:480px){.gy .marca{flex-wrap:wrap}.gy .marca>span:not(.idiomas){flex:1}.gy .idiomas{flex-basis:100%;margin-left:0}}
-.gy .idioma{font:inherit;font-size:15px;min-height:44px;min-width:44px;padding:8px 8px;border:1.5px solid #7fe89c;border-radius:10px;background:none;color:#e8faf0;cursor:pointer}
-.gy .idioma:focus-visible{outline:3px solid #e0bd55;outline-offset:2px}
+@media(max-width:480px){.gy .marca>span:not(.idiomas){min-width:0}}
 .gy .marca .lema{display:block;font-size:13px;font-weight:500;line-height:1.3;opacity:.8}
 .gy .marca img{width:48px;height:48px;border-radius:12px}
 .gy h1{font-size:34px;line-height:1.12;margin:20px 0 8px;text-wrap:balance}
@@ -85,11 +84,7 @@ function useIdioma() {
   useEffect(() => { try { localStorage.setItem(LANG, JSON.stringify(lang)); document.documentElement.lang = encima() || lang; } catch { /* privado */ } }, [lang]);
   return [lang === "en", setLang];
 }
-function BotonIdioma({ en, setLang }) {
-  const ya = idiomaApp() === "es" && en ? "en" : idiomaApp();   // la primera visita aún no ha guardado nada
-  return <span className="idiomas">{BANDERAS.filter((b) => b.code !== ya).map((b) =>
-    <button key={b.code} type="button" className="idioma" lang={b.code} translate="no" aria-label={b.nombre} title={b.nombre} onClick={() => elegirIdioma(b.code, setLang)}>{b.code.toUpperCase()}</button>)}</span>;
-}
+const BotonIdioma = ({ en, setLang }) => <span className="idiomas"><SelectorIdioma en={en} setLang={setLang} /></span>;
 
 // El día de un socio, para tocarlo aquí mismo: se entiende la app en diez segundos y sin crear cuenta.
 // Es un ejemplo y lo dice; no guarda nada.

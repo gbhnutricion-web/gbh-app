@@ -3281,4 +3281,12 @@ export default {
 "Almost...": "Quasi...",
 "Until now: # kcal.": "Finora: # kcal.",
 "# of 7 days complete": "# giorni su 7 completati",
+"Your federation": "La tua federazione",
+"Swipe and tap your country": "Scorri e tocca il tuo Paese",
+"See federations": "Vedi le federazioni",
+"Not available yet: we’re waiting for news from this federation.": "Non ancora disponibile: aspettiamo notizie da questa federazione.",
+"Meanwhile, you can add your next competition and Bo will help you make weight.": "Nel frattempo puoi inserire la tua prossima gara e Bo ti aiuta ad arrivare al peso.",
+"Add my next competition": "Inserisci la mia prossima gara",
+"Choose your federation to bring your results.": "Scegli la tua federazione per portare qui i tuoi risultati.",
+"You’ll see it here when your federation is available.": "Lo vedrai qui quando la tua federazione sarà disponibile.",
 };
