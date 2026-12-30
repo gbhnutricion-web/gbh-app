@@ -1847,7 +1847,7 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
                       ))}
                     </div>
                   ):(
-                  <div style={{fontSize:14,fontWeight:hasMeal?800:400,color:hasMeal?T.t1:T.t3,fontFamily:"'Nunito',sans-serif",whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>
+                  <div style={{fontSize:14,lineHeight:1.25,fontWeight:hasMeal?800:400,color:hasMeal?T.t1:T.t3,fontFamily:"'Nunito',sans-serif",display:'-webkit-box',WebkitLineClamp:3,WebkitBoxOrient:'vertical',overflow:'hidden'}}>
                     {hasMeal&&<span style={{marginRight:4}}>{emojiPlato(meal.Nombre_Receta, meal.Tipo)}</span>}{hasMeal?nomEn(meal.Nombre_Receta):'—'}
                   </div>
                   )}

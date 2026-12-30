@@ -3206,13 +3206,13 @@ function getBubbleMsg(name,streak,expr,lang="es"){
 // ─── Streak counter (big Duolingo-style) ─────────────────────────────────────
 function StreakBadge({value,label,icon,color,bg}){
   return(
-    <div style={{background:bg||"rgba(255,255,255,0.07)",borderRadius:18,padding:"8px 14px",display:"flex",alignItems:"center",gap:8,border:`1.5px solid ${color}30`}}>
-      <span style={{fontSize:22,lineHeight:1}}>{icon}</span>
+    <div style={{background:bg||"rgba(255,255,255,0.07)",borderRadius:16,padding:"8px 9px",display:"flex",alignItems:"center",gap:6,border:`1.5px solid ${color}30`,whiteSpace:"nowrap"}}>
+      <span style={{fontSize:18,lineHeight:1}}>{icon}</span>
       <div>
         {/* Sube contando SOLO cuando el número cambia (registro, gemas ganadas,
             racha del día). En el primer render se pinta tal cual. */}
         <div style={{fontSize:18,fontWeight:900,color,lineHeight:1}}><Contador value={value}/></div>
-        <div style={{fontSize:8,color:T.t2,textTransform:"uppercase",letterSpacing:"0.07em",marginTop:1}}>{label}</div>
+        <div style={{fontSize:8,color:T.t2,textTransform:"uppercase",letterSpacing:"0.03em",marginTop:1}}>{label}</div>
       </div>
     </div>
   );
@@ -4400,7 +4400,7 @@ export function BotonesEntrenos({valor,onElegir,lang}){
           return(
             <button key={n} type="button" role="radio" aria-checked={on} data-entrenos={n} onClick={()=>onElegir(String(n))}
               style={{minHeight:52,borderRadius:14,border:`2.5px solid ${on?T.g1:"rgba(255,255,255,0.12)"}`,background:on?alpha(T.g1,0.18):"rgba(255,255,255,0.05)",color:on?T.g1:T.cr,fontSize:19,fontWeight:900,cursor:"pointer",fontFamily:"'Nunito',sans-serif",boxShadow:on?`0 4px 0 ${T.g3}`:"0 3px 0 rgba(0,0,0,0.4)"}}>
-              {n===0?(EN?"None":"Ninguna"):n===8?(EN?"8 or more":"8 o más"):n}
+              {n===0?<span style={{fontSize:15}}>{EN?"None":"Ninguna"}</span>:n===8?<span style={{fontSize:15}}>{EN?"8 or more":"8 o más"}</span>:n}
             </button>
           );
         })}
@@ -11620,9 +11620,10 @@ export function GBHApp(){
         </div>
       )}
       <div style={{padding:"14px 18px 10px",background:"linear-gradient(180deg,rgba(26,58,16,0.9),transparent)"}}>
-        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10}}>
-          {/* Avatar + level */}
-          <div style={{display:"flex",alignItems:"center",gap:10}}>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8}}>
+          {/* Avatar + level: es la parte que CEDE ancho; las píldoras de racha y gemas no
+              se salen de la pantalla en un móvil de 360 px. */}
+          <div style={{display:"flex",alignItems:"center",gap:8,minWidth:0,flex:"1 1 0"}}>
             <UserAvatar
               size={52}
               photoB64={userPhoto}
@@ -11631,16 +11632,16 @@ export function GBHApp(){
               frame={Math.floor(Math.min(lv.l,500)/100)||0}
               onClick={()=>setShowPhotoPicker(true)}
             />
-            <div>
+            <div style={{minWidth:0,flex:1}}>
               <div style={{fontSize:13,fontWeight:900,color:T.wh,lineHeight:1.1}}>{fn} · {translateLvName(lv.n,lang)}</div>
               <BarraProgreso pct={xpPct} color={`linear-gradient(90deg,${T.xp},${T.g1})`} alto={7} radio={8}
                 fondo="rgba(255,255,255,0.12)"
-                style={{width:94,marginTop:6,boxShadow:"inset 0 2px 4px rgba(0,0,0,0.4)"}}/>
-              <div role="button" tabIndex={0} onClick={()=>setRewardsOpen(true)} style={{fontSize:9,color:T.t2,marginTop:3,fontFamily:"'DM Sans',sans-serif",cursor:"pointer",display:"inline-flex",alignItems:"center",gap:4}}><Contador value={xp}/> XP · Lv {lv.l} <span style={{color:T.au1}}>🎁</span></div>
+                style={{width:"100%",maxWidth:110,marginTop:6,boxShadow:"inset 0 2px 4px rgba(0,0,0,0.4)"}}/>
+              <div role="button" tabIndex={0} onClick={()=>setRewardsOpen(true)} style={{fontSize:9,color:T.t2,marginTop:3,fontFamily:"'DM Sans',sans-serif",cursor:"pointer",display:"inline-flex",alignItems:"center",gap:3,whiteSpace:"nowrap"}}><Contador value={xp}/> XP · Lv {lv.l} <span style={{color:T.au1}}>🎁</span></div>
             </div>
           </div>
           {/* Counters */}
-          <div style={{display:"flex",gap:8,alignItems:"center"}}>
+          <div style={{display:"flex",gap:6,alignItems:"center",flexShrink:0}}>
             <div role="button" tabIndex={0} onClick={()=>{
                 const r=chipTapsRef.current; r.n++;
                 if(r.t) clearTimeout(r.t);
@@ -12366,7 +12367,7 @@ export function GBHApp(){
                         <button onClick={refreshRecipe} disabled={dis} style={{
                           background:dis?"rgba(255,255,255,0.05)":alpha(T.au1,0.12),
                           border:`1.5px solid ${dis?"rgba(255,255,255,0.1)":T.au2}`,
-                          borderRadius:12,padding:"8px 14px",
+                          borderRadius:12,padding:"8px 12px",whiteSpace:"nowrap",
                           color:dis?T.t3:T.au1,fontSize:12,fontWeight:700,
                           cursor:dis?"not-allowed":"pointer",
                           fontFamily:"'DM Sans',sans-serif",transition:"all 0.2s"}}>

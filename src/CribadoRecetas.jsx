@@ -3,6 +3,7 @@
 // fácil de guiarse uno mismo y ágil»). Pinta de 24 en 24 (y sigue sola al llegar al final): una categoría
 // tiene hasta ~2.300 recetas y pintarlas todas de golpe era lo que la hacía lenta.
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { encima } from "./i18n/capa.js";
 import { tramosDe, rangoTramo, ORDENES, ORDEN_DEFECTO, contarTramos, cribar, repartoMacros,
   TOMAS, filtrarToma, contarTomas } from "./recetarioFiltros";
 
@@ -133,7 +134,7 @@ export function CribadoRecetas({ recetas, cat, lang, T, renderCard, conToma = fa
         </>)}
 
         <Paso n={nPaso + 1} T={T}>{en ? "Calories per serving" : "Calorías por ración"}</Paso>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6, marginBottom: 14 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 6, marginBottom: 14 }}>
           {tramos.map((t) => {
             const n = cuentas[t.id] || 0, act = tramo === t.id;
             return (
@@ -149,7 +150,7 @@ export function CribadoRecetas({ recetas, cat, lang, T, renderCard, conToma = fa
         </div>
 
         <Paso n={nPaso + 2} T={T}>{en ? "What matters most?" : "¿Qué priorizas?"}</Paso>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6, marginBottom: 9 }}>
+        <div style={{ display: "grid", gridTemplateColumns: `repeat(${en && encima() ? 2 : 3}, minmax(0, 1fr))`, gap: 6, marginBottom: 9 }}>
           {ORDENES.map((o) => {
             const act = orden === o.id;
             return (
