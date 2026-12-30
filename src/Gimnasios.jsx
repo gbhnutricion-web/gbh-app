@@ -130,7 +130,7 @@ export default function Gimnasios({ verificar, guardar }) {
   const c = cuentasGimnasio(plazas);
   const moneda = monedaLocal(), COMISION = COMISIONES[moneda];
   // Importe en la moneda del gimnasio, escrito como toca en español y en inglés
-  const imp = (n) => moneda === "GBP" ? [`£${n}`, `£${n}`] : moneda === "MXN" ? [`${n} pesos`, `${n} pesos`] : [`${n} €`, `€${n}`];
+  const imp = (n) => moneda === "GBP" ? [`£${n}`, `£${n}`] : moneda === "USD" ? [`$${n}`, `$${n}`] : moneda === "MXN" ? [`${n} pesos`, `${n} pesos`] : [`${n} €`, `€${n}`];
   const [comEs, comEn] = imp(COMISION), [ganaEs, ganaEn] = imp(socios * COMISION);
   const pvp = precioEstandar({ created_at: new Date().toISOString() })[en ? "en" : "es"];
   useEffect(() => { try { document.title = cadena(t("GBH Nutrición para gimnasios", "GBH Nutrition for gyms")); } catch { /* sin título */ } }, [en]);

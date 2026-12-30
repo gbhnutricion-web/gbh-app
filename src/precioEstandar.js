@@ -1,3 +1,4 @@
+import { husoAmericano } from "./unidades.js";
 // Precio del plan Estándar en la web (MAESTRO-2026-1944, aprobado por Alejandro el 23-dic-2026).
 // 9,99 €/mes o 79,99 €/año para altas nuevas; quien ya tenía cuenta antes del cambio sigue en 7 €/mes.
 //
@@ -26,7 +27,10 @@ export const enLibras = (libras = LIBRAS, huso = husoLocal()) => !!(libras && li
 export const PESOS = { activo: true, mes: '$149 MXN', anual: '$1,199 MXN' };
 const HUSOS_MX = ['Mexico_City', 'Cancun', 'Merida', 'Monterrey', 'Matamoros', 'Chihuahua', 'Ciudad_Juarez', 'Ojinaga', 'Mazatlan',
   'Bahia_Banderas', 'Hermosillo', 'Tijuana', 'Ensenada', 'Santa_Isabel'].map((c) => `America/${c}`);
-export const monedaLocal = (huso = husoLocal(), libras = LIBRAS) => enLibras(libras, huso) ? 'GBP' : HUSOS_MX.includes(huso) ? 'MXN' : 'EUR';
+// Dólares (30-dic-2026): PROPUESTA, apagada. Se enciende cuando Alejandro apruebe el precio y los dos enlaces tengan importe en USD en Stripe.
+export const DOLARES = { activo: false, mes: '$9.99', anual: '$79.99' };
+export const monedaLocal = (huso = husoLocal(), libras = LIBRAS, dolares = DOLARES) => enLibras(libras, huso) ? 'GBP' : HUSOS_MX.includes(huso) ? 'MXN'
+  : dolares.activo && husoAmericano(huso) ? 'USD' : 'EUR';
 
 const ENLACE_7 = 'https://buy.stripe.com/aFa00k9SL8B32ud4nDbQY00';
 const ANTIGUO = { es: '7 €', en: '€7', enlace: ENLACE_7, anual: null };
@@ -41,7 +45,7 @@ export function precioEstandar(perfil, cambio = CAMBIO_PRECIO, moneda = monedaLo
   // Sin fecha de alta conocida (perfil guardado antiguo) se queda el precio antiguo: nunca cobrar de más.
   const alta = perfil && perfil.created_at ? Date.parse(perfil.created_at) : NaN;
   if (Number.isNaN(alta) || alta < desde) return ANTIGUO;
-  const local = moneda === 'GBP' ? LIBRAS : moneda === 'MXN' && pesos.activo ? pesos : null;
+  const local = moneda === 'GBP' ? LIBRAS : moneda === 'MXN' && pesos.activo ? pesos : moneda === 'USD' && DOLARES.activo ? DOLARES : null;
   if (local) return {
     es: local.mes, en: local.mes, enlace: cambio.enlaceMes,
     anual: { es: local.anual, en: local.anual, enlace: cambio.enlaceAnual },

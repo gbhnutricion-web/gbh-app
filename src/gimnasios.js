@@ -5,7 +5,7 @@ import { monedaLocal } from './precioEstandar.js';
 export const PRECIO_PLAZA = 5;        // €/mes sin IVA
 export const MIN_PLAZAS = 10;
 // Al mes por socio suscrito; la que manda en el panel es la de la base (gbh_gimnasio_codigos.comision y .moneda).
-export const COMISIONES = { EUR: 2, GBP: 2, MXN: 30 };
+export const COMISIONES = { EUR: 2, GBP: 2, MXN: 30, USD: 2 };
 export const PVP_SUGERIDO = 9.99;     // €/mes, IVA incluido
 const IVA = 0.21;
 const VIGENCIA_MS = 48 * 3600 * 1000; // el código guardado en el navegador se olvida a las 48 h
@@ -72,7 +72,7 @@ export const euros = (n) => `${(Number(n) || 0).toFixed(Number(n) % 1 ? 2 : 0).r
 // En el Reino Unido la comisión son 2 £, no la conversión de 2 €: mismo número, otra moneda.
 export const dinero = (n, moneda = 'EUR') => {
   const x = (Number(n) || 0).toFixed(Number(n) % 1 ? 2 : 0);
-  return moneda === 'GBP' ? `£${x}` : moneda === 'MXN' ? `${x}\u00A0pesos` : euros(n);
+  return moneda === 'GBP' ? `£${x}` : moneda === 'USD' ? `$${x}` : moneda === 'MXN' ? `${x}\u00A0pesos` : euros(n);
 };
 // Sin moneda en la base: libras si el huso es británico; si no, euros. Nunca pesos: 2 pesos no es ningún acuerdo.
 export function cuentasPanel(p, local = monedaLocal()) {
