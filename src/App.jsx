@@ -11031,6 +11031,11 @@ export function GBHApp(){
     setZonaJuego(false);
   };
   // ── MAIN ─────────────────────────────────────────────────────────────────────
+  // Una sola cosa arriba cada vez (30-dic-2026): al salir del tutorial coincidían el PIN,
+  // el quiz, la instalación y el pesaje. Manda lo que caduca hoy; luego instalar; luego el quiz.
+  const _ua=navigator.userAgent, _iosFuera=/iphone|ipad|ipod/i.test(_ua)&&!/^((?!chrome|android).)*safari/i.test(_ua);
+  const _pesoToca=puedePesarseHoy()&&!pesajeEnVentana(weights)&&!weights.some(w=>w.isInitial&&ventanaKeys().includes(w.date))&&!weightBannerDismissed;
+  const bannerArriba=(tutoPaso||pinPrompt)?null:_pesoToca?'peso':(!pwaInstalled&&!pwaDismissed&&!_iosFuera)?'instalar':(!quizDone&&!quizBannerDismissed)?'quiz':null;
   return(
     <LangCtx.Provider value={lang}>
     <div style={{fontFamily:"'Nunito',sans-serif",background:`radial-gradient(ellipse at top,#1A3A10,${T.bg})`,minHeight:"100vh",maxWidth:420,margin:"0 auto",color:T.t1,paddingBottom:90,overflowX:"hidden"}}>
@@ -11501,7 +11506,7 @@ export function GBHApp(){
           racha, trial…) no necesitan banner ni permiso. */}
       {/* Banner quiz diario — si no se ha hecho hoy. Ni este ni el de instalar salen
           durante el tutorial: allí solo se pide una cosa cada vez (24-dic-2026). */}
-      {!tutoPaso&&!quizDone&&!quizBannerDismissed&&(
+      {bannerArriba==='quiz'&&(
         <div style={{background:"linear-gradient(135deg,rgba(123,47,190,0.97),rgba(74,14,143,0.97))",padding:"10px 14px",display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,animation:"slideDown 0.35s ease"}}>
           <div role="button" tabIndex={0} onClick={()=>{setShowQuiz(true);setQuizBannerDismissed(true);}} style={{display:"flex",alignItems:"center",gap:10,flex:1,cursor:"pointer"}}>
             <div style={{width:38,height:38,borderRadius:11,background:"rgba(255,255,255,0.15)",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,fontSize:20}}>🧠</div>
@@ -11526,7 +11531,7 @@ export function GBHApp(){
         </div>
       )}
       {/* Banner instalación PWA — siempre visible hasta instalar o descartar */}
-      {!tutoPaso&&!pwaInstalled&&!pwaDismissed&&(()=>{
+      {bannerArriba==='instalar'&&(()=>{
         const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
         const isAndroid = /android/i.test(navigator.userAgent);
         const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
@@ -11574,7 +11579,7 @@ export function GBHApp(){
       )}
 
       {/* Banner de pesaje (miércoles y fin de semana) — con X para cerrar */}
-      {puedePesarseHoy()&&!pesajeEnVentana(weights)&&!weightBannerDismissed&&(
+      {bannerArriba==='peso'&&(
         <div style={{
           background:"linear-gradient(135deg,rgba(255,150,0,0.97),rgba(220,100,0,0.97))",
           padding:"11px 14px 11px 18px",
@@ -11945,7 +11950,7 @@ export function GBHApp(){
                   onChange={e=>setWInput(e.target.value)}
                   onKeyDown={e=>e.key==="Enter"&&saveW(!!todayW)}
                   placeholder={todayW?String(verPeso(todayW.weight)):esAmericano()?"165":"75.5"}
-                  step="0.1" autoFocus
+                  step="0.1"
                   style={{flex:1,background:"rgba(255,255,255,0.09)",border:`3px solid ${T.g1}`,borderRadius:20,padding:"16px 12px",color:T.cr,fontSize:28,fontWeight:900,fontFamily:"'DM Sans',sans-serif",textAlign:"center",boxShadow:`0 0 0 4px ${T.g1}22`,minWidth:0,maxWidth:"100%"}}
                 />
                 <span style={{fontSize:20,fontWeight:800,color:T.t2}}>{uPeso()}</span>
