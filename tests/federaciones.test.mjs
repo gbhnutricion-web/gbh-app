@@ -34,3 +34,7 @@ test("textos nuevos en los seis diccionarios", () => {
   const t = [...(src + des).matchAll(/en \? "([A-Z][^"]+)"/g)].map((m) => m[1]);
   for (const l of ["de", "fr", "pt", "sv", "fi", "it"]) { const d = lee(`src/i18n/${l}.js`); t.forEach((x) => assert.ok(d.includes(`"${x}":`), `${l}: ${x}`)); }
 });
+test("los logos se deslizan como el selector de programación: centrados y sin flechas", () => {
+  assert.match(src, /scrollSnapType: "x mandatory"/); assert.match(src, /scrollSnapAlign: "center"/);
+  assert.doesNotMatch(src, /Previous|Anterior|flecha/);
+});
