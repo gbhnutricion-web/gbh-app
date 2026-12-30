@@ -68,6 +68,7 @@ export default function Federaciones({ elegida, alElegir, en, T }) {
             </span>
           </button>); })}
       </div>
+      <div data-nota-logos style={{ fontSize: 12.5, lineHeight: 1.4, color: T.t2, fontFamily: DM, marginTop: 6 }}>{en ? "Logos only identify each federation: there is no sponsorship or collaboration." : "Los logos solo identifican a cada federación: no hay patrocinio ni colaboración."}</div>
     </div>
   );
 }
