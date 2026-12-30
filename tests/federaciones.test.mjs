@@ -12,6 +12,10 @@ test("ids únicos y con el formato que admite la base", () => {
   ids.forEach((i) => assert.match(i, /^[a-z]{2}(-[a-z]{2})?$/));
 });
 test("solo España importa historial", () => assert.equal(src.match(/lista: true/g).length, 1));
+test("logo a color solo con el visto bueno de la federación: hoy, España", () => {
+  assert.deepEqual([...src.matchAll(/\{ id: "([^"]+)"[^\n]*aprobada: true/g)].map((m) => m[1]), ["es"]);
+  assert.match(src, /filter: f\.aprobada \? "none" : "grayscale\(1\)"/);
+});
 test("cada logo existe", () => {
   [...src.matchAll(/w\("([^"]+)"\)/g)].forEach((m) => assert.ok(existsSync(new URL(`../public/haltero/${m[1]}.webp`, import.meta.url)), m[1]));
   for (const c of ["dk", "pl"]) assert.ok(existsSync(new URL(`../public/haltero/${c}.svg`, import.meta.url)), c);

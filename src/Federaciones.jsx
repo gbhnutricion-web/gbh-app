@@ -1,12 +1,14 @@
 // Federaciones de halterofilia por país, en tarjetas que se deslizan (30-dic-2026, por orden de Alejandro, con sus logos).
-// Quitar un logo = `logo: ""` en su línea: la tarjeta enseña el nombre. `lista` = se puede importar su historial.
+// Quitar un logo = `logo: ""` en su línea: la tarjeta enseña el nombre. `lista` = se importa con el Excel oficial.
+// Logo en gris hasta que la federación dé el visto bueno; al recibirlo, `aprobada: true` en su línea y sale a todo color (orden de Alejandro, 30-dic-2026).
+// El gris no apaga nada: qué federaciones traen marcas lo dice el servidor.
 import React, { useEffect, useRef, useState } from "react";
 import { idiomaApp } from "./i18n/capa.js";
 import { Bandera, nombrePais } from "./Desplegable.jsx";
 
 const w = (c) => `/haltero/${c}.webp`;
 export const FEDERACIONES = [
-  { id: "es", pais: "España", nombre: "Real Federación Española de Halterofilia", logo: w("es"), lista: true },
+  { id: "es", pais: "España", nombre: "Real Federación Española de Halterofilia", logo: w("es"), lista: true, aprobada: true },
   { id: "ie", pais: "Irlanda", nombre: "Weightlifting Ireland", logo: w("ie") },
   { id: "gb", pais: "Reino Unido", nombre: "British Weight Lifting", logo: w("gb") },
   { id: "fr", pais: "Francia", nombre: "Fédération Française d’Haltérophilie-Musculation", logo: w("fr") },
@@ -31,7 +33,7 @@ export const FEDERACIONES = [
 ];
 const pais = (f) => f.id.slice(0, 2);
 const DE_IDIOMA = { de: "de", fr: "fr", pt: "pt", sv: "se", fi: "fi", it: "it", en: "ie" };
-/** España primero (es la que funciona); después la del idioma de la app; el resto, por orden alfabético en ese idioma. */
+/** España primero; después la del idioma de la app; el resto, por orden alfabético en ese idioma. */
 export const enOrden = (idioma, nombre = (f) => f.pais) => {
   const p = (f) => (f.lista ? 0 : pais(f) === DE_IDIOMA[idioma] ? 1 : 2);
   return FEDERACIONES.slice().sort((a, b) => p(a) - p(b) || nombre(a).localeCompare(nombre(b)) || a.id.localeCompare(b.id));
@@ -82,7 +84,7 @@ export default function Federaciones({ elegida, alElegir, en, T }) {
         {lista.map((f, i) => { const a = f.id === elegida, activa = i === idx; return (
           <button key={f.id} type="button" role="radio" aria-checked={a} data-federacion={f.id} title={f.nombre} data-activa={activa ? "" : undefined} onClick={() => tocar(f, i)}
             style={{ flex: "0 0 min(100%, 214px)", scrollSnapAlign: "center", display: "flex", flexDirection: "column", gap: 9, padding: 7, background: a ? "rgba(77,201,122,0.2)" : "rgba(255,255,255,0.05)", border: `2px solid ${activa ? T.g2 : T.bW}`, borderRadius: 18, cursor: "inherit", opacity: activa ? 1 : 0.55, transform: activa ? "scale(1)" : "scale(0.92)", transition: "transform .25s, opacity .25s" }}>
-            <span style={{ height: 140, width: "100%", boxSizing: "border-box", padding: 12, borderRadius: 12, background: f.fondo || "#fff", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+            <span style={{ height: 140, width: "100%", boxSizing: "border-box", padding: 12, borderRadius: 12, background: f.fondo || "#fff", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", filter: f.aprobada ? "none" : "grayscale(1)" }} data-logo={f.aprobada ? "color" : "gris"}>
               {f.logo ? <img src={f.logo} alt={f.nombre} draggable="false" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", display: "block" }} />
                 : <span translate="no" style={{ fontSize: 14.5, fontWeight: 900, color: "#0d2818", fontFamily: NUN, lineHeight: 1.2, textAlign: "center" }}>{f.nombre}</span>}
             </span>
