@@ -11,6 +11,8 @@
 // props (sbReq, T, Card, sfx) y App.jsx solo cambia en tres líneas.
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { regional } from "./i18n/capa.js";
+import { fechaDM } from "./textosJuegoEn";
+import { esAmericano, verPeso } from "./unidades.js";
 import { EnlaceFuentes } from "./FuentesCientificas";   // fuentes con enlace (Apple 1.4.1, 7-nov-2026)
 import { ComposedChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine } from "recharts";
 import { parametros, esperado, ventana, guardarEleccion, fechaMas, RETENCION_DEFECTO, RETENCION_MAX } from "./motorCiclo";
@@ -68,7 +70,7 @@ const TXT = {
 
 const hoyLocal = () => { const d = new Date(), p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
 const ms = (s) => { const [y, m, d] = s.split("-").map(Number); return Date.UTC(y, m - 1, d); };
-const dm = (s) => `${s.slice(8, 10)}/${s.slice(5, 7)}`;
+const dm = fechaDM;
 const lsLeer = (k) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch { return null; } };
 const lsPoner = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } };
 
@@ -159,8 +161,11 @@ export function CicloPeso({ profile, weights, lang, sbReq, T, Card, sfx }) {
   // Eje Y en pasos redondos (1, 2 o 5 kg según el recorrido), no los que elija Recharts.
   const yMin = Math.min(...valores) - 0.3, yMax = Math.max(...valores) + 0.3;
   const pasoY = yMax - yMin <= 5 ? 1 : yMax - yMin <= 10 ? 2 : 5;
-  const lo = Math.floor(yMin / pasoY) * pasoY, hi = Math.ceil(yMax / pasoY) * pasoY;
-  const ticksY = []; for (let y = lo; y <= hi; y += pasoY) ticksY.push(y);
+  // En libras los pasos redondos se buscan en libras (2, 5 o 10) y se devuelven a kg, que es como van los datos.
+  const LB = 0.45359237, uni = esAmericano() ? LB : 1, paso = esAmericano() ? (pasoY === 5 ? 10 : pasoY === 2 ? 5 : 2) : pasoY;
+  const i0 = Math.floor(yMin / uni / paso), i1 = Math.ceil(yMax / uni / paso);
+  const lo = i0 * paso * uni, hi = i1 * paso * uni;
+  const ticksY = []; for (let i = i0; i <= i1; i++) ticksY.push(i * paso * uni);
   const t0 = ms(v.desde), t1 = ms(fechaMas(v.desde, 7 * (v.k1 - v.k0)));
   const ticks = v.semanas.filter((_, i) => i % 3 === 0).map((s) => ms(s.fecha));
   const tHoy = ms(hoy);
@@ -228,7 +233,7 @@ export function CicloPeso({ profile, weights, lang, sbReq, T, Card, sfx }) {
         <ResponsiveContainer width="100%" height={180}>
           <ComposedChart data={datos} margin={{ top: 12, right: 6, left: -22, bottom: 0 }}>
             <XAxis dataKey="t" type="number" domain={[t0, t1]} ticks={ticks} tickFormatter={(t) => dm(new Date(t).toISOString().slice(0, 10))} tick={{ fontSize: 9, fill: T.t2 }} tickLine={false} axisLine={false} />
-            <YAxis domain={[lo, hi]} ticks={ticksY} allowDecimals={false} tick={{ fontSize: 9, fill: T.t2 }} tickLine={false} axisLine={false} />
+            <YAxis domain={[lo, hi]} ticks={ticksY} tickFormatter={(v) => Math.round(verPeso(v))} allowDecimals={false} tick={{ fontSize: 9, fill: T.t2 }} tickLine={false} axisLine={false} />
             <Tooltip content={<Tip />} />
             {tHoy >= t0 && tHoy <= t1 && <ReferenceLine x={tHoy} stroke="rgba(255,255,255,0.3)" strokeDasharray="2 3" label={{ value: L.hoy, position: "top", fill: T.t2, fontSize: 9 }} />}
             <Line dataKey="sin" type="linear" stroke={T.g2} strokeWidth={2} strokeDasharray="5 4" dot={false} connectNulls isAnimationActive={false} />

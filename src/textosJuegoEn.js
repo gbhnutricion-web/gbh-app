@@ -1,3 +1,4 @@
+import { esAmericano } from "./unidades.js";
 // ─── Textos en inglés del juego, de la oveja, de la ruleta, de los cofres y de los avisos ───
 // tx("texto en español") devuelve el inglés si la app está en inglés; si no hay traducción,
 // deja el español. Los números viajan como «#»: "Te quedan 2 hoy" busca "Te quedan # hoy".
@@ -217,5 +218,6 @@ export function tx(texto, vars) {
 }
 
 // Fecha AAAA-MM-DD como día/mes, y decimales con coma en español
-export const fechaDM = (d) => (/^\d{4}-\d{2}-\d{2}/.test(d || "") ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : d);
+// Con unidades americanas la fecha va mes/día.
+export const fechaDM = (d) => (/^\d{4}-\d{2}-\d{2}/.test(d || "") ? (esAmericano() ? `${d.slice(5, 7)}/${d.slice(8, 10)}` : `${d.slice(8, 10)}/${d.slice(5, 7)}`) : d);
 export const dec1 = (n) => { const s = Number(n).toFixed(1); return enIngles() ? s : s.replace(".", ","); };

@@ -5319,7 +5319,7 @@ function WeightChart({chartData,setWeightMode,goalWeight,shareName,lang}){
             </div>
             <div style={{marginTop:14,padding:"20px 18px",background:"rgba(255,255,255,0.05)",borderRadius:18,border:`2px solid rgba(255,255,255,0.1)`,textAlign:"center"}}>
               <div style={{fontSize:11,color:T.t2,fontFamily:"'DM Sans',sans-serif",textTransform:"uppercase",letterSpacing:"0.1em",marginBottom:8}}>
-                {t("chartInitialWeight",{d:initialEntry.date.slice(5).replace("-","/")})}
+                {t("chartInitialWeight",{d:fechaDM(initialEntry.date)})}
               </div>
               <div style={{fontSize:42,fontWeight:900,lineHeight:1,color:T.t1}}>{lost?"🪶":"💪🏼"}</div>
               <div style={{fontSize:36,fontWeight:900,color:T.wh,marginTop:6,fontFamily:"'Nunito',sans-serif",lineHeight:1}}>
