@@ -47,7 +47,7 @@ import { racionesDeLaLista, costePorRacion, textosCajaRacion } from "./raciones"
 import { elegirRecetaCambio, permitidasDePlanes, normNombreCambio, claveMemoriaCambio, leerMemoriaCambio, guardarMemoriaCambio, permitidasTodas, puedeComer, recetaDelDiaAlAzar, recetaDelDiaFija, estacionDe, CATEGORIAS_GENERALES } from "./cambioReceta"; // cambio de receta con gemas y receta del día: lista del servidor, sin repetir (28-sep-2026)
 import { rolPlatoMenu, listasPlatoMenu, elegirPlatoMenu, recomponerMenu } from "./cambioReceta"; // menús de 1º y 2º: cada plato se cambia por separado (12-oct-2026)
 import { CribadoRecetas, BarraMacros } from "./CribadoRecetas";          // 🎯 cribado por kcal y orden por macros en cada categoría (3-dic-2026)
-import { precioEstandar, yaPaga } from "./precioEstandar.js";                     // 7 € / 9,99 €: precio y enlace, juntos (MAESTRO-2026-1944)
+import { costeEnEuros, precioEstandar, yaPaga } from "./precioEstandar.js";                     // 7 € / 9,99 €: precio y enlace, juntos (MAESTRO-2026-1944)
 import { canjeCerrado, leerPendiente, normalizarCodigo, textoBienvenida, textoMotivo, textoMotivoSocio, guardarPendiente, filasRankingGimnasio } from "./gimnasios.js";
 import { AGE_LABELS, ACT_LABELS, ENTRENOS, entrenosACategoria, textoEntrenos, calcularKcal } from "./calculoKcal.js";
 import { AmbitoRanking, SinGimnasio, SinRedGimnasio, PocosEnGimnasio } from "./RankingGimnasio.jsx";
@@ -5987,7 +5987,7 @@ export function MiniListaCompra({nombre, ingredientes, idReceta, t, onClose, eti
           })}
         </div>
         {/* 💶 Coste estimado + gasto real de esta receta */}
-        {costeMini.total>0&&(
+        {costeMini.total>0&&costeEnEuros()&&(
           <div style={{marginTop:12,background:alpha(T.g1,0.08),border:`1.5px solid ${alpha(T.g1,0.3)}`,borderRadius:14,padding:"11px 13px"}}>
             <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10}}>
               <div style={{fontSize:12.5,fontWeight:900,color:T.t1,fontFamily:"'Nunito',sans-serif"}}>
@@ -6087,7 +6087,7 @@ function SavedRecipeCard({rec, t, T, removeFromBook, lang, gems, isSaved, isDisc
           <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}>
             <div style={{background:`${tc}22`,border:`1px solid ${tc}55`,borderRadius:20,padding:"2px 10px",fontSize:10,fontWeight:900,color:tc,textTransform:"uppercase",letterSpacing:"0.08em"}}>{tipoEn(rec.tipo)}</div>
             <div style={{fontSize:11,color:T.au1,fontWeight:700}}>{rec.calorias} kcal</div>
-            {eurRacion>0&&<div style={{fontSize:11,color:T.g1,fontWeight:900}}>💶 ~{eurES(eurRacion)} €{racRec>1?(lang==='en'?'/serv':'/ración'):''}</div>}
+            {eurRacion>0&&costeEnEuros()&&<div style={{fontSize:11,color:T.g1,fontWeight:900}}>💶 ~{eurES(eurRacion)} €{racRec>1?(lang==='en'?'/serv':'/ración'):''}</div>}
             <div style={{fontSize:11,color:T.t3,fontFamily:"'DM Sans',sans-serif"}}>P:{rec.proteinas_g}g · {lang==='en'?'C':'H'}:{rec.hidratos_g}g · {lang==='en'?'F':'G'}:{rec.grasas_g}g</div>
             {destacado&&<div data-cr="destacado" style={{fontSize:10.5,fontWeight:900,color:destacado.color,background:alpha(destacado.color,0.14),
               border:`1px solid ${alpha(destacado.color,0.45)}`,borderRadius:20,padding:"1px 8px"}}>{destacado.texto}</div>}
@@ -9643,12 +9643,13 @@ export function GBHApp(){
     if(field==="name")  updated.name  = val.trim();
     if(field==="email") updated.email = val.trim().toLowerCase();
     if(field==="goal"){
-      const g = Math.round(parseFloat(String(val).replace(",","."))*10)/10;
+      const paso = esAmericano() ? 100 : 10;   // en libras, dos decimales de kilo: con uno, 165.5 lb volvía como 165.6
+      const g = Math.round(parseFloat(String(val).replace(",","."))*paso)/paso;
       if(isNaN(g)) return;
       const no = metaNoVale(g,profile,weights.filter(x=>!x.isInitial).slice(-1)[0]?.weight ?? profile.initial_weight);
       if(no){ showT({icon:"⚖️",title:lang==="en"?"Goal not changed":"Meta sin cambiar",sub:no==="bajo"
         ?(lang==="en"?`For your height, a healthy weight starts at ${pesoMinimoSano(profile.height_cm)} kg.`:`Para tu altura, un peso sano empieza en ${String(pesoMinimoSano(profile.height_cm)).replace(".",",")} kg.`)
-        :(lang==="en"?"Write it in kilos, for example 70.":"Escríbela en kilos, por ejemplo 70.")}); return; }
+        :(esAmericano()?(lang==="en"?"Write it in pounds, for example 155.":"Escríbela en libras, por ejemplo 155."):lang==="en"?"Write it in kilos, for example 70.":"Escríbela en kilos, por ejemplo 70.")}); return; }
       updated.goal_weight=g;
     }
     if(field==="height"){
@@ -12408,7 +12409,7 @@ export function GBHApp(){
                       const _c=costeRecetaJS(r.ingredientes||'');
                       const _rr=Math.max(1,parseInt(r.raciones)||1);
                       const _e=_c.total>0?_c.total/_rr:0;
-                      return _e>0?(
+                      return _e>0&&costeEnEuros()?(
                         <div style={{textAlign:'center',marginTop:-6,marginBottom:14,fontSize:12.5,fontWeight:900,
                           color:T.g1,fontFamily:"'Nunito',sans-serif"}}>
                           💶 {lang==='en'?'Estimated cost':'Coste estimado'}: ~{eurES(_e)} €{_rr>1?(lang==='en'?'/serv':'/ración'):''}

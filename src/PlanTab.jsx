@@ -22,7 +22,7 @@ import { fusionarPlanes, persistirCelda } from "./celdaPlan";
 import { abrirCompraApple } from "./CompraApple"; // compra de Apple del Estándar en iOS (PEND-2026-319, 11-nov-2026)
 import { seguirEsperando } from './esperaPlan.js';
 import { BotonCompartirReceta, EnlaceAnual, ES_ANDROID_NATIVO, ES_IOS_NATIVO, ES_NATIVO, GBHApp, GBH_GEN_TOKEN, GBH_SERVER_URL, GBH_WHATSAPP, MiniListaCompra, OverlayGenerando, PLAN_CUMPL, PLAN_DIAS, PLAN_DIAS_F, PLAN_TIPO_BG, PLAN_TIPO_COLOR, PLAN_TOMAS, PLAN_TOMA_IC, PlanConfig, REDUCED_MOTION, SUPL_IC, SeguimientoView, Sheep, T, _fmtCompra, abrirCheckoutStripe, agregarListaCompra, alpha, boIA, boIAConsentir, boRegistrar, costeListaItems, costeRecetaJS, emojiPlato, enqueue, escalarIngredientesJS, escalon, eurES, fusionarIngredientesJS, getSesion, apuntarVisto, entrenosSabidos, guardarKcalAjustadas, guardarObjetivo, leerVistos, interpretarRechazados, leerCandidatasCambio, precargarCandidatasCambio, leerInstrucciones, leerRecetarioCompleto, lsGet, lsSet, menuEtiqueta, menuEtiquetaCorta, normSupl, racionEtiqueta, racionTextoJS, recetaRechazadaJS, sbDirect, sbReq, suplHechosKey, suplTrasToma, toKey, txtWebAndroid, setPerfilActualId } from "./App.jsx";
-import { precioEstandar } from "./precioEstandar.js";
+import { costeEnEuros, precioEstandar } from "./precioEstandar.js";
 import { avisoGenerada, esConjunta, filtroPlanPareja, planDeLaPareja } from "./parejaSemana.js"; // la misma semana para los dos (24-dic-2026)
 import { claveRegen } from "./competicion.js";
 import { AvisoPeso, leerObjetivo, responderAviso } from "./AvisoPeso.jsx"; // peso real frente al esperado (24-dic-2026)
@@ -1693,7 +1693,7 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
             })}
           </div>
           {/* 💶 Gasto estimado + gasto real: el feedback del paciente calibra la estimación */}
-          {gastoEst.total>0&&(
+          {gastoEst.total>0&&costeEnEuros()&&(
             <div style={{marginTop:14,background:alpha(T.g1,0.08),border:`1.5px solid ${alpha(T.g1,0.3)}`,borderRadius:16,padding:'12px 14px'}}>
               <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10}}>
                 <div style={{fontSize:13,fontWeight:900,color:T.t1,fontFamily:"'Nunito',sans-serif"}}>
@@ -2145,7 +2145,7 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
               ración es la olla entre las raciones (como el recetario y el PDF). */}
           {(()=>{
             const _ce=costeRecetaJS(tomaReceta?.ingredientes||'');
-            if(!(_ce.total>0)) return null;
+            if(!(_ce.total>0)||!costeEnEuros()) return null;
             const _rac=Math.max(1,parseInt(tomaReceta?.raciones)||1);
             return(
             <div style={{background:T.bgCard,borderRadius:20,padding:'14px 18px',border:'1px solid rgba(255,255,255,0.07)',marginBottom:12}}>
