@@ -21,7 +21,9 @@ const HUSOS_GB = ['Europe/London', 'Europe/Belfast'];
 const husoLocal = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return ''; } };
 export const enLibras = (libras = LIBRAS, huso = husoLocal()) => !!(libras && libras.activo && HUSOS_GB.includes(huso));
 
-// México: solo la comisión de los gimnasios va en pesos. El precio NO se enseña en pesos: Stripe cobraría en euros.
+// Pesos mexicanos en la web (30-dic-2026, aprobados por Alejandro): los mismos dos enlaces, con importe fijo de 149 y 1.199 MXN.
+// Se escribe «$149 MXN», a la mexicana y sin confundirse con dólares. Vuelta atrás: activo: false (y si se quita en Stripe, aquí a la vez).
+export const PESOS = { activo: true, mes: '$149 MXN', anual: '$1,199 MXN' };
 const HUSOS_MX = ['Mexico_City', 'Cancun', 'Merida', 'Monterrey', 'Matamoros', 'Chihuahua', 'Ciudad_Juarez', 'Ojinaga', 'Mazatlan',
   'Bahia_Banderas', 'Hermosillo', 'Tijuana', 'Ensenada', 'Santa_Isabel'].map((c) => `America/${c}`);
 export const monedaLocal = (huso = husoLocal(), libras = LIBRAS) => enLibras(libras, huso) ? 'GBP' : HUSOS_MX.includes(huso) ? 'MXN' : 'EUR';
@@ -33,15 +35,16 @@ const ANTIGUO = { es: '7 €', en: '€7', enlace: ENLACE_7, anual: null };
 export const yaPaga = (p, ahora = Date.now()) =>
   !!(p && p.plan === 'standard' && !p.trial_ends_at && p.plan_until && Date.parse(p.plan_until) > ahora);
 
-export function precioEstandar(perfil, cambio = CAMBIO_PRECIO, gb = enLibras()) {
+export function precioEstandar(perfil, cambio = CAMBIO_PRECIO, moneda = monedaLocal(), pesos = PESOS) {
   const desde = cambio && cambio.desde ? Date.parse(cambio.desde) : NaN;
   if (Number.isNaN(desde) || !cambio.enlaceMes || !cambio.enlaceAnual) return ANTIGUO;
   // Sin fecha de alta conocida (perfil guardado antiguo) se queda el precio antiguo: nunca cobrar de más.
   const alta = perfil && perfil.created_at ? Date.parse(perfil.created_at) : NaN;
   if (Number.isNaN(alta) || alta < desde) return ANTIGUO;
-  if (gb) return {
-    es: LIBRAS.mes, en: LIBRAS.mes, enlace: cambio.enlaceMes,
-    anual: { es: LIBRAS.anual, en: LIBRAS.anual, enlace: cambio.enlaceAnual },
+  const local = moneda === 'GBP' ? LIBRAS : moneda === 'MXN' && pesos.activo ? pesos : null;
+  if (local) return {
+    es: local.mes, en: local.mes, enlace: cambio.enlaceMes,
+    anual: { es: local.anual, en: local.anual, enlace: cambio.enlaceAnual },
   };
   return {
     es: '9,99 €', en: '€9.99', enlace: cambio.enlaceMes,

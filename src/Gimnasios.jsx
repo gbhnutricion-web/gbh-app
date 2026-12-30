@@ -207,8 +207,7 @@ export default function Gimnasios({ verificar, guardar }) {
 
         <h2>{t("Más detalles", "More details")}</h2>
         <details><summary>{t("Qué recibe cada socio", "What each member gets")}</summary><div>{queRecibe(t)}
-          {/* En México el precio en pesos lo pone Apple y aún no está fijado: no se promete ninguno */}
-          {moneda !== "MXN" && <p style={{ marginBottom: 0 }}>{t(`Por su cuenta, un socio paga ${pvp} al mes.`, `On their own, a member pays ${pvp} a month.`)}</p>}</div></details>
+          <p style={{ marginBottom: 0 }}>{t(`Por su cuenta, un socio paga ${pvp} al mes.`, `On their own, a member pays ${pvp} a month.`)}</p></div></details>
         <details><summary>{t("Qué ves tú y qué no", "What you see and what you don’t")}</summary><div>{t("Cuántos socios se han dado de alta, cuántos están suscritos y tus ingresos. También el ranking de tu gimnasio: nombre de pila, racha y puntos de juego. Nunca su peso ni lo que registran.", "How many members have signed up, how many are subscribed, and your income. Also your gym’s ranking: first name, streak and game points. Never their weight or what they log.")}</div></details>
         {/* Las plazas solo tienen precio en euros: en libras y pesos no se enseñan */}
         {moneda === "EUR" && <details><summary>{t("Prefiero incluirlo en mi cuota", "I’d rather include it in my membership fee")}</summary><div>

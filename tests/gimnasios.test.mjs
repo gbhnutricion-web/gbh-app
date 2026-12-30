@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizarCodigo, cuentasGimnasio, guardarPendiente, leerPendiente, textoMotivo, canjeCerrado, cuentasPanel, correoAmpliar, enlaceSocios, textoBienvenida, textoMotivoSocio, filasRankingGimnasio, textoInvitarGimnasio } from '../src/gimnasios.js';
-import { precioEstandar, CAMBIO_PRECIO, LIBRAS, enLibras, monedaLocal, yaPaga } from '../src/precioEstandar.js';
+import { precioEstandar, CAMBIO_PRECIO, LIBRAS, PESOS, enLibras, monedaLocal, yaPaga } from '../src/precioEstandar.js';
 
 export const CASOS = [
   ['código: minúsculas y espacios', () => normalizarCodigo(' gym-ab12 cd34 '), 'GYM-AB12CD34'],
@@ -22,11 +22,15 @@ CASOS.push(
   ['libras: apagadas, Londres no las ve', () => enLibras({ ...LIBRAS, activo: false }, 'Europe/London'), false],
   ['libras: encendidas, Londres sí', () => enLibras({ ...LIBRAS, activo: true }, 'Europe/London'), true],
   ['libras: encendidas, Dublín y Madrid no', () => ['Europe/Dublin', 'Europe/Madrid', ''].some((h) => enLibras({ ...LIBRAS, activo: true }, h)), false],
-  ['libras: alta nueva', () => precioEstandar({ created_at: '2030-01-01' }, CAMBIO_PRECIO, true).en, '£8.99'],
-  ['libras: año', () => precioEstandar({ created_at: '2030-01-01' }, CAMBIO_PRECIO, true).anual.en, '£71.99'],
-  ['libras: mismo enlace de pago', () => precioEstandar({ created_at: '2030-01-01' }, CAMBIO_PRECIO, true).enlace, CAMBIO_PRECIO.enlaceMes],
-  ['libras: la cuenta anterior sigue en 7 €', () => precioEstandar({ created_at: '2026-12-23T10:00:00Z' }, CAMBIO_PRECIO, true).en, '€7'],
+  ['libras: alta nueva', () => precioEstandar({ created_at: '2030-01-01' }, CAMBIO_PRECIO, 'GBP').en, '£8.99'],
+  ['libras: año', () => precioEstandar({ created_at: '2030-01-01' }, CAMBIO_PRECIO, 'GBP').anual.en, '£71.99'],
+  ['libras: mismo enlace de pago', () => precioEstandar({ created_at: '2030-01-01' }, CAMBIO_PRECIO, 'GBP').enlace, CAMBIO_PRECIO.enlaceMes],
+  ['libras: la cuenta anterior sigue en 7 €', () => precioEstandar({ created_at: '2026-12-23T10:00:00Z' }, CAMBIO_PRECIO, 'GBP').en, '€7'],
   ['libras: panel del gimnasio', () => cuentasPanel({ altas: 8, de_pago: 3, objetivo: 20, comision: 2 }, 'GBP').ingresos, '£6'],
+  ['pesos: mes y año', () => [precioEstandar({ created_at: '2030-01-01' }, CAMBIO_PRECIO, 'MXN').es, precioEstandar({ created_at: '2030-01-01' }, CAMBIO_PRECIO, 'MXN').anual.es], ['$149 MXN', '$1,199 MXN']],
+  ['pesos: mismos enlaces de pago', () => [precioEstandar({ created_at: '2030-01-01' }, CAMBIO_PRECIO, 'MXN').enlace, precioEstandar({ created_at: '2030-01-01' }, CAMBIO_PRECIO, 'MXN').anual.enlace], [CAMBIO_PRECIO.enlaceMes, CAMBIO_PRECIO.enlaceAnual]],
+  ['pesos: apagados, euros', () => precioEstandar({ created_at: '2030-01-01' }, CAMBIO_PRECIO, 'MXN', { ...PESOS, activo: false }).es, '9,99 €'],
+  ['pesos: la cuenta anterior sigue en 7 €', () => precioEstandar({ created_at: '2026-12-23T10:00:00Z' }, CAMBIO_PRECIO, 'MXN').es, '7 €'],
   ['moneda por huso', () => ['America/Mexico_City', 'America/Tijuana', 'America/Cancun', 'Europe/London', 'Europe/Madrid', 'America/New_York', ''].map((h) => monedaLocal(h)), ['MXN', 'MXN', 'MXN', 'GBP', 'EUR', 'EUR', 'EUR']],
   ['pesos: el panel lee la moneda de la base, esté donde esté el dueño', () => cuentasPanel({ altas: 8, de_pago: 3, objetivo: 20, comision: 30, moneda: 'MXN' }, 'EUR').ingresos, '90\u00A0pesos'],
   ['pesos: sin moneda en la base no se inventan', () => cuentasPanel({ altas: 8, de_pago: 3, objetivo: 20, comision: 2 }, 'MXN').ingresos, '6\u00A0€'],
