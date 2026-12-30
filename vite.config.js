@@ -14,6 +14,8 @@ export default defineConfig({
     alias: [
       { find: 'gbh-i18n/jsx-runtime', replacement: i18n('jsx-runtime.js') },
       { find: 'gbh-i18n/jsx-dev-runtime', replacement: i18n('jsx-dev-runtime.js') },
+      { find: 'gbh-i18n-kg/jsx-runtime', replacement: i18n('jsx-runtime-kg.js') },
+      { find: 'gbh-i18n-kg/jsx-dev-runtime', replacement: i18n('jsx-dev-runtime-kg.js') },
     ],
   },
   plugins: [

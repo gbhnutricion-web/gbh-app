@@ -4,6 +4,7 @@
 //   · Lienzo, avisos del sistema, compartir y título: se parchean abajo, y solo con un idioma encima.
 //   · Diccionarios desde el inglés: src/i18n/de.js, fr.js, pt.js, sv.js, fi.js e it.js. Lo que no esté en él se queda en inglés.
 // En español o inglés no se descarga nada ni se toca nada. Otro idioma = sus dos ficheros y una línea en IDIOMAS, AJUSTES y BANDERAS.
+import { esAmericano, aAmericano, hijosAmericanos, decimalConComa } from "../unidades.js";
 const CLAVE = "gbh:idioma";
 const IDIOMAS = {
   de: () => Promise.all([import("./de.js"), import("./recetasDe.js")]),
@@ -80,6 +81,7 @@ export const elegirIdioma = (code, sinRecargar) => {
 
 /** Antes de pintar: carga el diccionario. Con más de 6 s o sin red, la app arranca en inglés. */
 export const prepararIdioma = () => {
+  if (esAmericano()) parchear();
   const x = idiomaApp();
   if (x === "mx") return Promise.race([import("./mx.js").catch(() => null), new Promise((r) => setTimeout(r, 6000, null))]).then((m) => { if (m) { mex = m; parchear(); } });
   if (!IDIOMAS[x]) return null;
@@ -91,7 +93,7 @@ const MARCA = 0xE000, esMarca = (c) => c >= MARCA && c < 0xF8FF;
 const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const HUECO = /\{\w+\}|<\d+>|#/g;
 export const activar = (cod, d, e) => {
-  dic = d; extra = e; idiomaApp0 = cod; memo = new Map();
+  dic = d; extra = e; idiomaApp0 = cod; memo = new Map(); decimalConComa(true);
   patrones = Object.keys(d).filter((k) => k.search(HUECO) >= 0).map((k) => {
     const huecos = k.match(HUECO), trozos = k.split(HUECO);
     const re = new RegExp("^" + trozos.map((t, i) => reEsc(t) + (i < huecos.length
@@ -210,15 +212,18 @@ const colocar = (l, s) => {
   return li;
 };
 const ATR = ["placeholder", "title", "aria-label", "alt", "label", "aria-valuetext", "aria-description"];
-export const propiedades = (tipo, p) => {
-  if ((!dic && !mex) || !p || tipo === "style" || tipo === "script" || p.translate === "no") return p;
+export const propiedades = (tipo, p, enKg) => {
+  const ame = !enKg && esAmericano();
+  if ((!dic && !mex && !ame) || !p || tipo === "style" || tipo === "script" || p.translate === "no") return p;
   let q = p;
   if (p.children !== undefined && p.children !== null) {
-    const h = hijos(p.children);
+    let h = hijos(p.children);
+    if (ame) h = hijosAmericanos(h);
     if (h !== p.children) q = { ...p, children: h };
   }
   if (typeof tipo === "string") for (const a of ATR) if (typeof p[a] === "string") {
-    const v = cadena(p[a]);
+    let v = cadena(p[a]);
+    if (ame) v = aAmericano(v);
     if (v !== p[a]) { if (q === p) q = { ...p }; q[a] = v; }
   }
   return q;
@@ -226,13 +231,14 @@ export const propiedades = (tipo, p) => {
 
 // ── Lo que no pasa por JSX ───────────────────────────────────────────────────
 let parcheado = false;
+const suelta = (t) => (esAmericano() ? aAmericano(cadena(t)) : cadena(t));
 const parchear = () => {
   if (parcheado || typeof window === "undefined") return;
   parcheado = true;
   try {
     const P = window.CanvasRenderingContext2D?.prototype;
-    for (const f of ["fillText", "strokeText", "measureText"]) { const o = P?.[f]; if (o) P[f] = function (t, ...r) { return o.call(this, typeof t === "string" ? cadena(t) : t, ...r); }; }
-    for (const f of ["alert", "confirm"]) { const o = window[f]; window[f] = (t) => o.call(window, cadena(String(t))); }
-    if (navigator.share) { const o = navigator.share; navigator.share = (d) => o.call(navigator, d && d.text ? { ...d, text: cadena(d.text) } : d); }
+    for (const f of ["fillText", "strokeText", "measureText"]) { const o = P?.[f]; if (o) P[f] = function (t, ...r) { return o.call(this, typeof t === "string" ? suelta(t) : t, ...r); }; }
+    for (const f of ["alert", "confirm"]) { const o = window[f]; window[f] = (t) => o.call(window, suelta(String(t))); }
+    if (navigator.share) { const o = navigator.share; navigator.share = (d) => o.call(navigator, d && d.text ? { ...d, text: suelta(d.text) } : d); }
   } catch { /* navegador que no deja: queda en inglés */ }
 };

@@ -1,3 +1,4 @@
+/** @jsxImportSource gbh-i18n-kg */
 // 🏆 «Mi próxima competición» en Progreso → Haltero → Marcas (29-dic-2026). La ficha, la cuenta atrás y la gráfica.
 // Las reglas viven en competicion.js y en la base (gbh_compe_*); aquí solo se pinta y se pulsa.
 import React, { useCallback, useEffect, useState } from "react";

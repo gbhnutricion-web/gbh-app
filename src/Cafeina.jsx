@@ -17,6 +17,7 @@
 // fase 1: 0 llamadas con las respuestas de salud). Los textos viven en TRANS de App.jsx (claves caf*),
 // y llegan por la función t(). Pendiente de FASE 2 (PEND-2026-279, pregunta 2): la casilla
 // «anticonceptivo hormonal» en el alta o el perfil; hasta entonces se leen de la medicación.
+import { uPeso, verPeso } from "./unidades.js";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { EnlaceFuentes } from "./FuentesCientificas";   // fuentes con enlace (Apple 1.4.1, 7-nov-2026)
 import { Atras } from "./atras.js";
@@ -292,7 +293,7 @@ export function Cafeina({ profile, weights, medicacion, lang = "es", t, T, sfx, 
           <span className="caf-ic">⚖️</span>
           <span className="caf-tx">{t("cafPeso")}<small>{pp.peso == null ? t("cafSinPeso")
             : (pp.origen === "pesaje" ? t("cafPesoPesaje", { f: fecha(pp.fecha) }) : t("cafPesoAlta")) + (pc.ajustado ? t("cafPesoAjustado", { p: nf(pc.peso, 0), imc: nf(pc.imc, 0) }) : "")}</small></span>
-          <span className="caf-val">{pp.peso == null ? "—" : nf(pp.peso, 1).replace(/[.,]0$/, "")} <small>kg</small></span>
+          <span className="caf-val">{pp.peso == null ? "—" : nf(verPeso(pp.peso), 1).replace(/[.,]0$/, "")} <small>{uPeso()}</small></span>
         </div>
         {ac.estado !== "no_aplica" && (
           <div className="caf-dato">

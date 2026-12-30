@@ -2,6 +2,8 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import { createPortal } from "react-dom";
 import { LEMA_EN, marca } from "./marca.js";
 import { cadena, encima, enMx, idiomaApp, inicialesDias, recetasEncima, regional, rotuloMarca } from "./i18n/capa.js"; // alemán y francés encima del inglés (27-dic-2026)
+import { elegirUnidades, enCocina, esAmericano, estatura, leerPeso, uPeso, verEstatura, verPeso } from "./unidades.js"; // libras y pies (30-dic-2026)
+import { CampoMedida } from "./CampoMedida.jsx";
 import { SelectorIdioma } from "./Desplegable.jsx";
 import { urlBo, pngBo } from "./boImagen.js";                                  // Bo dibujado una vez: rankings y juegos
 // Medidas corporales (silueta por zonas, perímetros y pliegues): módulo aparte,
@@ -2703,13 +2705,13 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
       avanza(em,{email:em}); return;
     }
     if(p==='medidas'){
-      const w=parseFloat(v.replace(',','.'));
-      if(isNaN(w)||w<20||w>300){ setErr(EN?'Enter your weight in kg (e.g. 75.5)':'Pon tu peso en kg (p. ej. 75,5)'); return; }
-      avanza(`${dato.altura} cm · ${String(w).replace('.',EN?'.':',')} kg`,{peso:String(w)}); return;
+      const w=parseFloat(leerPeso(v.replace(',','.')));
+      if(isNaN(w)||w<20||w>300){ setErr(EN?`Enter your weight in ${uPeso()} (e.g. ${esAmericano()?'165':'75.5'})`:esAmericano()?'Pon tu peso en libras (p. ej. 165)':'Pon tu peso en kg (p. ej. 75,5)'); return; }
+      avanza(`${estatura(dato.altura)} · ${String(w).replace('.',EN?'.':',')} kg`,{peso:String(w)}); return;
     }
     if(p==='objetivo'){
-      const g=parseFloat(v.replace(',','.'));
-      if(isNaN(g)||g<20||g>300){ setErr(EN?'A weight in kg, or skip it':'Un peso en kg, o sáltalo'); return; }
+      const g=parseFloat(leerPeso(v.replace(',','.')));
+      if(isNaN(g)||g<20||g>300){ setErr(EN?`A weight in ${uPeso()}, or skip it`:esAmericano()?'Un peso en libras, o sáltalo':'Un peso en kg, o sáltalo'); return; }
       if(metaNoVale(g,{height_cm:dato.altura},parseFloat(dato.peso))==='bajo'){ const min=String(pesoMinimoSano(dato.altura)); setErr(EN?`For your height, a healthy weight starts at ${min} kg`:`Para tu altura, un peso sano empieza en ${min.replace('.',',')} kg`); return; }
       avanza(`${String(g).replace('.',EN?'.':',')} kg`,{objetivo:String(g),plazo:''}); return;
     }
@@ -2846,8 +2848,8 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
           <div style={{display:'flex',justifyContent:'space-between',alignItems:'baseline',marginBottom:4}}>
             <span style={{fontSize:13,color:T.t2,fontFamily:"'DM Sans',sans-serif"}}>{EN?'Height':'Estatura'}</span>
             <div style={{display:'flex',alignItems:'baseline',gap:4}}>
-              <span style={{fontSize:34,fontWeight:900,color:T.g2,lineHeight:1}}>{dato.altura}</span>
-              <span style={{fontSize:15,color:T.t2,fontWeight:700}}>cm</span>
+              <span style={{fontSize:34,fontWeight:900,color:T.g2,lineHeight:1}}>{verEstatura(dato.altura)}</span>
+              <span style={{fontSize:15,color:T.t2,fontWeight:700}}>{esAmericano()?'':'cm'}</span>
             </div>
           </div>
           <input type="range" className="gbh-slider" min={140} max={220} step={1} value={dato.altura}
@@ -2857,9 +2859,9 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
         {(p==='medidas'||p==='objetivo')&&(<>
           <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:10}}>
             <input type="number" inputMode="decimal" value={inputVal} onChange={e=>setInputVal(e.target.value)}
-              onKeyDown={e=>e.key==='Enter'&&enviarTexto()} autoFocus={p==='objetivo'} key={p} aria-label={p==='medidas'?(EN?'Current weight in kg':'Peso actual en kg'):(EN?'Target weight in kg':'Peso objetivo en kg')} placeholder={p==='medidas'?(EN?'Your weight':'Tu peso'):(EN?'Target weight':'Peso objetivo')} step="0.1" min="20" max="300"
+              onKeyDown={e=>e.key==='Enter'&&enviarTexto()} autoFocus={p==='objetivo'} key={p} aria-label={p==='medidas'?(EN?`Current weight in ${uPeso()}`:`Peso actual en ${uPeso()}`):(EN?`Target weight in ${uPeso()}`:`Peso objetivo en ${uPeso()}`)} placeholder={p==='medidas'?(EN?'Your weight':'Tu peso'):(EN?'Target weight':'Peso objetivo')} step="0.1" min="20" max={esAmericano()?660:300}
               style={{...inp2,flex:1}}/>
-            <span style={{color:T.t2,fontSize:15,fontWeight:700,flexShrink:0}}>kg</span>
+            <span style={{color:T.t2,fontSize:15,fontWeight:700,flexShrink:0}}>{uPeso()}</span>
           </div>
           <div style={{display:'flex',gap:8}}>
             {p==='objetivo'&&<button onClick={()=>avanza(EN?'I\u2019ll decide later':'Lo decido luego',{objetivo:'',plazo:''})} style={btnSec}>{EN?'Later':'Para luego'}</button>}
@@ -4537,7 +4539,7 @@ function CalcTab({weights,profile,setProfile,lang}){
         {/* Resumen de datos de entrada */}
         <div style={{paddingTop:10,display:"flex",flexWrap:"wrap",gap:6}}>
           {[
-            {icon:"📏", val:`${saved.inputs?.height} cm`},
+            {icon:"📏", val:estatura(saved.inputs?.height)},
             {icon:saved.inputs?.sex==="M"?"♂":"♀", val:saved.inputs?.sex==="M"?(lang==="en"?"Male":"Hombre"):(lang==="en"?"Female":"Mujer")},
             {icon:"🎂", val:ageOpts[parseInt(saved.inputs?.age||0,10)]},
             {icon:"🏃", val:textoEntrenos(saved.inputs||{},lang)},
@@ -4582,10 +4584,10 @@ function CalcTab({weights,profile,setProfile,lang}){
         </div>
       </Card>
       <Card style={{marginBottom:12}}>
-        <div style={{fontSize:10,color:T.au1,textTransform:"uppercase",letterSpacing:"0.1em",fontWeight:900,marginBottom:12}}>{t("calcHeight")}</div>
+        <div style={{fontSize:10,color:T.au1,textTransform:"uppercase",letterSpacing:"0.1em",fontWeight:900,marginBottom:12}}>{esAmericano()?<>{t("profileHeight")} (ft, in)</>:t("calcHeight")}</div>
         <div style={{display:"flex",alignItems:"center",gap:10}}>
-          <input type="number" value={cHeight} onChange={e=>setCheight(e.target.value)} placeholder={t("calcHeightPH")} min={100} max={250} style={{flex:1,background:"rgba(255,255,255,0.07)",border:`2px solid ${T.bW}`,borderRadius:14,padding:"15px 16px",color:T.cr,fontSize:24,fontWeight:900,fontFamily:"'DM Sans',sans-serif",textAlign:"center",outline:"none"}}/>
-          <span style={{fontSize:17,color:T.t2,fontWeight:700,flexShrink:0}}>cm</span>
+          <CampoMedida de="estatura" valor={cHeight} alCambiar={setCheight} placeholder={esAmericano()?"5'7\"":t("calcHeightPH")} min={100} max={250} style={{flex:1,background:"rgba(255,255,255,0.07)",border:`2px solid ${T.bW}`,borderRadius:14,padding:"15px 16px",color:T.cr,fontSize:24,fontWeight:900,fontFamily:"'DM Sans',sans-serif",textAlign:"center",outline:"none"}}/>
+          <span style={{fontSize:17,color:T.t2,fontWeight:700,flexShrink:0}}>{esAmericano()?'':'cm'}</span>
         </div>
       </Card>
       <Card style={{marginBottom:12}}>
@@ -4602,8 +4604,8 @@ function CalcTab({weights,profile,setProfile,lang}){
       <Card style={{marginBottom:12}}>
         <div style={{fontSize:10,color:T.au1,textTransform:"uppercase",letterSpacing:"0.1em",fontWeight:900,marginBottom:12}}>{t("goalWeight")}</div>
         <div style={{display:"flex",alignItems:"center",gap:10}}>
-          <input type="number" value={cGoal} onChange={e=>setCgoal(e.target.value)} placeholder="70.0" step="0.1" min={20} max={300} style={{flex:1,background:"rgba(255,255,255,0.07)",border:`2px solid ${T.bW}`,borderRadius:14,padding:"15px 16px",color:T.cr,fontSize:24,fontWeight:900,fontFamily:"'DM Sans',sans-serif",textAlign:"center",outline:"none"}}/>
-          <span style={{fontSize:17,color:T.t2,fontWeight:700,flexShrink:0}}>kg</span>
+          <CampoMedida de="peso" valor={cGoal} alCambiar={setCgoal} placeholder={esAmericano()?"155":"70.0"} step="0.1" min={20} max={300} style={{flex:1,background:"rgba(255,255,255,0.07)",border:`2px solid ${T.bW}`,borderRadius:14,padding:"15px 16px",color:T.cr,fontSize:24,fontWeight:900,fontFamily:"'DM Sans',sans-serif",textAlign:"center",outline:"none"}}/>
+          <span style={{fontSize:17,color:T.t2,fontWeight:700,flexShrink:0}}>{uPeso()}</span>
         </div>
         <div style={{fontSize:11,color:T.t2,fontFamily:"'DM Sans',sans-serif",marginTop:8,lineHeight:1.5}}>
           {lang==='en'
@@ -5533,8 +5535,8 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
     reader.readAsDataURL(file);
   };
 
-  const startEdit = (field, current) => { setEditField(field); setEditVal(String(current||"")); };
-  const saveEdit  = () => { if(editField) onSaveProfile(editField, editVal); setEditField(null); };
+  const startEdit = (field, current) => { setEditField(field); setEditVal(String((field==="weight"||field==="goal"?verPeso(current):current)||"")); };
+  const saveEdit  = () => { if(editField) onSaveProfile(editField, editField==="weight"?leerPeso(editVal,initW):editField==="goal"?leerPeso(editVal,profile?.goal_weight):editVal); setEditField(null); };
 
   const initW = weights.find(w=>w.isInitial)?.weight ?? profile?.initial_weight ?? "—";
   const lastW = weights.filter(w=>!w.isInitial).slice(-1)[0]?.weight ?? "—";
@@ -5637,7 +5639,7 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
               {!editingHeight&&(
                 <div style={{display:"flex",alignItems:"center",gap:10}}>
                   <span style={{fontSize:18,fontWeight:900,color:T.wh,fontFamily:"'DM Sans',sans-serif"}}>
-                    {profile?.height_cm?`${profile.height_cm} cm`:"— cm"}
+                    {profile?.height_cm?estatura(profile.height_cm):"—"}
                   </span>
                   <button onClick={()=>{setHeightEdit(profile?.height_cm||170);setEditingHeight(true);}} style={{background:"rgba(255,255,255,0.08)",border:"1.5px solid rgba(255,255,255,0.14)",borderRadius:10,padding:"7px 10px",color:T.t2,fontSize:16,cursor:"pointer",lineHeight:1}}>✏️</button>
                 </div>
@@ -5648,8 +5650,8 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
                 <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",marginBottom:2}}>
                   <span style={{fontSize:11,color:T.t2,fontFamily:"'DM Sans',sans-serif"}}>{lang==="en"?"Slide to adjust":"Desliza para ajustar"}</span>
                   <div style={{display:"flex",alignItems:"baseline",gap:3}}>
-                    <span style={{fontSize:30,fontWeight:900,color:T.g2,lineHeight:1}}>{heightEdit}</span>
-                    <span style={{fontSize:13,color:T.t2,fontWeight:700}}>cm</span>
+                    <span style={{fontSize:30,fontWeight:900,color:T.g2,lineHeight:1}}>{verEstatura(heightEdit)}</span>
+                    <span style={{fontSize:13,color:T.t2,fontWeight:700}}>{esAmericano()?'':'cm'}</span>
                   </div>
                 </div>
                 <input
@@ -5660,8 +5662,8 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
                   onChange={e=>setHeightEdit(Number(e.target.value))}
                 />
                 <div style={{display:"flex",justifyContent:"space-between",marginBottom:8}}>
-                  <span style={{fontSize:9,color:T.t3,fontFamily:"'DM Sans',sans-serif"}}>140cm</span>
-                  <span style={{fontSize:9,color:T.t3,fontFamily:"'DM Sans',sans-serif"}}>220cm</span>
+                  <span style={{fontSize:9,color:T.t3,fontFamily:"'DM Sans',sans-serif"}}>{estatura(140)}</span>
+                  <span style={{fontSize:9,color:T.t3,fontFamily:"'DM Sans',sans-serif"}}>{estatura(220)}</span>
                 </div>
                 <div style={{display:"flex",gap:8}}>
                   <button onClick={()=>{onSaveProfile("height",heightEdit);setEditingHeight(false);}} style={{flex:1,background:T.g1,border:"none",borderRadius:10,padding:"8px 0",color:T.t1,fontWeight:900,fontSize:13,cursor:"pointer",fontFamily:"'Nunito',sans-serif"}}>✓ {lang==="en"?"Save":"Guardar"}</button>
@@ -5679,6 +5681,14 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
               <SelectorIdioma setLang={setLang}/>
             </div>
           </div>
+              {/* Unidades (30-dic-2026): por defecto las del país; lo guardado va siempre en kg y cm. */}
+              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 0",borderBottom:"1px solid rgba(255,255,255,0.07)"}}>
+                <div id="unidades-rot" style={{fontSize:10,color:T.t2,textTransform:"uppercase",letterSpacing:"0.08em",fontFamily:"'DM Sans',sans-serif"}}>{lang==="en"?"Units":"Unidades"}</div>
+                <div role="group" aria-labelledby="unidades-rot" style={{display:"flex",gap:6}}>
+                  {[["metrico","kg · cm"],["americano","lb · ft"]].map(([u,r])=>{ const on=(u==="americano")===esAmericano(); return(
+                    <button key={u} type="button" aria-pressed={on} onClick={()=>{ if(!on) elegirUnidades(u); }} style={{minHeight:44,padding:"0 14px",borderRadius:12,background:on?alpha(T.g1,0.18):"rgba(255,255,255,0.08)",border:`1.5px solid ${on?T.g1:"rgba(255,255,255,0.14)"}`,color:on?T.g1:T.t2,fontSize:14,fontWeight:900,cursor:"pointer",fontFamily:"'Nunito',sans-serif"}}>{r}</button>); })}
+                </div>
+              </div>
           {/* PIN de acceso (30-sep-2026, MAESTRO-2026-715): cambiarlo por uno que se recuerde.
               Solo con PIN ya puesto; crearlo es «Protege tu cuenta». */}
           {profile?.pin_set&&(
@@ -5971,7 +5981,7 @@ export function MiniListaCompra({nombre, ingredientes, idReceta, t, onClose, eti
                   color:"#0d2b12",fontSize:13,fontWeight:900,transition:"all 0.15s"}}>{on?"✓":""}</span>
                 <span style={{flex:1,fontSize:13,fontFamily:"'DM Sans',sans-serif",lineHeight:1.4,
                   color:on?T.t3:T.t1,textDecoration:on?"line-through":"none",textDecorationThickness:"2px",
-                  opacity:on?0.65:1,transition:"all 0.15s"}}>{ingEn(it)}</span>
+                  opacity:on?0.65:1,transition:"all 0.15s"}}>{enCocina(ingEn(it))}</span>
               </button>
             );
           })}
@@ -6098,7 +6108,7 @@ function SavedRecipeCard({rec, t, T, removeFromBook, lang, gems, isSaved, isDisc
             {ing.map((item,i)=>(
               <div key={i} style={{display:"flex",alignItems:"flex-start",gap:8}}>
                 <div style={{width:5,height:5,borderRadius:"50%",background:tc,flexShrink:0,marginTop:6}}/>
-                <div style={{fontSize:12,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.4}}>{ingEn(item)}</div>
+                <div style={{fontSize:12,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.4}}>{enCocina(ingEn(item))}</div>
               </div>
             ))}
           </div>
@@ -9600,7 +9610,7 @@ export function GBHApp(){
     return {ok:true};
   };
   const saveW=async(isEdit=false)=>{
-    const val=parseFloat(wInput);if(!puedePesarseHoy()||isNaN(val)||val<20||val>300)return;
+    const val=parseFloat(leerPeso(wInput,isEdit?pesajeEnVentana(weights)?.weight:null));if(!puedePesarseHoy()||isNaN(val)||val<20||val>300)return;
     setWInput("");
     await guardarPeso(val,isEdit);
     // Tras guardar: ir directamente a la gráfica (modo vista)
@@ -11933,11 +11943,11 @@ export function GBHApp(){
                   type="number" value={wInput}
                   onChange={e=>setWInput(e.target.value)}
                   onKeyDown={e=>e.key==="Enter"&&saveW(!!todayW)}
-                  placeholder={todayW?String(todayW.weight):"75.5"}
+                  placeholder={todayW?String(verPeso(todayW.weight)):esAmericano()?"165":"75.5"}
                   step="0.1" autoFocus
                   style={{flex:1,background:"rgba(255,255,255,0.09)",border:`3px solid ${T.g1}`,borderRadius:20,padding:"16px 12px",color:T.cr,fontSize:28,fontWeight:900,fontFamily:"'DM Sans',sans-serif",textAlign:"center",boxShadow:`0 0 0 4px ${T.g1}22`,minWidth:0,maxWidth:"100%"}}
                 />
-                <span style={{fontSize:20,fontWeight:800,color:T.t2}}>kg</span>
+                <span style={{fontSize:20,fontWeight:800,color:T.t2}}>{uPeso()}</span>
               </div>
               {todayW&&<div style={{fontSize:11,color:T.t2,marginBottom:20,fontFamily:"'DM Sans',sans-serif"}}>{t("editNote")}</div>}
               {/* Botón guardar */}
@@ -11968,11 +11978,11 @@ export function GBHApp(){
                 <div style={{background:`linear-gradient(135deg,${alpha(T.g3,0.4)},${alpha(T.g1,0.18)})`,border:`2px solid ${T.g1}`,borderRadius:22,padding:"16px 20px",marginBottom:14,boxShadow:`0 6px 0 ${T.g3}`,display:"flex",alignItems:"center",justifyContent:"space-between"}}>
                   <div>
                     <div style={{fontSize:11,color:T.g2,fontWeight:900,textTransform:"uppercase",letterSpacing:"0.08em",marginBottom:4}}>{t(new Date().getDay()===3?"midweekWeighLabel":"weekendWeighLabel")}</div>
-                    <div style={{fontSize:38,fontWeight:900,color:T.wh,lineHeight:1}}>{todayW.weight} <span style={{fontSize:18,color:T.t2}}>kg</span></div>
+                    <div style={{fontSize:38,fontWeight:900,color:T.wh,lineHeight:1}}>{verPeso(todayW.weight)} <span style={{fontSize:18,color:T.t2}}>{uPeso()}</span></div>
                     <div style={{fontSize:11,color:T.t2,marginTop:4,fontFamily:"'DM Sans',sans-serif"}}>{todayW.date}</div>
                   </div>
                   {/* Botón editar (lápiz) */}
-                  <button onClick={()=>{setWInput(String(todayW.weight));setWeightMode("input");}} style={{width:48,height:48,borderRadius:16,background:"rgba(255,255,255,0.1)",border:`2px solid rgba(255,255,255,0.18)`,cursor:"pointer",fontSize:22,display:"flex",alignItems:"center",justifyContent:"center",boxShadow:"0 3px 0 rgba(0,0,0,0.4)"}}>
+                  <button onClick={()=>{setWInput(String(verPeso(todayW.weight)));setWeightMode("input");}} style={{width:48,height:48,borderRadius:16,background:"rgba(255,255,255,0.1)",border:`2px solid rgba(255,255,255,0.18)`,cursor:"pointer",fontSize:22,display:"flex",alignItems:"center",justifyContent:"center",boxShadow:"0 3px 0 rgba(0,0,0,0.4)"}}>
                     ✏️
                   </button>
                 </div>
@@ -12042,7 +12052,7 @@ export function GBHApp(){
 
           const tables=[
             {key:"streak", icon:"🔥", title:t("rankStreak"), subtitle:t("rankStreakSub"),  list:byStreak,  statFn:p=>`${p.streak||0}🔥`,  statLabel:t("rankDays")},
-            {key:"weight", icon:"⚖️", title:t("rankWeight"), subtitle:t("rankWeightSub"),   list:byWeight,  statFn:p=>p.weightDiff!==null?`${p.weightDiff>=0?"+":""}${p.weightDiff}kg`:"—", statLabel:"kg"},
+            {key:"weight", icon:"⚖️", title:t("rankWeight"), subtitle:t("rankWeightSub"),   list:byWeight,  statFn:p=>p.weightDiff!==null?`${p.weightDiff>=0?"+":""}${verPeso(p.weightDiff)}${uPeso()}`:"—", statLabel:uPeso()},
             {key:"juego",  icon:"🎮", title:tx("Juego"), subtitle:tx("Puntos de juego · se reinicia cada lunes"), list:byJuego, statFn:p=>`${p.juegoPts||0} pts`, statLabel:"pts"},
             {key:"sinclair", icon:"🏋️", title:"Sinclair", subtitle:lang==="en"?`Best Sinclair of ${new Date().getFullYear()}`:`Mejor Sinclair de ${new Date().getFullYear()}`, list:[], statFn:()=>"", statLabel:""},
           ];
@@ -12439,7 +12449,7 @@ export function GBHApp(){
                       {ingList.map((ing,i)=>(
                         <div key={i} className="stagger-in" style={{animationDelay:escalon(i),display:"flex",alignItems:"flex-start",gap:10}}>
                           <div style={{width:6,height:6,borderRadius:"50%",background:tc,flexShrink:0,marginTop:6}}/>
-                          <div style={{fontSize:13,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.4}}>{ingEn(ing)}</div>
+                          <div style={{fontSize:13,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.4}}>{enCocina(ingEn(ing))}</div>
                         </div>
                       ))}
                     </div>
@@ -12448,7 +12458,7 @@ export function GBHApp(){
                   {/* Preparación */}
                   <Card style={{padding:"18px 18px"}}>
                     <div style={{fontSize:11,color:T.au1,fontWeight:900,textTransform:"uppercase",letterSpacing:"0.1em",marginBottom:12}}>{t("preparation")}</div>
-                    <div style={{fontSize:13,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.7,whiteSpace:"pre-wrap"}}>{insEn(r.nombre, r.instrucciones)}</div>
+                    <div style={{fontSize:13,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.7,whiteSpace:"pre-wrap"}}>{enCocina(insEn(r.nombre, r.instrucciones))}</div>
                   </Card>
                   <BotonCompartirReceta rec={r} lang={lang} sfx={sfx}/>
                 </>)}
@@ -14963,7 +14973,7 @@ function RecetasPublicas(){
               <div style={{fontSize:10,color:T.au1,textTransform:"uppercase",letterSpacing:"0.1em",fontWeight:900,marginBottom:10}}>
                 👨‍🍳 Preparación
               </div>
-              <div style={{fontSize:13.5,lineHeight:1.8,color:T.t1,whiteSpace:"pre-wrap"}}>{r.instrucciones}</div>
+              <div style={{fontSize:13.5,lineHeight:1.8,color:T.t1,whiteSpace:"pre-wrap"}}>{enCocina(r.instrucciones)}</div>
             </div>
             <button onClick={()=>compartir(r)} style={{width:"100%",marginTop:12,padding:"13px",borderRadius:14,
               border:`1.5px solid ${T.au1}`,background:alpha(T.au1,0.08),color:T.au1,fontWeight:900,

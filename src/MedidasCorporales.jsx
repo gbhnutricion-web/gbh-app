@@ -18,6 +18,7 @@
 // sfx): así App.jsx solo cambia en tres líneas y este fichero se puede leer
 // entero de una vez. Maqueta aprobada por Alejandro el 5-sep-2026
 // (07. App GBH/MAQUETA_medidas_corporales_2026-09-05.html).
+import { esAmericano, leerLargo, uLargo, verLargo } from "./unidades.js";
 import React, { useState, useEffect, useMemo } from "react";
 import { EnlaceFuentes } from "./FuentesCientificas";   // fuentes con enlace (Apple 1.4.1, 7-nov-2026)
 import { esDiaDeMedicion, proximoDiaMedicion } from "./ventanaMedicion";   // miércoles + fin de semana, como el peso (15-sep-2026)
@@ -221,7 +222,7 @@ export function MedidasCorporales({ profile, weights, lang, sfx, sbReq, T, Card 
   const pick = (k) => { if (!k) return; sfx && sfx("tap"); setSel(sel === k ? null : k); };
 
   // ── KPIs ──
-  const unidad = tab === "per" ? "cm" : "mm";
+  const unidad = tab === "per" ? uLargo() : "mm", dl = tab === "per" && esAmericano() ? 1 : 0, la = (v) => (tab === "per" ? verLargo(v) : v);
   const kpi = (lab, val, uni, nota, ok) => (
     <div key={lab} style={{ background: ok ? "rgba(45,155,90,0.10)" : "rgba(255,255,255,0.05)", border: `2px solid ${ok ? "rgba(45,155,90,0.55)" : "rgba(255,255,255,0.10)"}`, borderRadius: 18, padding: "14px 12px 12px", textAlign: "center" }}>
       <div style={{ fontSize: 10.5, color: T.t2, textTransform: "uppercase", letterSpacing: ".1em", fontFamily: "'DM Sans',sans-serif" }}>{lab}</div>
@@ -241,7 +242,7 @@ export function MedidasCorporales({ profile, weights, lang, sfx, sbReq, T, Card 
     if (ant) {
       let baja = 0, sube = 0;
       PER.forEach(k => { if (act[k] != null && ant[k] != null) { const d = Number(act[k]) - Number(ant[k]); if (d < 0) baja -= d; if (d > 0) sube += d; } });
-      kpis.push(kpi(L.balance, `−${fmt(baja, 0)} · +${fmt(sube, 0)}`, `${L.bajan} · ${L.suben}`, L.balanceX, baja >= sube && baja > 0));
+      kpis.push(kpi(L.balance, `−${fmt(la(baja), dl)} · +${fmt(la(sube), dl)}`, `${L.bajan.replace(/^cm/, unidad)} · ${L.suben.replace(/^cm/, unidad)}`, L.balanceX, baja >= sube && baja > 0));
     }
   }
   if (act && tab === "pli") {
@@ -293,7 +294,7 @@ export function MedidasCorporales({ profile, weights, lang, sfx, sbReq, T, Card 
     if (!profile?.id || guardando) return;
     if (!esDiaDeMedicion()) { setAviso(L.cerrado); setReg(false); return; }
     const fila = { profile_id: profile.id, fecha: hoyISO(), origen: "casa" };
-    if (tab === "per") PER.forEach(k => { const v = parseFloat(String(form[k]).replace(",", ".")); if (!isNaN(v) && v > 0) fila[k] = Math.round(v * 10) / 10; });
+    if (tab === "per") PER.forEach(k => { const v = parseFloat(leerLargo(String(form[k] ?? "").replace(",", "."), act?.[k])); if (!isNaN(v) && v > 0) fila[k] = Math.round(v * 10) / 10; });
     else { const { out } = validarPli(); Object.assign(fila, out); }
     setGuardando(true);
     const r = await sbReq("POST", "body_measurements?on_conflict=profile_id,fecha,origen", fila);
@@ -342,7 +343,7 @@ export function MedidasCorporales({ profile, weights, lang, sfx, sbReq, T, Card 
                     border: `1.5px solid ${on ? c : "transparent"}`, background: on ? c + "22" : "rgba(255,255,255,0.04)", boxShadow: on ? `0 0 0 2px ${c}55, 0 0 14px ${c}66` : "none", transition: "box-shadow .15s, background .15s" }}>
                   <i style={{ width: 8, height: 8, borderRadius: "50%", background: c, display: "block" }} />
                   <span style={{ color: on ? "#fff" : T.t2, fontWeight: on ? 700 : 400 }}>{L[k]}</span>
-                  <span style={{ fontWeight: 700, color: T.t1, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{v != null ? fmt(v, tab === "per" ? 0 : 0) : "—"} <small style={{ color: T.t3, fontWeight: 500 }}>{unidad} {flecha}{d ? fmt(Math.abs(d), 0) : ""}</small></span>
+                  <span style={{ fontWeight: 700, color: T.t1, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{v != null ? fmt(la(v), dl) : "—"} <small style={{ color: T.t3, fontWeight: 500 }}>{unidad} {flecha}{d ? fmt(la(Math.abs(d)), dl) : ""}</small></span>
                 </div>
               );
             })}
@@ -354,7 +355,7 @@ export function MedidasCorporales({ profile, weights, lang, sfx, sbReq, T, Card 
         <div style={{ marginTop: 8, padding: "10px 12px", borderRadius: 12, background: "rgba(255,255,255,0.05)", fontFamily: "'DM Sans',sans-serif", fontSize: 12, color: T.t2, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
           {sel && act && act[sel] != null ? (
             <><span>{L[sel]} · {ant && ant[sel] != null ? `${fechaCorta(ant.fecha, lang)} → ` : ""}{fechaCorta(act.fecha, lang)}</span>
-              <b style={{ color: estado(sel) || T.t1, fontSize: 16, fontVariantNumeric: "tabular-nums" }}>{ant && ant[sel] != null ? `${fmt(ant[sel], 0)} → ` : ""}{fmt(act[sel], 0)} {unidad}</b></>
+              <b style={{ color: estado(sel) || T.t1, fontSize: 16, fontVariantNumeric: "tabular-nums" }}>{ant && ant[sel] != null ? `${fmt(la(ant[sel]), dl)} → ` : ""}{fmt(la(act[sel]), dl)} {unidad}</b></>
           ) : <><span>{act ? L.toca : L.sinTomasDesc}</span><b style={{ color: "rgba(255,255,255,0.4)" }}>—</b></>}
         </div>
       </Card>
@@ -392,8 +393,8 @@ export function MedidasCorporales({ profile, weights, lang, sfx, sbReq, T, Card 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 10 }}>
                 {PER.map(k => (
                   <label key={k} style={{ display: "flex", flexDirection: "column", gap: 3, fontFamily: "'DM Sans',sans-serif", fontSize: 11, color: T.t2 }}>
-                    {L[k]} (cm)
-                    <input type="number" inputMode="decimal" step="0.5" value={form[k] ?? ""} placeholder={act && act[k] != null ? String(act[k]) : ""}
+                    {L[k]} ({uLargo()})
+                    <input type="number" inputMode="decimal" step="0.5" value={form[k] ?? ""} placeholder={act && act[k] != null ? String(verLargo(act[k])) : ""}
                       onChange={e => setForm({ ...form, [k]: e.target.value })}
                       style={{ font: "700 16px 'Nunito',sans-serif", color: T.t1, background: "rgba(255,255,255,0.06)", border: "2px solid rgba(255,255,255,0.10)", borderRadius: 12, padding: "9px 10px", width: "100%" }} />
                   </label>

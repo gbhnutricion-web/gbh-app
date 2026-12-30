@@ -4,6 +4,7 @@
 // importación es de solo lectura.
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { regional } from "./i18n/capa.js";
+import { enCocina } from "./unidades.js";
 import { BannerSemanaNueva } from "./PlanArcade";
 import { BoMomento, PreguntaBo } from "./PreguntaBo";
 import RecetarioCambio from "./RecetarioCambio.jsx"; // pop-up de «Cambiar»: platos de las mismas kcal, por alimento
@@ -1686,7 +1687,7 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
                   <span style={{flex:1,fontSize:13.5,fontFamily:"'DM Sans',sans-serif",lineHeight:1.4,
                     color:on?T.t3:T.t1,textDecoration:on?'line-through':'none',textDecorationThickness:'2px',
                     opacity:on?0.65:1,transition:'all 0.15s'}}>{artEn(it.nombre)}</span>
-                  {fmtCant(it)&&<span style={{fontSize:12,fontWeight:900,color:on?T.t3:T.au1,fontFamily:"'Nunito',sans-serif",flexShrink:0,opacity:on?0.6:1}}>{compraEn(fmtCant(it))}</span>}
+                  {fmtCant(it)&&<span style={{fontSize:12,fontWeight:900,color:on?T.t3:T.au1,fontFamily:"'Nunito',sans-serif",flexShrink:0,opacity:on?0.6:1}}>{enCocina(compraEn(fmtCant(it)))}</span>}
                 </button>
               );
             })}
@@ -2135,7 +2136,7 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
               </div>
             )}
             <div style={{display:'flex',flexDirection:'column',gap:7}}>
-              {ingList.map((ing,i)=>(<div key={i} className="stagger-in" style={{animationDelay:escalon(i),display:'flex',alignItems:'flex-start',gap:10}}><div style={{width:6,height:6,borderRadius:'50%',background:PLAN_TIPO_COLOR[tomaReceta.tipo]||T.g1,flexShrink:0,marginTop:6}}/><div style={{fontSize:13,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.4}}>{ingEn(ing)}</div></div>))}
+              {ingList.map((ing,i)=>(<div key={i} className="stagger-in" style={{animationDelay:escalon(i),display:'flex',alignItems:'flex-start',gap:10}}><div style={{width:6,height:6,borderRadius:'50%',background:PLAN_TIPO_COLOR[tomaReceta.tipo]||T.g1,flexShrink:0,marginTop:6}}/><div style={{fontSize:13,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.4}}>{enCocina(ingEn(ing))}</div></div>))}
             </div>
           </div>)}
           {/* 💶 Coste estimado de TU ración (informativo; el gasto real se
@@ -2166,13 +2167,13 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
           })()}
           <div style={{background:T.bgCard,borderRadius:20,padding:'18px 18px',border:'1px solid rgba(255,255,255,0.07)'}}>
             <div style={{fontSize:11,color:T.au1,fontWeight:900,textTransform:'uppercase',letterSpacing:'0.1em',marginBottom:12}}>{lang==='en'?'Preparation':'Preparación'}</div>
-            <div style={{fontSize:13,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.7,whiteSpace:'pre-wrap'}}>{insEn(tomaReceta.nombre, tomaReceta.instrucciones)}</div>
+            <div style={{fontSize:13,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.7,whiteSpace:'pre-wrap'}}>{enCocina(insEn(tomaReceta.nombre, tomaReceta.instrucciones))}</div>
           </div>
           <BotonCompartirReceta rec={tomaReceta} lang={lang} sfx={sfx}/>
 
           {recetario&&<RecetarioCambio T={T} lang={lang} original={tomaReceta.nombre} kcal={tomaReceta.kcal_objetivo||tomaReceta.calorias}
             cargar={async()=>(await cambiarRecetaToma({listar:true})).lista} coste={enTrial?0:10} gemas={gems}
-            ingredientesDe={(p)=>escalarIngredientesJS(p.receta.ingredientes||'',p.factor).split(/[,;](?![^(]*\))/).map(s=>s.trim()).filter(Boolean).map(x=>ingEn(x))}
+            ingredientesDe={(p)=>escalarIngredientesJS(p.receta.ingredientes||'',p.factor).split(/[,;](?![^(]*\))/).map(s=>s.trim()).filter(Boolean).map(x=>enCocina(ingEn(x)))}
             onElegir={(p)=>cambiarRecetaToma({elegida:p})} onCerrar={()=>setRecetario(false)}/>}
           {/* «Pregúntale a Bo» sobre esta receta: las acciones son las tres de los botones, por sus
               mismas funciones (cambiarRecetaToma admite {sinIngrediente}). */}

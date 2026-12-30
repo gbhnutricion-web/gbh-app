@@ -1,3 +1,4 @@
+/** @jsxImportSource gbh-i18n-kg */
 // 🏆 El aviso de la competición al abrir Inicio (29-dic-2026): a dos semanas propone la Descarga y al día siguiente, volver.
 // Qué toca lo decide competicion.js; aquí nada cambia sin su «sí», y lo que cambia lo escribe gbh_compe_responder.
 import React, { useRef, useState } from "react";
