@@ -1,10 +1,11 @@
 // Motor puro de la landing de gimnasios, la invitación del dueño y su panel de afiliados (MAESTRO-2026-1944).
 // GYM- (invitación del dueño, da una cuenta gratis) solo se canjea en la web: Apple no deja códigos que
 // desbloqueen algo dentro de la app (3.1.1). SOC- (de qué gimnasio es un socio) no cambia plan ni precio: vale en todas.
-import { enLibras } from './precioEstandar.js';
+import { monedaLocal } from './precioEstandar.js';
 export const PRECIO_PLAZA = 5;        // €/mes sin IVA
 export const MIN_PLAZAS = 10;
-export const COMISION = 2;            // €/mes (£/mes en el Reino Unido) por socio suscrito; la que manda en el panel es la de la base
+// Al mes por socio suscrito; la que manda en el panel es la de la base (gbh_gimnasio_codigos.comision y .moneda).
+export const COMISIONES = { EUR: 2, GBP: 2, MXN: 30 };
 export const PVP_SUGERIDO = 9.99;     // €/mes, IVA incluido
 const IVA = 0.21;
 const VIGENCIA_MS = 48 * 3600 * 1000; // el código guardado en el navegador se olvida a las 48 h
@@ -69,12 +70,17 @@ export const canjeCerrado = (r) => !!(r && (r.ok || (r.motivo && r.motivo !== 'o
 export const enlaceSocios = (codigo) => `https://app.gbhnutricion.es/g/${codigo}`;
 export const euros = (n) => `${(Number(n) || 0).toFixed(Number(n) % 1 ? 2 : 0).replace('.', ',')}\u00A0€`;
 // En el Reino Unido la comisión son 2 £, no la conversión de 2 €: mismo número, otra moneda.
-export const dinero = (n, gb = enLibras()) => gb ? `£${(Number(n) || 0).toFixed(Number(n) % 1 ? 2 : 0)}` : euros(n);
-export function cuentasPanel(p, gb = enLibras()) {
+export const dinero = (n, moneda = 'EUR') => {
+  const x = (Number(n) || 0).toFixed(Number(n) % 1 ? 2 : 0);
+  return moneda === 'GBP' ? `£${x}` : moneda === 'MXN' ? `${x}\u00A0pesos` : euros(n);
+};
+// Sin moneda en la base: libras si el huso es británico; si no, euros. Nunca pesos: 2 pesos no es ningún acuerdo.
+export function cuentasPanel(p, local = monedaLocal()) {
+  const moneda = p.moneda || (local === 'GBP' ? 'GBP' : 'EUR');
   const altas = Number(p.altas) || 0, dePago = Number(p.de_pago) || 0, com = Number(p.comision) || 0;
   const objetivo = Math.max(1, Number(p.objetivo) || 20);
   return { altas, dePago, objetivo, pct: Math.min(100, Math.floor((altas / objetivo) * 100)), faltan: Math.max(0, objetivo - altas),
-    ingresos: dinero(dePago * com, gb), ingresosObjetivo: dinero(objetivo * com, gb), comision: dinero(com, gb) };
+    ingresos: dinero(dePago * com, moneda), ingresosObjetivo: dinero(objetivo * com, moneda), comision: dinero(com, moneda) };
 }
 export const CORREO_GBH = 'gbh.nutricion@gmail.com';
 export function correoAmpliar(p, en = false, c = (x) => x) {

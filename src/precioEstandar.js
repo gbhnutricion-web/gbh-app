@@ -21,6 +21,11 @@ const HUSOS_GB = ['Europe/London', 'Europe/Belfast'];
 const husoLocal = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return ''; } };
 export const enLibras = (libras = LIBRAS, huso = husoLocal()) => !!(libras && libras.activo && HUSOS_GB.includes(huso));
 
+// México: solo la comisión de los gimnasios va en pesos. El precio NO se enseña en pesos: Stripe cobraría en euros.
+const HUSOS_MX = ['Mexico_City', 'Cancun', 'Merida', 'Monterrey', 'Matamoros', 'Chihuahua', 'Ciudad_Juarez', 'Ojinaga', 'Mazatlan',
+  'Bahia_Banderas', 'Hermosillo', 'Tijuana', 'Ensenada', 'Santa_Isabel'].map((c) => `America/${c}`);
+export const monedaLocal = (huso = husoLocal(), libras = LIBRAS) => enLibras(libras, huso) ? 'GBP' : HUSOS_MX.includes(huso) ? 'MXN' : 'EUR';
+
 const ENLACE_7 = 'https://buy.stripe.com/aFa00k9SL8B32ud4nDbQY00';
 const ANTIGUO = { es: '7 €', en: '€7', enlace: ENLACE_7, anual: null };
 

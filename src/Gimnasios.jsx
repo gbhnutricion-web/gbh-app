@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { COMISION, MIN_PLAZAS, PRECIO_PLAZA, cuentasGimnasio, guardarPendiente, normalizarCodigo, textoMotivo } from "./gimnasios.js";
-import { enLibras, precioEstandar } from "./precioEstandar.js";
+import { COMISIONES, MIN_PLAZAS, PRECIO_PLAZA, cuentasGimnasio, guardarPendiente, normalizarCodigo, textoMotivo } from "./gimnasios.js";
+import { monedaLocal, precioEstandar } from "./precioEstandar.js";
 import { urlBo } from "./boImagen.js";
 import { LEMA_EN, marca } from "./marca.js";
 import { cadena, encima } from "./i18n/capa.js";
@@ -128,7 +128,10 @@ export default function Gimnasios({ verificar, guardar }) {
   const [plazas, setPlazas] = useState(20);
   const [socios, setSocios] = useState(20);
   const c = cuentasGimnasio(plazas);
-  const gb = enLibras();   // ver LIBRAS en precioEstandar.js
+  const moneda = monedaLocal(), COMISION = COMISIONES[moneda];
+  // Importe en la moneda del gimnasio, escrito como toca en español y en inglés
+  const imp = (n) => moneda === "GBP" ? [`£${n}`, `£${n}`] : moneda === "MXN" ? [`${n} pesos`, `${n} pesos`] : [`${n} €`, `€${n}`];
+  const [comEs, comEn] = imp(COMISION), [ganaEs, ganaEn] = imp(socios * COMISION);
   const pvp = precioEstandar({ created_at: new Date().toISOString() })[en ? "en" : "es"];
   useEffect(() => { try { document.title = cadena(t("GBH Nutrición para gimnasios", "GBH Nutrition for gyms")); } catch { /* sin título */ } }, [en]);
 
@@ -154,8 +157,7 @@ export default function Gimnasios({ verificar, guardar }) {
       <header><div className="w">
         <div className="marca"><img src="/icons/icon-96x96.png?v=20260824" alt="" width="48" height="48" /><span>{marca(en)}{en && <small className="lema">{LEMA_EN}</small>}</span><BotonIdioma en={en} setLang={setLang} /></div>
         <h1>{t("Nutrición para tus socios, sin trabajo para ti", "Nutrition for your members, no work for you")}</h1>
-        <p>{gb ? t(`Cada uno recibe su plan de comidas en el móvil. Tú ganas £${COMISION} al mes por cada socio suscrito.`, `Each one gets a meal plan on their phone. You earn £${COMISION} a month for every subscribed member.`)
-          : t(`Cada uno recibe su plan de comidas en el móvil. Tú ganas ${COMISION} € al mes por cada socio suscrito.`, `Each one gets a meal plan on their phone. You earn €${COMISION} a month for every subscribed member.`)}</p>
+        <p>{t(`Cada uno recibe su plan de comidas en el ${moneda === "MXN" ? "celular" : "móvil"}. Tú ganas ${comEs} al mes por cada socio suscrito.`, `Each one gets a meal plan on their phone. You earn ${comEn} a month for every subscribed member.`)}</p>
       </div></header>
       <main className="w">
         <div className="caja">
@@ -198,18 +200,18 @@ export default function Gimnasios({ verificar, guardar }) {
         <h2>{t("Lo que ganas", "What you earn")}</h2>
         <div className="calc" style={{ marginTop: 0 }}>
           <label htmlFor="gy-s">{t(`Con ${socios} socios suscritos`, `With ${socios} subscribed members`)}</label>
-          <div className="gana">{gb ? t(`£${socios * COMISION} al mes`, `£${socios * COMISION} a month`) : t(`${socios * COMISION} € al mes`, `€${socios * COMISION} a month`)}</div>
+          <div className="gana">{t(`${ganaEs} al mes`, `${ganaEn} a month`)}</div>
           <input id="gy-s" type="range" min="5" max="200" step="5" value={socios} onChange={(e) => setSocios(+e.target.value)} />
-          <p className="nota">{gb ? t(`£${COMISION} al mes por cada socio con la suscripción Estándar activa. Tú no pagas nada.`, `£${COMISION} a month for every member with an active Standard subscription. You pay nothing.`)
-            : t(`${COMISION} € al mes por cada socio con la suscripción Estándar activa. Tú no pagas nada.`, `€${COMISION} a month for every member with an active Standard subscription. You pay nothing.`)}</p>
+          <p className="nota">{t(`${comEs} al mes por cada socio con la suscripción Estándar activa. Tú no pagas nada.`, `${comEn} a month for every member with an active Standard subscription. You pay nothing.`)}</p>
         </div>
 
         <h2>{t("Más detalles", "More details")}</h2>
         <details><summary>{t("Qué recibe cada socio", "What each member gets")}</summary><div>{queRecibe(t)}
-          <p style={{ marginBottom: 0 }}>{t(`Por su cuenta, un socio paga ${pvp} al mes.`, `On their own, a member pays ${pvp} a month.`)}</p></div></details>
+          {/* En México el precio en pesos lo pone Apple y aún no está fijado: no se promete ninguno */}
+          {moneda !== "MXN" && <p style={{ marginBottom: 0 }}>{t(`Por su cuenta, un socio paga ${pvp} al mes.`, `On their own, a member pays ${pvp} a month.`)}</p>}</div></details>
         <details><summary>{t("Qué ves tú y qué no", "What you see and what you don’t")}</summary><div>{t("Cuántos socios se han dado de alta, cuántos están suscritos y tus ingresos. También el ranking de tu gimnasio: nombre de pila, racha y puntos de juego. Nunca su peso ni lo que registran.", "How many members have signed up, how many are subscribed, and your income. Also your gym’s ranking: first name, streak and game points. Never their weight or what they log.")}</div></details>
-        {/* Las plazas solo tienen precio en euros: con las libras encendidas no se enseñan */}
-        {!gb && <details><summary>{t("Prefiero incluirlo en mi cuota", "I’d rather include it in my membership fee")}</summary><div>
+        {/* Las plazas solo tienen precio en euros: en libras y pesos no se enseñan */}
+        {moneda === "EUR" && <details><summary>{t("Prefiero incluirlo en mi cuota", "I’d rather include it in my membership fee")}</summary><div>
           <p style={{ marginTop: 0 }}>{t("Puedes comprar plazas y ponerles tú el precio. En ese caso no hay comisión.", "You can buy places and set your own price. In that case there is no commission.")}</p>
           <div className="precio"><b>{t(`${PRECIO_PLAZA} €`, `€${PRECIO_PLAZA}`)}</b><span>{t(`por plaza al mes, más IVA. Mínimo ${MIN_PLAZAS} plazas.`, `per place a month, plus VAT. Minimum ${MIN_PLAZAS} places.`)}</span></div>
           <div className="calc">
