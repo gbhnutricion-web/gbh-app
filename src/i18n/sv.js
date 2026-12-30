@@ -2267,6 +2267,7 @@ export default {
 "Install Health Connect": "Installera Health Connect",
 "Check again": "Kontrollera igen",
 "Food": "Livsmedel",
+"We don't recognise that food. Try another word or tap one from the list.": "Vi känner inte igen det livsmedlet. Prova ett annat ord eller tryck på ett i listan.",
 "E.g.: kiwi, shellfish, nuts…": "T.ex.: kiwi, skaldjur, nötter…",
 "DISLIKE": "OGILLAR",
 "ALLERGY": "ALLERGI",

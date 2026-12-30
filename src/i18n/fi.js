@@ -2267,6 +2267,7 @@ export default {
 "Install Health Connect": "Asenna Health Connect",
 "Check again": "Tarkista uudelleen",
 "Food": "Ruoka",
+"We don't recognise that food. Try another word or tap one from the list.": "Emme tunnista tätä ruokaa. Kokeile toista sanaa tai valitse yksi luettelosta.",
 "E.g.: kiwi, shellfish, nuts…": "Esim.: kiivi, äyriäiset, pähkinät…",
 "DISLIKE": "EN PIDÄ",
 "ALLERGY": "ALLERGIA",

@@ -2278,6 +2278,7 @@ export default {
 "Install Health Connect": "Instalar o Health Connect",
 "Check again": "Verificar de novo",
 "Food": "Alimento",
+"We don't recognise that food. Try another word or tap one from the list.": "Não reconhecemos esse alimento. Experimenta outra palavra ou toca num da lista.",
 "E.g.: kiwi, shellfish, nuts…": "Ex.: kiwi, marisco, frutos secos…",
 "DISLIKE": "NÃO GOSTO",
 "ALLERGY": "ALERGIA",
