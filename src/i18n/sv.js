@@ -3281,4 +3281,12 @@ export default {
 "Almost...": "Nästan ...",
 "Until now: # kcal.": "Hittills: # kcal.",
 "# of 7 days complete": "# av 7 dagar klara",
+"Your federation": "Ditt förbund",
+"Swipe and tap your country": "Svep och tryck på ditt land",
+"See federations": "Se förbunden",
+"Not available yet: we’re waiting for news from this federation.": "Inte tillgängligt än: vi väntar på besked från förbundet.",
+"Meanwhile, you can add your next competition and Bo will help you make weight.": "Under tiden kan du lägga in din nästa tävling, så hjälper Bo dig att nå din vikt.",
+"Add my next competition": "Lägg in min nästa tävling",
+"Choose your federation to bring your results.": "Välj ditt förbund för att hämta dina resultat.",
+"You’ll see it here when your federation is available.": "Du ser det här när ditt förbund är tillgängligt.",
 };
