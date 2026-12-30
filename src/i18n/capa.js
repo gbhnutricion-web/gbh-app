@@ -29,18 +29,26 @@ const poner = (k, v) => { try { v === null ? localStorage.removeItem(k) : localS
 try {
   const u = new URLSearchParams(window.location.search).get("lang");
   if (IDIOMAS[u]) { poner(CLAVE, u); poner("gbh:lang", "en"); }
-  else if (u === "es" || u === "en") poner(CLAVE, null);
+  else if (u === "mx") { poner(CLAVE, "mx"); poner("gbh:lang", "es"); }
+    else if (u === "es" || u === "en") poner(CLAVE, null);
   // La página de gimnasios sigue al navegador si nunca se eligió idioma
   else if (/^\/(gimnasios|g)(\/|$)/.test(window.location.pathname) && leer("gbh:lang") === null) {
     const n = (navigator.language || "").slice(0, 2).toLowerCase();
     if (IDIOMAS[n]) { poner(CLAVE, n); poner("gbh:lang", "en"); }
+      else if (/^es-mx/i.test(navigator.language || "")) { poner(CLAVE, "mx"); poner("gbh:lang", "es"); }
   }
 } catch { /* sin ventana */ }
 
 let dic = null, extra = null, patrones = [], memo = new Map();
+// Español de México (30-dic-2026): no es un idioma encima del inglés, es el español con otras palabras (i18n/mx.js)
+let mex = null;
+export const enMx = () => !!mex;
+/** Lo que escribe la persona, como está en las recetas: «cacahuate» → [«cacahuete»]. Fuera de México, tal cual. */
+export const aEspana = (t) => (mex ? mex.aEspana(t) : [t]);
+export const buscarEspana = (t) => (mex ? mex.buscarEspana(t) : []);
 /** Idioma pedido: "es", "en", "de", "fr", "pt", "sv", "fi" o "it". */
 export const idiomaApp = () => {
-  if (leer("gbh:lang") !== "en") return "es";
+  if (leer("gbh:lang") !== "en") return leer(CLAVE) === "mx" ? "mx" : "es";
   const x = leer(CLAVE);
   return IDIOMAS[x] ? x : "en";
 };
@@ -58,13 +66,13 @@ export const regional = (en) => (en ? (dic ? AJUSTES[idiomaApp0].regional : "en-
 export const rotuloMarca = () => (dic ? AJUSTES[idiomaApp0].rotulo : "N U T R I C I Ó N");
 
 /** Los botones de bandera. Al entrar o salir de un idioma de encima se recarga: hay textos ya calculados. */
-export const BANDERAS = [{ code: "es", flag: "🇪🇸", nombre: "Español" }, { code: "en", flag: "🇬🇧", nombre: "English" }, { code: "de", flag: "🇩🇪", nombre: "Deutsch" }, { code: "fr", flag: "🇫🇷", nombre: "Français" }, { code: "pt", flag: "🇵🇹", nombre: "Português" }, { code: "sv", flag: "🇸🇪", nombre: "Svenska" }, { code: "fi", flag: "🇫🇮", nombre: "Suomi" }, { code: "it", flag: "🇮🇹", nombre: "Italiano" }];
+export const BANDERAS = [{ code: "es", flag: "🇪🇸", nombre: "Español" }, { code: "mx", flag: "🇲🇽", nombre: "Español" }, { code: "en", flag: "🇬🇧", nombre: "English" }, { code: "de", flag: "🇩🇪", nombre: "Deutsch" }, { code: "fr", flag: "🇫🇷", nombre: "Français" }, { code: "pt", flag: "🇵🇹", nombre: "Português" }, { code: "sv", flag: "🇸🇪", nombre: "Svenska" }, { code: "fi", flag: "🇫🇮", nombre: "Suomi" }, { code: "it", flag: "🇮🇹", nombre: "Italiano" }];
 export const elegirIdioma = (code, sinRecargar) => {
   const antes = idiomaApp();
   if (code === antes) return;
-  poner(CLAVE, IDIOMAS[code] ? code : null);
-  poner("gbh:lang", code === "es" ? "es" : "en");
-  if (IDIOMAS[code] || IDIOMAS[antes] || !sinRecargar) {
+  poner(CLAVE, IDIOMAS[code] || code === "mx" ? code : null);
+  poner("gbh:lang", code === "es" || code === "mx" ? "es" : "en");
+  if (IDIOMAS[code] || IDIOMAS[antes] || code === "mx" || antes === "mx" || !sinRecargar) {
     const u = new URL(window.location.href); u.searchParams.delete("lang");   // si no, el parámetro volvería a mandar
     window.history.replaceState(null, "", u); window.location.reload();
   } else sinRecargar(code);
@@ -73,6 +81,7 @@ export const elegirIdioma = (code, sinRecargar) => {
 /** Antes de pintar: carga el diccionario. Con más de 6 s o sin red, la app arranca en inglés. */
 export const prepararIdioma = () => {
   const x = idiomaApp();
+  if (x === "mx") return Promise.race([import("./mx.js").catch(() => null), new Promise((r) => setTimeout(r, 6000, null))]).then((m) => { if (m) { mex = m; parchear(); } });
   if (!IDIOMAS[x]) return null;
   return Promise.race([IDIOMAS[x]().catch(() => null), new Promise((r) => setTimeout(r, 6000, null))])
     .then((m) => { if (m) activar(x, m[0].default, m[1].default); });
@@ -132,7 +141,8 @@ const macros = (s) => {
 };
 /** Un texto suelto: traducido si lo hay; si no, tal cual (con los números a la manera del idioma). */
 export const cadena = (s) => {
-  if (!dic || typeof s !== "string" || !/[A-Za-z\d]/.test(s)) return s;
+  if (typeof s !== "string" || !/[A-Za-z\d]/.test(s)) return s;
+  if (!dic) return mex ? mex.aMexico(s) : s;
   let r = memo.get(s);
   if (r !== undefined) return r;
   const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(macros(s));
@@ -151,6 +161,11 @@ const esTexto = (h) => typeof h === "string" || typeof h === "number";
 const suelto = (h) => (typeof h === "number" ? (Number.isInteger(h) ? h : cadena(String(h))) : typeof h === "string" ? cadena(h) : h);
 /** Texto y elementos seguidos se buscan como UNA frase; cada elemento conserva su sitio en la lista. */
 export const hijos = (l) => {
+  if (!dic) {   // México: palabra a palabra, cada trozo por su lado y sin tocar los elementos
+    if (!Array.isArray(l)) return typeof l === "string" ? cadena(l) : l;
+    const o = l.map((h) => (typeof h === "string" ? cadena(h) : h));
+    return o.some((h, i) => h !== l[i]) ? o : l;
+  }
   if (!Array.isArray(l)) return suelto(l);
   const nText = l.reduce((a, h) => a + (typeof h === "string" && /[A-Za-z]/.test(h) ? 1 : 0), 0);
   if (!nText) return l.some((h) => typeof h === "number" && !Number.isInteger(h)) ? l.map(suelto) : l;
@@ -196,7 +211,7 @@ const colocar = (l, s) => {
 };
 const ATR = ["placeholder", "title", "aria-label", "alt", "label", "aria-valuetext", "aria-description"];
 export const propiedades = (tipo, p) => {
-  if (!dic || !p || tipo === "style" || tipo === "script" || p.translate === "no") return p;
+  if ((!dic && !mex) || !p || tipo === "style" || tipo === "script" || p.translate === "no") return p;
   let q = p;
   if (p.children !== undefined && p.children !== null) {
     const h = hijos(p.children);

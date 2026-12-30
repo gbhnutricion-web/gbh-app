@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { LEMA_EN, marca } from "./marca.js";
-import { cadena, encima, inicialesDias, recetasEncima, regional, rotuloMarca } from "./i18n/capa.js"; // alemán y francés encima del inglés (27-dic-2026)
+import { cadena, encima, enMx, inicialesDias, recetasEncima, regional, rotuloMarca } from "./i18n/capa.js"; // alemán y francés encima del inglés (27-dic-2026)
 import { SelectorIdioma } from "./Desplegable.jsx";
 import { urlBo, pngBo } from "./boImagen.js";                                  // Bo dibujado una vez: rankings y juegos
 // Medidas corporales (silueta por zonas, perímetros y pliegues): módulo aparte,
@@ -6183,7 +6183,7 @@ export function GBHApp(){
   };
   const [lang,    setLang]    = useState(()=>lsGet("gbh:lang","es"));
   const [, setInglesListo] = useState(0);
-  useEffect(()=>{ document.documentElement.lang=lang==="en"?(encima()||"en"):"es"; },[lang]);   // lectores de pantalla y traductor del navegador
+  useEffect(()=>{ document.documentElement.lang=lang==="en"?(encima()||"en"):(enMx()?"es-MX":"es"); },[lang]);   // lectores de pantalla y traductor del navegador
   idiomaRecetas(lang, sbPinRpc);   // antes de pintar nada: menú, recetas y compra en el idioma elegido (src/recetasEn.js)
   useEffect(()=>alLlegarIngles(()=>setInglesListo(x=>x+1)),[]);
   useEffect(()=>{ if(lang==="en"&&!TRANS.en) cargarIngles().then(ok=>{ if(ok) setInglesListo(x=>x+1); }); },[lang]);

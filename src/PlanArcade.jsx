@@ -23,6 +23,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Atras } from "./atras.js";
+import { aEspana } from "./i18n/capa.js";
 import { enIngles } from "./textosJuegoEn";
 
 const FUENTE = "'Press Start 2P', 'Courier New', monospace";
@@ -154,9 +155,11 @@ export function AlimentosDescartados({ lang = "es", T, lista, onChange, sfx }) {
   const anadir = (item) => {
     const n = item.nombre.trim();
     if (!n) return false;
-    if (lista.some(x => x.nombre.toLowerCase() === n.toLowerCase())) return false;
+    // Se guarda SIEMPRE en español de España, que es como lo busca el filtro de alergias («cacahuate» → «cacahuete»)
+    const nuevos = aEspana(n).filter(v => !lista.some(x => x.nombre.toLowerCase() === v.toLowerCase()));
+    if (!nuevos.length) return false;
     sfx && sfx("coin");
-    onChange([...lista, { nombre: n, tipo: item.tipo }]);
+    onChange([...lista, ...nuevos.map(nombre => ({ nombre, tipo: item.tipo }))]);
     return true;
   };
 
@@ -225,7 +228,7 @@ function VentanaAnadir({ lang, T, onAnadir, onClose, sfx }) {
   };
 
   const filtro = nombre.trim().toLowerCase();
-  const sugeridas = SUGERENCIAS[L].filter(s => !filtro || s.includes(filtro)).slice(0, 14);
+  const sugeridas = SUGERENCIAS[L].filter(s => !filtro || s.includes(filtro) || aEspana(filtro).some(v => s.includes(v))).slice(0, 14);
 
   const cuerpo = (
     <div onClick={onClose}

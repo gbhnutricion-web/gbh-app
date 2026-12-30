@@ -3,7 +3,7 @@ import { COMISIONES, MIN_PLAZAS, PRECIO_PLAZA, cuentasGimnasio, guardarPendiente
 import { monedaLocal, precioEstandar } from "./precioEstandar.js";
 import { urlBo } from "./boImagen.js";
 import { LEMA_EN, marca } from "./marca.js";
-import { cadena, encima } from "./i18n/capa.js";
+import { cadena, encima, enMx } from "./i18n/capa.js";
 import { SelectorIdioma } from "./Desplegable.jsx";
 
 // /gimnasios · landing para dueños de gimnasio (MAESTRO-2026-1944). Solo web.
@@ -81,7 +81,7 @@ function useIdioma() {
     try { const v = JSON.parse(localStorage.getItem(LANG) || "null"); if (v === "es" || v === "en") return v; } catch { /* sin guardar */ }
     try { return /^en\b/i.test(navigator.language || "") ? "en" : "es"; } catch { return "es"; }
   });
-  useEffect(() => { try { localStorage.setItem(LANG, JSON.stringify(lang)); document.documentElement.lang = encima() || lang; } catch { /* privado */ } }, [lang]);
+  useEffect(() => { try { localStorage.setItem(LANG, JSON.stringify(lang)); document.documentElement.lang = encima() || (enMx() ? "es-MX" : lang); } catch { /* privado */ } }, [lang]);
   return [lang === "en", setLang];
 }
 const BotonIdioma = ({ en, setLang }) => <span className="idiomas"><SelectorIdioma en={en} setLang={setLang} /></span>;
