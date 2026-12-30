@@ -1,6 +1,6 @@
 // Federaciones de halterofilia por país, en tarjetas que se deslizan (30-dic-2026, por orden de Alejandro, con sus logos).
 // Quitar un logo = `logo: ""` en su línea: la tarjeta enseña el nombre. `lista` = se puede importar su historial.
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { idiomaApp } from "./i18n/capa.js";
 import { Bandera, nombrePais } from "./Desplegable.jsx";
 
@@ -35,39 +35,63 @@ export const enOrden = (idioma, nombre = (f) => f.pais) => {
 export default function Federaciones({ elegida, alElegir, en, T }) {
   const tira = useRef(null), NUN = "'Nunito',sans-serif", DM = "'DM Sans',sans-serif";
   const lista = enOrden(idiomaApp(), (f) => nombrePais(pais(f), en, f.pais));
+  const [idx, setIdx] = useState(() => Math.max(0, lista.findIndex((f) => f.id === elegida)));
+  const raton = useRef(null), arrastrado = useRef(false);
+  const ir = (i, suave = true) => {
+    const t = tira.current, c = t?.children[i];
+    if (c) t.scrollTo({ left: c.offsetLeft - (t.clientWidth - c.offsetWidth) / 2, behavior: suave ? "smooth" : "auto" });
+  };
+  useEffect(() => { ir(idx, false); }, []);   // solo al abrir: después manda el dedo
+  // La del centro es la activa, igual que en el selector de programación.
+  const alDeslizar = () => {
+    const t = tira.current, centro = t.scrollLeft + t.clientWidth / 2;
+    let mejor = 0, dist = Infinity;
+    [...t.children].forEach((c, i) => { const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - centro); if (d < dist) { dist = d; mejor = i; } });
+    setIdx(mejor);
+  };
+  // Con el dedo desliza el navegador; con ratón, en ordenador, se arrastra igual.
+  const bajar = (e) => { arrastrado.current = false; if (e.pointerType === "mouse" && e.button === 0) raton.current = { x: e.clientX, s: tira.current.scrollLeft }; };
   useEffect(() => {
-    const t = tira.current, c = t?.querySelector("[aria-checked=true]");
-    if (c) t.scrollLeft = c.offsetLeft - (t.clientWidth - c.offsetWidth) / 2;
-  }, []);   // solo al abrir: después manda el dedo
-  const mover = (s) => tira.current?.scrollBy({ left: s * tira.current.clientWidth * 0.8, behavior: "smooth" });
-  const flecha = (s, t) => (
-    <button type="button" aria-label={t} onClick={() => mover(s)} style={{ width: 44, height: 44, borderRadius: 12, border: `1.5px solid ${T.bW}`, background: "rgba(255,255,255,0.07)", color: T.t1, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-      <svg viewBox="0 0 8 12" width="9" height="14" aria-hidden="true"><path d={s < 0 ? "M6.5 1l-5 5 5 5" : "M1.5 1l5 5-5 5"} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>);
+    const mover = (e) => {
+      const r = raton.current, t = tira.current; if (!r || !t) return;
+      if (Math.abs(e.clientX - r.x) > 6) { arrastrado.current = true; t.style.scrollSnapType = "none"; t.style.cursor = "grabbing"; }
+      if (arrastrado.current) t.scrollLeft = r.s - (e.clientX - r.x);
+    };
+    const soltar = () => {
+      const t = tira.current; if (!raton.current) return; raton.current = null;
+      if (t && arrastrado.current) { t.style.scrollSnapType = "x mandatory"; t.style.cursor = "grab"; setTimeout(() => { arrastrado.current = false; }, 60); }   // el clic de soltar no cuenta
+    };
+    window.addEventListener("pointermove", mover); window.addEventListener("pointerup", soltar); window.addEventListener("pointercancel", soltar);
+    return () => { window.removeEventListener("pointermove", mover); window.removeEventListener("pointerup", soltar); window.removeEventListener("pointercancel", soltar); };
+  }, []);
+  // Tocar la del centro la elige; tocar una de los lados la trae al centro.
+  const tocar = (f, i) => { if (arrastrado.current) { arrastrado.current = false; return; } if (i === idx) alElegir(f.id); else ir(i); };
   return (
     <div data-federaciones={elegida || ""} style={{ marginBottom: 16 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 16, fontWeight: 900, color: T.t1, fontFamily: NUN, lineHeight: 1.25 }}>{en ? "Your federation" : "Tu federación"}</div>
-          <div style={{ fontSize: 13, color: T.t2, fontFamily: DM }}>{en ? "Swipe and tap your country" : "Desliza y toca tu país"}</div>
-        </div>
-        {flecha(-1, en ? "Previous" : "Anterior")}{flecha(1, en ? "Next" : "Siguiente")}
+      <div style={{ textAlign: "center", marginBottom: 10 }}>
+        <div style={{ fontSize: 16, fontWeight: 900, color: T.t1, fontFamily: NUN, lineHeight: 1.25 }}>{en ? "Your federation" : "Tu federación"}</div>
+        <div style={{ fontSize: 13, color: T.t2, fontFamily: DM }}>{en ? "Swipe and tap your country" : "Desliza y toca tu país"}</div>
       </div>
-      <div ref={tira} role="radiogroup" aria-label={en ? "Your federation" : "Tu federación"}
-        style={{ position: "relative", display: "flex", gap: 10, overflowX: "auto", scrollSnapType: "x proximity", scrollbarWidth: "none", overscrollBehaviorX: "contain", margin: "0 -16px", padding: "3px 16px 6px", scrollPadding: 16 }}>
-        {lista.map((f) => { const a = f.id === elegida; return (
-          <button key={f.id} type="button" role="radio" aria-checked={a} data-federacion={f.id} title={f.nombre} onClick={() => alElegir(f.id)}
-            style={{ flex: "0 0 148px", scrollSnapAlign: "start", display: "flex", flexDirection: "column", gap: 9, padding: 7, background: a ? "rgba(77,201,122,0.2)" : "rgba(255,255,255,0.05)", border: `2px solid ${a ? T.g2 : T.bW}`, borderRadius: 16, cursor: "pointer", opacity: 1 }}>
-            <span style={{ height: 88, width: "100%", boxSizing: "border-box", padding: 8, borderRadius: 10, background: f.fondo || "#fff", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+      <div ref={tira} className="gbh-fed-tira" onScroll={alDeslizar} onPointerDown={bajar} role="radiogroup" aria-label={en ? "Your federation" : "Tu federación"}
+        style={{ position: "relative", display: "flex", gap: 12, overflowX: "auto", scrollSnapType: "x mandatory", scrollbarWidth: "none", overscrollBehaviorX: "contain", margin: "0 -16px", padding: "6px max(14%, calc(50% - 107px)) 10px", boxSizing: "border-box", cursor: "grab", userSelect: "none", WebkitUserSelect: "none" }}>
+        {lista.map((f, i) => { const a = f.id === elegida, activa = i === idx; return (
+          <button key={f.id} type="button" role="radio" aria-checked={a} data-federacion={f.id} title={f.nombre} data-activa={activa ? "" : undefined} onClick={() => tocar(f, i)}
+            style={{ flex: "0 0 min(100%, 214px)", scrollSnapAlign: "center", display: "flex", flexDirection: "column", gap: 9, padding: 7, background: a ? "rgba(77,201,122,0.2)" : "rgba(255,255,255,0.05)", border: `2px solid ${activa ? T.g2 : T.bW}`, borderRadius: 18, cursor: "inherit", opacity: activa ? 1 : 0.55, transform: activa ? "scale(1)" : "scale(0.92)", transition: "transform .25s, opacity .25s" }}>
+            <span style={{ height: 140, width: "100%", boxSizing: "border-box", padding: 12, borderRadius: 12, background: f.fondo || "#fff", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
               {f.logo ? <img src={f.logo} alt={f.nombre} draggable="false" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain", display: "block" }} />
                 : <span translate="no" style={{ fontSize: 14.5, fontWeight: 900, color: "#0d2818", fontFamily: NUN, lineHeight: 1.2, textAlign: "center" }}>{f.nombre}</span>}
             </span>
             <span style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", padding: "0 3px 3px", boxSizing: "border-box" }}>
-              <Bandera code={pais(f)} w={24} />
-              <span style={{ flex: 1, minWidth: 0, textAlign: "left", fontSize: 13.5, fontWeight: 800, color: T.t1, fontFamily: NUN, lineHeight: 1.15, overflowWrap: "anywhere" }}>{nombrePais(pais(f), en, f.pais)}</span>
+              <Bandera code={pais(f)} w={30} />
+              <span style={{ flex: 1, minWidth: 0, textAlign: "left", fontSize: 16, fontWeight: 800, color: T.t1, fontFamily: NUN, lineHeight: 1.15, overflowWrap: "anywhere" }}>{nombrePais(pais(f), en, f.pais)}</span>
               {a && <span aria-hidden="true" style={{ color: T.g1, fontWeight: 900 }}>✓</span>}
             </span>
           </button>); })}
       </div>
+      <div aria-hidden="true" style={{ display: "flex", justifyContent: "center", gap: 5, margin: "2px 0 8px" }}>
+        {lista.map((f, i) => <span key={f.id} style={{ width: i === idx ? 16 : 6, height: 6, borderRadius: 3, background: i === idx ? T.g2 : "rgba(255,255,255,0.25)", transition: "width .2s" }} />)}
+      </div>
+      <style>{`.gbh-fed-tira::-webkit-scrollbar{display:none}`}</style>
       <div data-nota-logos style={{ fontSize: 12.5, lineHeight: 1.4, color: T.t2, fontFamily: DM, marginTop: 6 }}>{en ? "Logos only identify each federation: there is no sponsorship or collaboration." : "Los logos solo identifican a cada federación: no hay patrocinio ni colaboración."}</div>
     </div>
   );
