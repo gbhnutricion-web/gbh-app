@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizarCodigo, cuentasGimnasio, guardarPendiente, leerPendiente, textoMotivo, canjeCerrado, cuentasPanel, correoAmpliar, enlaceSocios, textoBienvenida, textoMotivoSocio, filasRankingGimnasio, textoInvitarGimnasio } from '../src/gimnasios.js';
-import { precioEstandar, CAMBIO_PRECIO, yaPaga } from '../src/precioEstandar.js';
+import { precioEstandar, CAMBIO_PRECIO, LIBRAS, enLibras, yaPaga } from '../src/precioEstandar.js';
 
 export const CASOS = [
   ['código: minúsculas y espacios', () => normalizarCodigo(' gym-ab12 cd34 '), 'GYM-AB12CD34'],
@@ -18,6 +18,16 @@ export const CASOS = [
   ['sin red no es un código malo', () => /No hemos podido/.test(textoMotivo(null)) && !canjeCerrado(null), true],
   ['agotado se cierra', () => canjeCerrado({ ok: false, motivo: 'agotado' }), true],
 ];
+CASOS.push(
+  ['libras: apagadas, Londres no las ve', () => enLibras({ ...LIBRAS, activo: false }, 'Europe/London'), false],
+  ['libras: encendidas, Londres sí', () => enLibras({ ...LIBRAS, activo: true }, 'Europe/London'), true],
+  ['libras: encendidas, Dublín y Madrid no', () => ['Europe/Dublin', 'Europe/Madrid', ''].some((h) => enLibras({ ...LIBRAS, activo: true }, h)), false],
+  ['libras: alta nueva', () => precioEstandar({ created_at: '2030-01-01' }, CAMBIO_PRECIO, true).en, '£8.99'],
+  ['libras: año', () => precioEstandar({ created_at: '2030-01-01' }, CAMBIO_PRECIO, true).anual.en, '£71.99'],
+  ['libras: mismo enlace de pago', () => precioEstandar({ created_at: '2030-01-01' }, CAMBIO_PRECIO, true).enlace, CAMBIO_PRECIO.enlaceMes],
+  ['libras: la cuenta anterior sigue en 7 €', () => precioEstandar({ created_at: '2026-12-23T10:00:00Z' }, CAMBIO_PRECIO, true).en, '€7'],
+  ['libras: panel del gimnasio', () => cuentasPanel({ altas: 8, de_pago: 3, objetivo: 20, comision: 2 }, true).ingresos, '£6'],
+);
 const PANEL = { ok: true, gimnasio: 'Box & Fit', altas: 8, de_pago: 3, objetivo: 20, comision: 2 };
 CASOS.push(
   ['código: enlace de socios', () => normalizarCodigo('soc-ab12cd34', 'SOC'), 'SOC-AB12CD34'],
