@@ -1,8 +1,8 @@
 // Más idiomas (27-dic-2026). La app solo sabe español e inglés; el alemán y el francés se ponen ENCIMA: gbh:lang
-// sigue valiendo "en" y gbh:idioma="de", "fr", "pt" o "sv" hace que cada texto inglés se cambie por el suyo justo al pintarlo.
+// sigue valiendo "en" y gbh:idioma="de", "fr", "pt", "sv" o "fi" hace que cada texto inglés se cambie por el suyo justo al pintarlo.
 //   · JSX: src/i18n/jsx-runtime.js pasa los hijos y los atributos visibles por aquí.
 //   · Lienzo, avisos del sistema, compartir y título: se parchean abajo, y solo con un idioma encima.
-//   · Diccionarios desde el inglés: src/i18n/de.js, fr.js, pt.js y sv.js. Lo que no esté en él se queda en inglés.
+//   · Diccionarios desde el inglés: src/i18n/de.js, fr.js, pt.js, sv.js y fi.js. Lo que no esté en él se queda en inglés.
 // En español o inglés no se descarga nada ni se toca nada. Otro idioma = sus dos ficheros y una línea en IDIOMAS, AJUSTES y BANDERAS.
 const CLAVE = "gbh:idioma";
 const IDIOMAS = {
@@ -10,6 +10,7 @@ const IDIOMAS = {
   fr: () => Promise.all([import("./fr.js"), import("./recetasFr.js")]),
   pt: () => Promise.all([import("./pt.js"), import("./recetasPt.js")]),
   sv: () => Promise.all([import("./sv.js"), import("./recetasSv.js")]),
+  fi: () => Promise.all([import("./fi.js"), import("./recetasFi.js")]),
 };
 // dias: iniciales de lunes a domingo · miles: separador de millares (el decimal es la coma en los dos)
 const AJUSTES = {
@@ -17,6 +18,7 @@ const AJUSTES = {
   fr: { regional: "fr-FR", dias: ["L", "M", "M", "J", "V", "S", "D"], miles: "\u00a0", rotulo: "N U T R I T I O N" },
   pt: { regional: "pt-PT", dias: ["S", "T", "Q", "Q", "S", "S", "D"], miles: ".", rotulo: "N U T R I Ç Ã O" },
   sv: { regional: "sv-SE", dias: ["M", "T", "O", "T", "F", "L", "S"], miles: "\u00a0", rotulo: "N U T R I T I O N" },
+  fi: { regional: "fi-FI", dias: ["M", "T", "K", "T", "P", "L", "S"], miles: "\u00a0", rotulo: "N U T R I T I O N" },
 };
 const leer = (k) => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } };
 const poner = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* privado */ } };
@@ -34,7 +36,7 @@ try {
 } catch { /* sin ventana */ }
 
 let dic = null, extra = null, patrones = [], memo = new Map();
-/** Idioma pedido: "es", "en", "de", "fr", "pt" o "sv". */
+/** Idioma pedido: "es", "en", "de", "fr", "pt", "sv" o "fi". */
 export const idiomaApp = () => {
   if (leer("gbh:lang") !== "en") return "es";
   const x = leer(CLAVE);
@@ -54,7 +56,7 @@ export const regional = (en) => (en ? (dic ? AJUSTES[idiomaApp0].regional : "en-
 export const rotuloMarca = () => (dic ? AJUSTES[idiomaApp0].rotulo : "N U T R I C I Ó N");
 
 /** Los botones de bandera. Al entrar o salir de un idioma de encima se recarga: hay textos ya calculados. */
-export const BANDERAS = [{ code: "es", flag: "🇪🇸", nombre: "Español" }, { code: "en", flag: "🇬🇧", nombre: "English" }, { code: "de", flag: "🇩🇪", nombre: "Deutsch" }, { code: "fr", flag: "🇫🇷", nombre: "Français" }, { code: "pt", flag: "🇵🇹", nombre: "Português" }, { code: "sv", flag: "🇸🇪", nombre: "Svenska" }];
+export const BANDERAS = [{ code: "es", flag: "🇪🇸", nombre: "Español" }, { code: "en", flag: "🇬🇧", nombre: "English" }, { code: "de", flag: "🇩🇪", nombre: "Deutsch" }, { code: "fr", flag: "🇫🇷", nombre: "Français" }, { code: "pt", flag: "🇵🇹", nombre: "Português" }, { code: "sv", flag: "🇸🇪", nombre: "Svenska" }, { code: "fi", flag: "🇫🇮", nombre: "Suomi" }];
 export const elegirIdioma = (code, sinRecargar) => {
   const antes = idiomaApp();
   if (code === antes) return;
