@@ -5,11 +5,21 @@
 // los tres valores: TODO el mundo vuelve a ver 7 € y a pagar por el enlace de siempre.
 // Manda la fecha de ALTA de la cuenta, no la del pago: quien ya tenía cuenta conserva los 7 €.
 // El texto y el enlace salen de la misma función a propósito: no se puede enseñar un precio y cobrar otro.
+// Desde el 30-dic-2026 los dos enlaces son de Managed Payments: vende Stripe y declara él el IVA de cada país.
+// Vuelta atrás: los anteriores siguen activos en Stripe, 5kQ7sMfd5aJb7Ox9HXbQY01 (mes) y fZu9AU0ib2cF3yh4nDbQY02 (año).
 export const CAMBIO_PRECIO = {
   desde: '2026-12-24T08:30:00+01:00',  // ISO con zona
-  enlaceMes: 'https://buy.stripe.com/5kQ7sMfd5aJb7Ox9HXbQY01',    // 9,99 €/mes
-  enlaceAnual: 'https://buy.stripe.com/fZu9AU0ib2cF3yh4nDbQY02',  // 79,99 €/año
+  enlaceMes: 'https://buy.stripe.com/6oU8wQ4yr4kNb0J7zPbQY03',    // 9,99 €/mes
+  enlaceAnual: 'https://buy.stripe.com/dRmdRa7KD4kNfgZ3jzbQY04',  // 79,99 €/año
 };
+
+// Libras en la web (30-dic-2026). El enlace de Stripe es EL MISMO: con un importe fijo en GBP dentro del precio,
+// Stripe cobra en libras a quien paga desde el Reino Unido. APAGADO hasta que ese importe exista en Stripe:
+// encenderlo antes sería enseñar £8.99 y cobrar 9,99 €. Para encender: activo: true.
+export const LIBRAS = { activo: false, mes: '£8.99', anual: '£71.99' };
+const HUSOS_GB = ['Europe/London', 'Europe/Belfast'];
+const husoLocal = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return ''; } };
+export const enLibras = (libras = LIBRAS, huso = husoLocal()) => !!(libras && libras.activo && HUSOS_GB.includes(huso));
 
 const ENLACE_7 = 'https://buy.stripe.com/aFa00k9SL8B32ud4nDbQY00';
 const ANTIGUO = { es: '7 €', en: '€7', enlace: ENLACE_7, anual: null };
@@ -18,12 +28,16 @@ const ANTIGUO = { es: '7 €', en: '€7', enlace: ENLACE_7, anual: null };
 export const yaPaga = (p, ahora = Date.now()) =>
   !!(p && p.plan === 'standard' && !p.trial_ends_at && p.plan_until && Date.parse(p.plan_until) > ahora);
 
-export function precioEstandar(perfil, cambio = CAMBIO_PRECIO) {
+export function precioEstandar(perfil, cambio = CAMBIO_PRECIO, gb = enLibras()) {
   const desde = cambio && cambio.desde ? Date.parse(cambio.desde) : NaN;
   if (Number.isNaN(desde) || !cambio.enlaceMes || !cambio.enlaceAnual) return ANTIGUO;
   // Sin fecha de alta conocida (perfil guardado antiguo) se queda el precio antiguo: nunca cobrar de más.
   const alta = perfil && perfil.created_at ? Date.parse(perfil.created_at) : NaN;
   if (Number.isNaN(alta) || alta < desde) return ANTIGUO;
+  if (gb) return {
+    es: LIBRAS.mes, en: LIBRAS.mes, enlace: cambio.enlaceMes,
+    anual: { es: LIBRAS.anual, en: LIBRAS.anual, enlace: cambio.enlaceAnual },
+  };
   return {
     es: '9,99 €', en: '€9.99', enlace: cambio.enlaceMes,
     anual: { es: '79,99 €', en: '€79.99', enlace: cambio.enlaceAnual },
