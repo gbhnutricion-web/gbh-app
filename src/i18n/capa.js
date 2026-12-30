@@ -60,7 +60,7 @@ export const recetasEncima = () => extra;
 /** Iniciales de lunes a domingo: una letra suelta no se puede traducir por diccionario. */
 export const inicialesDias = (l) => (dic ? AJUSTES[idiomaApp0].dias : l);
 /** Configuración regional para fechas y números. */
-export const regional = (en) => (en ? (dic ? AJUSTES[idiomaApp0].regional : "en-GB") : "es-ES");
+export const regional = (en) => (en ? (dic ? AJUSTES[idiomaApp0].regional : "en-GB") : mex ? "es-MX" : "es-ES");
 
 /** El apellido de la marca, espaciado, para las tarjetas dibujadas en lienzo. */
 export const rotuloMarca = () => (dic ? AJUSTES[idiomaApp0].rotulo : "N U T R I C I Ó N");
