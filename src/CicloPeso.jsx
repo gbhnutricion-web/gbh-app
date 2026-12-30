@@ -162,10 +162,10 @@ export function CicloPeso({ profile, weights, lang, sbReq, T, Card, sfx }) {
   const yMin = Math.min(...valores) - 0.3, yMax = Math.max(...valores) + 0.3;
   const pasoY = yMax - yMin <= 5 ? 1 : yMax - yMin <= 10 ? 2 : 5;
   // En libras los pasos redondos se buscan en libras (2, 5 o 10) y se devuelven a kg, que es como van los datos.
-  const LB = 0.45359237, uni = esAmericano() ? LB : 1, paso = esAmericano() ? (pasoY === 5 ? 10 : pasoY === 2 ? 5 : 2) : pasoY;
-  const i0 = Math.floor(yMin / uni / paso), i1 = Math.ceil(yMax / uni / paso);
-  const lo = i0 * paso * uni, hi = i1 * paso * uni;
-  const ticksY = []; for (let i = i0; i <= i1; i++) ticksY.push(i * paso * uni);
+  const LB = 0.45359237, uni = esAmericano() ? LB : 1, salto = esAmericano() ? (pasoY === 5 ? 10 : pasoY === 2 ? 5 : 2) : pasoY;
+  const i0 = Math.floor(yMin / uni / salto), i1 = Math.ceil(yMax / uni / salto);
+  const lo = i0 * salto * uni, hi = i1 * salto * uni;
+  const ticksY = []; for (let i = i0; i <= i1; i++) ticksY.push(i * salto * uni);
   const t0 = ms(v.desde), t1 = ms(fechaMas(v.desde, 7 * (v.k1 - v.k0)));
   const ticks = v.semanas.filter((_, i) => i % 3 === 0).map((s) => ms(s.fecha));
   const tHoy = ms(hoy);
