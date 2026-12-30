@@ -3285,6 +3285,8 @@ export default {
 "Your federation": "Liittosi",
 "Swipe and tap your country": "Pyyhkäise ja napauta maatasi",
 "See federations": "Katso liitot",
+"Change federation": "Vaihda liittoa",
+"Keep the one I have": "Pidä nykyinen liitto",
 "Not available yet: we’re waiting for news from this federation.": "Ei vielä saatavilla: odotamme uutisia tältä liitolta.",
 "Meanwhile, you can add your next competition and Bo will help you make weight.": "Sillä välin voit lisätä seuraavan kilpailusi, ja Bo auttaa sinua pääsemään painoosi.",
 "Add my next competition": "Lisää seuraava kilpailuni",

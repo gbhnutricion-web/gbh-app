@@ -3285,6 +3285,8 @@ export default {
 "Your federation": "Dein Verband",
 "Swipe and tap your country": "Wische und tippe auf dein Land",
 "See federations": "Verbände ansehen",
+"Change federation": "Verband wechseln",
+"Keep the one I have": "Meinen Verband behalten",
 "Not available yet: we’re waiting for news from this federation.": "Noch nicht verfügbar: Wir warten auf Neuigkeiten von diesem Verband.",
 "Meanwhile, you can add your next competition and Bo will help you make weight.": "In der Zwischenzeit kannst du deinen nächsten Wettkampf eintragen, und Bo hilft dir, dein Gewicht zu erreichen.",
 "Add my next competition": "Nächsten Wettkampf eintragen",
