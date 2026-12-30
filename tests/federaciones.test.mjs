@@ -20,6 +20,11 @@ test("hay bandera para cada país y cada idioma", () => {
   ids.forEach((i) => assert.ok(dibujadas.has(i.slice(0, 2)), i));
   [...capa.matchAll(/code: "([a-z]{2})", flag/g)].forEach(([, c]) => assert.ok(dibujadas.has({ en: "gb", sv: "se" }[c] || c), c));
 });
+test("los logos solo salen sin federación elegida o al cambiarla, y sus textos están en los seis idiomas", () => {
+  const h = lee("src/Halterofilia.jsx");
+  assert.match(h, /\(!laFed \|\| eligiendo\) && <Federaciones/); assert.match(h, /data-cambiar-federacion/);
+  for (const l of ["de", "fr", "pt", "sv", "fi", "it"]) for (const t of ["Change federation", "Keep the one I have"]) assert.ok(lee(`src/i18n/${l}.js`).includes(`"${t}":`), l);
+});
 test("condición de la RFEH: origen de los datos y sin patrocinio ni colaboración, en todos los idiomas", () => {
   const h = lee("src/Halterofilia.jsx"), k = h.match(/data-nota-fed[^\n]*en \? "([^"]+)" : "([^"]+)"/);
   assert.match(k[2], /web de la Real Federación.*parte pública.*no está patrocinada.*ni es una colaboración/);

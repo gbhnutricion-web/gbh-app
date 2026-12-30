@@ -3285,6 +3285,8 @@ export default {
 "Your federation": "Ditt förbund",
 "Swipe and tap your country": "Svep och tryck på ditt land",
 "See federations": "Se förbunden",
+"Change federation": "Byt förbund",
+"Keep the one I have": "Behåll mitt förbund",
 "Not available yet: we’re waiting for news from this federation.": "Inte tillgängligt än: vi väntar på besked från förbundet.",
 "Meanwhile, you can add your next competition and Bo will help you make weight.": "Under tiden kan du lägga in din nästa tävling, så hjälper Bo dig att nå din vikt.",
 "Add my next competition": "Lägg in min nästa tävling",
