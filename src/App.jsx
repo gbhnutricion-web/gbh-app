@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { LEMA_EN, marca } from "./marca.js";
-import { cadena, encima, enMx, inicialesDias, recetasEncima, regional, rotuloMarca } from "./i18n/capa.js"; // alemán y francés encima del inglés (27-dic-2026)
+import { cadena, encima, enMx, idiomaApp, inicialesDias, recetasEncima, regional, rotuloMarca } from "./i18n/capa.js"; // alemán y francés encima del inglés (27-dic-2026)
 import { SelectorIdioma } from "./Desplegable.jsx";
 import { urlBo, pngBo } from "./boImagen.js";                                  // Bo dibujado una vez: rankings y juegos
 // Medidas corporales (silueta por zonas, perímetros y pliegues): módulo aparte,
@@ -10473,7 +10473,7 @@ export function GBHApp(){
           no admiten que la app instalada lleve a un pago fuera de su tienda. */}
       {!ES_NATIVO&&(
         <a
-          href={`https://gbhnutricion.es/?lang=${lang==="en"?"en":"es"}`}
+          href={`https://gbhnutricion.es/?lang=${["sv","fi","it"].includes(idiomaApp())?"en":idiomaApp()}`}
           target="_blank" rel="noopener"
           style={{
             width:"100%",maxWidth:360,boxSizing:"border-box",

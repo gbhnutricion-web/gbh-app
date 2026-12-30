@@ -1541,6 +1541,7 @@ export default {
 "✅ Save weight": "✅ Salva peso",
 "← See chart": "← Vedi grafico",
 "⚖️ Log today's weight": "⚖️ Registra il peso di oggi",
+"Log today's weight": "Registra il peso di oggi",
 "Log your weight this week!": "Registra il tuo peso questa settimana!",
 "Tap to go to weigh-in →": "Tocca per andare alla pesata →",
 "✅ Weekend weigh-in": "✅ Pesata del fine settimana",

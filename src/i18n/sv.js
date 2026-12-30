@@ -1541,6 +1541,7 @@ export default {
 "✅ Save weight": "✅ Spara vikten",
 "← See chart": "← Se diagrammet",
 "⚖️ Log today's weight": "⚖️ Logga dagens vikt",
+"Log today's weight": "Logga dagens vikt",
 "Log your weight this week!": "Logga veckans vikt!",
 "Tap to go to weigh-in →": "Tryck för att gå till vägningen →",
 "✅ Weekend weigh-in": "✅ Helgens vägning",

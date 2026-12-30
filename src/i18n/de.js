@@ -1553,6 +1553,7 @@ export default {
 "✅ Save weight": "✅ Gewicht speichern",
 "← See chart": "← Diagramm ansehen",
 "⚖️ Log today's weight": "⚖️ Gewicht von heute eintragen",
+"Log today's weight": "Gewicht von heute eintragen",
 "Log your weight this week!": "Trag diese Woche dein Gewicht ein!",
 "Tap to go to weigh-in →": "Tippe, um zum Wiegen zu gehen →",
 "✅ Weekend weigh-in": "✅ Wochenend-Wiegen",

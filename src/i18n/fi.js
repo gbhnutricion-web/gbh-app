@@ -1541,6 +1541,7 @@ export default {
 "✅ Save weight": "✅ Tallenna paino",
 "← See chart": "← Katso kaavio",
 "⚖️ Log today's weight": "⚖️ Kirjaa tämän päivän paino",
+"Log today's weight": "Kirjaa tämän päivän paino",
 "Log your weight this week!": "Kirjaa painosi tällä viikolla!",
 "Tap to go to weigh-in →": "Siirry punnitukseen napauttamalla →",
 "✅ Weekend weigh-in": "✅ Viikonlopun punnitus",
