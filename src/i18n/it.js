@@ -2098,6 +2098,7 @@ export default {
 "Supplement reminder": "Promemoria integratori",
 "✅ Done! (+5 💎)": "✅ Fatto! (+5 💎)",
 "⭐ Subscribe · {0}/month": "⭐ Abbonati · {0}/mese",
+"Subscribe · {0}/month": "Abbonati · {0}/mese",
 "🎁 Chest: +{0} 💎": "🎁 Forziere: +{0} 💎",
 "✅ Copied!": "✅ Copiato!",
 "Settings": "Impostazioni",

@@ -2098,6 +2098,7 @@ export default {
 "Supplement reminder": "Lisäravinnemuistutus",
 "✅ Done! (+5 💎)": "✅ Valmis! (+5 💎)",
 "⭐ Subscribe · {0}/month": "⭐ Tilaa · {0}/kk",
+"Subscribe · {0}/month": "Tilaa · {0}/kk",
 "🎁 Chest: +{0} 💎": "🎁 Arkku: +{0} 💎",
 "✅ Copied!": "✅ Kopioitu!",
 "Settings": "Asetukset",

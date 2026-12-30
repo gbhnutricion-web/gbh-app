@@ -2109,6 +2109,7 @@ export default {
 "Supplement reminder": "Rappel de complément",
 "✅ Done! (+5 💎)": "✅ C'est fait ! (+5 💎)",
 "⭐ Subscribe · {0}/month": "⭐ S'abonner · {0}/mois",
+"Subscribe · {0}/month": "S'abonner · {0}/mois",
 "🎁 Chest: +{0} 💎": "🎁 Coffre : +{0} 💎",
 "✅ Copied!": "✅ Copié !",
 "Settings": "Réglages",

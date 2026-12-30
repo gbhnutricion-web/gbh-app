@@ -2098,6 +2098,7 @@ export default {
 "Supplement reminder": "Tillskottspåminnelse",
 "✅ Done! (+5 💎)": "✅ Klart! (+5 💎)",
 "⭐ Subscribe · {0}/month": "⭐ Prenumerera · {0}/månad",
+"Subscribe · {0}/month": "Prenumerera · {0}/månad",
 "🎁 Chest: +{0} 💎": "🎁 Kista: +{0} 💎",
 "✅ Copied!": "✅ Kopierat!",
 "Settings": "Inställningar",

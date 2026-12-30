@@ -2111,6 +2111,7 @@ export default {
 "Supplement reminder": "Erinnerung Nahrungsergänzung",
 "✅ Done! (+5 💎)": "✅ Fertig! (+5 💎)",
 "⭐ Subscribe · {0}/month": "⭐ Abonnieren · {0}/Monat",
+"Subscribe · {0}/month": "Abonnieren · {0}/Monat",
 "🎁 Chest: +{0} 💎": "🎁 Truhe: +{0} 💎",
 "✅ Copied!": "✅ Kopiert!",
 "Settings": "Einstellungen",
