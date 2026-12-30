@@ -38,6 +38,18 @@ test("textos nuevos en los seis diccionarios", () => {
   const t = [...(src + des).matchAll(/en \? "([A-Z][^"]+)"/g)].map((m) => m[1]);
   for (const l of ["de", "fr", "pt", "sv", "fi", "it"]) { const d = lee(`src/i18n/${l}.js`); t.forEach((x) => assert.ok(d.includes(`"${x}":`), `${l}: ${x}`)); }
 });
+test("buscador de país: sin acentos ni mayúsculas, en tres idiomas y por el nombre de la federación", () => {
+  const trozo = src.slice(src.indexOf("const SUELTAS"), src.indexOf("export default function")).replace(/export /g, "");
+  const lista = [...src.matchAll(/\{ id: "([^"]+)", pais: "([^"]+)", nombre: "([^"]+)"(?:[^\n]*tambien: "([^"]+)")?/g)].map((m) => ({ id: m[1], pais: m[2], nombre: m[3], tambien: m[4] }));
+  const pais = (f) => f.id.slice(0, 2), de = (l) => (f) => new Intl.DisplayNames([l], { type: "region" }).of(pais(f).toUpperCase());
+  const busca = new Function("pais", trozo + ";return buscarFederacion")(pais);
+  const ids = (q, l = "es") => busca(lista, q, de(l)).map((f) => f.id);
+  assert.deepEqual(ids("TURQUIA"), ["tr"]); assert.deepEqual(ids(" hungria "), ["hu"]); assert.deepEqual(ids("belg"), ["be-fr", "be-vl"]);
+  assert.deepEqual(ids("Schweiz", "de"), ["ch"]); assert.deepEqual(ids("Switzerland", "de"), ["ch"]); assert.deepEqual(ids("Suiza", "de"), ["ch"]);
+  assert.deepEqual(ids("holanda"), ["nl"]); assert.deepEqual(ids("England"), ["gb"]); assert.deepEqual(ids("lyftinga"), ["is"]); assert.deepEqual(ids("lyftning"), []);
+  assert.deepEqual(ids("  "), []); assert.deepEqual(ids("."), []); assert.deepEqual(ids("japon"), []);
+  lista.forEach((f) => ["es", "en", "de", "fr", "pt", "sv", "fi", "it"].forEach((l) => assert.ok(ids(de(l)(f), l).includes(f.id), `${l} ${f.id}`)));
+});
 test("los logos se deslizan como el selector de programación: centrados y sin flechas", () => {
   assert.match(src, /scrollSnapType: "x mandatory"/); assert.match(src, /scrollSnapAlign: "center"/);
   assert.doesNotMatch(src, /Previous|Anterior|flecha/);

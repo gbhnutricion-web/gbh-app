@@ -10,14 +10,14 @@ const w = (c) => `/haltero/${c}.webp`;
 export const FEDERACIONES = [
   { id: "es", pais: "España", nombre: "Real Federación Española de Halterofilia", logo: w("es"), lista: true, aprobada: true },
   { id: "ie", pais: "Irlanda", nombre: "Weightlifting Ireland", logo: w("ie") },
-  { id: "gb", pais: "Reino Unido", nombre: "British Weight Lifting", logo: w("gb") },
+  { id: "gb", pais: "Reino Unido", nombre: "British Weight Lifting", logo: w("gb"), tambien: "Gran Bretaña Inglaterra Escocia Gales Great Britain England Scotland Wales UK" },
   { id: "fr", pais: "Francia", nombre: "Fédération Française d’Haltérophilie-Musculation", logo: w("fr") },
   { id: "de", pais: "Alemania", nombre: "Bundesverband Deutscher Gewichtheber", logo: w("de"), fondo: "#0a2e1a" },
   { id: "at", pais: "Austria", nombre: "Österreichischer Gewichtheberverband", logo: w("at") },
-  { id: "ch", pais: "Suiza", nombre: "Swiss Weightlifting", logo: "" },
+  { id: "ch", pais: "Suiza", nombre: "Swiss Weightlifting", logo: w("ch") },
   { id: "be-fr", pais: "Bélgica", nombre: "Ligue Francophone des Poids & Haltères", logo: w("be-fr") },
   { id: "be-vl", pais: "Bélgica", nombre: "Vlaamse Gewichtheffers Federatie", logo: w("be-vl") },
-  { id: "nl", pais: "Países Bajos", nombre: "Nederlandse Gewichthef Bond", logo: w("nl") },
+  { id: "nl", pais: "Países Bajos", nombre: "Nederlandse Gewichthef Bond", logo: w("nl"), tambien: "Holanda Holland" },
   { id: "lu", pais: "Luxemburgo", nombre: "Powerlifting & Weightlifting Federation Luxembourg", logo: w("lu") },
   { id: "it", pais: "Italia", nombre: "Federazione Italiana Pesistica", logo: w("it"), fondo: "#14305c" },
   { id: "pt", pais: "Portugal", nombre: "Federação de Halterofilismo de Portugal", logo: w("pt") },
@@ -39,10 +39,25 @@ export const enOrden = (idioma, nombre = (f) => f.pais) => {
   return FEDERACIONES.slice().sort((a, b) => p(a) - p(b) || nombre(a).localeCompare(nombre(b)) || a.id.localeCompare(b.id));
 };
 
+const SUELTAS = { ø: "o", ł: "l", ı: "i", ß: "ss", æ: "ae", ð: "d", þ: "th" };
+/** Sin mayúsculas, acentos ni signos: «Turquía», «TURQUIA» y «turquia» son lo mismo. */
+export const llano = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[øłıßæðþ]/g, (c) => SUELTAS[c]).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const enIngles = (f) => { try { return new Intl.DisplayNames(["en"], { type: "region" }).of(pais(f).toUpperCase()); } catch { return ""; } };
+/** Lo escrito casa con el principio de cualquier palabra del país (idioma de la app, español o inglés) o de la federación. */
+export const buscarFederacion = (lista, texto, nombre = (f) => f.pais) => {
+  const q = llano(texto); if (!q) return [];
+  const casa = (t) => (" " + llano(t)).includes(" " + q);
+  const porPais = (f) => casa(nombre(f)) || casa(f.pais) || casa(enIngles(f)) || casa(f.tambien);
+  return [...lista.filter(porPais), ...lista.filter((f) => !porPais(f) && casa(f.nombre))];
+};
+
 export default function Federaciones({ elegida, alElegir, en, T }) {
   const tira = useRef(null), NUN = "'Nunito',sans-serif", DM = "'DM Sans',sans-serif";
   const lista = enOrden(idiomaApp(), (f) => nombrePais(pais(f), en, f.pais));
   const [idx, setIdx] = useState(() => Math.max(0, lista.findIndex((f) => f.id === elegida)));
+  const [busca, setBusca] = useState("");
+  const halladas = buscarFederacion(lista, busca, (f) => nombrePais(pais(f), en, f.pais));
+  const elegir = (f) => { setBusca(""); ir(lista.indexOf(f)); alElegir(f.id); };
   const raton = useRef(null), arrastrado = useRef(false);
   const ir = (i, suave = true) => {
     const t = tira.current, c = t?.children[i];
@@ -98,6 +113,21 @@ export default function Federaciones({ elegida, alElegir, en, T }) {
       <div aria-hidden="true" style={{ display: "flex", justifyContent: "center", gap: 5, margin: "2px 0 8px" }}>
         {lista.map((f, i) => <span key={f.id} style={{ width: i === idx ? 16 : 6, height: 6, borderRadius: 3, background: i === idx ? T.g2 : "rgba(255,255,255,0.25)", transition: "width .2s" }} />)}
       </div>
+      <form data-busca-federacion onSubmit={(e) => { e.preventDefault(); if (halladas.length) elegir(halladas[0]); }} style={{ margin: "4px 0 10px" }}>
+        <input type="text" value={busca} onChange={(e) => setBusca(e.target.value)} autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="search"
+          placeholder={en ? "Or type your country" : "O escribe tu país"} aria-label={en ? "Type your country" : "Escribe tu país"}
+          style={{ width: "100%", boxSizing: "border-box", minHeight: 48, padding: "10px 14px", fontSize: 16, fontFamily: DM, color: T.t1, background: "rgba(255,255,255,0.06)", border: `1.5px solid ${T.bW}`, borderRadius: 14 }} />
+        {halladas.map((f) => (
+          <button key={f.id} type="button" data-hallada={f.id} onClick={() => elegir(f)}
+            style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", minHeight: 48, marginTop: 6, padding: "8px 12px", boxSizing: "border-box", textAlign: "left", background: "rgba(77,201,122,0.12)", border: `1.5px solid ${T.bW}`, borderRadius: 14, cursor: "pointer" }}>
+            <Bandera code={pais(f)} w={30} />
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: "block", fontSize: 15.5, fontWeight: 800, color: T.t1, fontFamily: NUN, lineHeight: 1.2 }}>{nombrePais(pais(f), en, f.pais)}</span>
+              <span translate="no" style={{ display: "block", fontSize: 12.5, color: T.t2, fontFamily: DM, lineHeight: 1.3 }}>{f.nombre}</span>
+            </span>
+          </button>))}
+        {llano(busca) && !halladas.length && <div data-sin-pais role="status" style={{ fontSize: 13.5, lineHeight: 1.4, color: T.t2, fontFamily: DM, marginTop: 8, textAlign: "center" }}>{en ? "Your country isn’t on the list yet." : "Tu país todavía no está en la lista."}</div>}
+      </form>
       <style>{`.gbh-fed-tira::-webkit-scrollbar{display:none}`}</style>
       <div data-nota-logos style={{ fontSize: 12.5, lineHeight: 1.4, color: T.t2, fontFamily: DM, marginTop: 6 }}>{en ? "Logos only identify each federation: there is no sponsorship or collaboration." : "Los logos solo identifican a cada federación: no hay patrocinio ni colaboración."}</div>
     </div>
