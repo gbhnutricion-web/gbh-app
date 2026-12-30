@@ -153,7 +153,7 @@ export default {
 "🍽️ Free meal unlocked!": "🍽️ Pasto libero sbloccato!",
 "Tap anywhere to continue": "Tocca dove vuoi per continuare",
 "Workouts per week": "Allenamenti a settimana",
-"8 or more": "8 o più",
+"8 or more": "8+",
 "Count sessions, not days: gym, running, classes, matches… A stroll does not count.": "Conta le sessioni, non i giorni: palestra, corsa, corsi, partite… Una passeggiata non conta.",
 "to stay at {0} kg": "per restare a {0} kg",
 "to reach {0} kg in {1}": "per arrivare a {0} kg in {1}",

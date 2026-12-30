@@ -89,13 +89,13 @@ export function TuDia({ T, lang, planJ, dia, meals, real, tomas = TOMAS_ORDEN, a
             {fr.tot > 0 && segsDonut.map((s, i) => { const dash = C * s.f; const el = (<circle key={i} cx="56" cy="56" r={R} fill="none" stroke={s.c} strokeWidth={SW} strokeDasharray={`${dash} ${C - dash}`} strokeDashoffset={-C * acc} strokeLinecap="butt" />); acc += s.f; return el; })}
           </g>
         </svg>
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 9 }}>
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 9 }}>
           {leyenda.map(([c, lbl, f, gr, gPrev], i) => (
-            <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div key={i} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 8 }}>
               <div style={{ width: 10, height: 10, borderRadius: 3, background: c, flexShrink: 0 }} />
               <div style={{ flex: 1, fontSize: 13, color: T.t1, fontFamily: FD }}>{lbl}</div>
               <div style={{ fontSize: 13, fontWeight: 900, color: c, fontFamily: FT }}>{Math.round(f * 100)}%</div>
-              <div style={{ fontSize: 11, color: T.t3, minWidth: 34, textAlign: 'right', fontFamily: FD, whiteSpace: 'nowrap' }}>
+              <div style={{ fontSize: 11, color: T.t3, minWidth: 34, marginLeft: 'auto', textAlign: 'right', fontFamily: FD, whiteSpace: 'nowrap' }}>
                 {Math.round(gr)} g{modo === 'real' && <span style={{ opacity: 0.8 }}> ({EN ? 'plan' : 'prev.'} {Math.round(gPrev)})</span>}
               </div>
             </div>

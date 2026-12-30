@@ -4400,7 +4400,7 @@ export function BotonesEntrenos({valor,onElegir,lang}){
           return(
             <button key={n} type="button" role="radio" aria-checked={on} data-entrenos={n} onClick={()=>onElegir(String(n))}
               style={{minHeight:52,borderRadius:14,border:`2.5px solid ${on?T.g1:"rgba(255,255,255,0.12)"}`,background:on?alpha(T.g1,0.18):"rgba(255,255,255,0.05)",color:on?T.g1:T.cr,fontSize:19,fontWeight:900,cursor:"pointer",fontFamily:"'Nunito',sans-serif",boxShadow:on?`0 4px 0 ${T.g3}`:"0 3px 0 rgba(0,0,0,0.4)"}}>
-              {n===0?(EN?"None":"Ninguna"):n===8?(EN?"8 or more":"8 o más"):n}
+              {n===0?<span style={{fontSize:15}}>{EN?"None":"Ninguna"}</span>:n===8?<span style={{fontSize:15}}>{EN?"8 or more":"8 o más"}</span>:n}
             </button>
           );
         })}
@@ -11637,7 +11637,7 @@ export function GBHApp(){
               <BarraProgreso pct={xpPct} color={`linear-gradient(90deg,${T.xp},${T.g1})`} alto={7} radio={8}
                 fondo="rgba(255,255,255,0.12)"
                 style={{width:"100%",maxWidth:110,marginTop:6,boxShadow:"inset 0 2px 4px rgba(0,0,0,0.4)"}}/>
-              <div role="button" tabIndex={0} onClick={()=>setRewardsOpen(true)} style={{fontSize:9,color:T.t2,marginTop:3,fontFamily:"'DM Sans',sans-serif",cursor:"pointer",display:"inline-flex",alignItems:"center",gap:4}}><Contador value={xp}/> XP · Lv {lv.l} <span style={{color:T.au1}}>🎁</span></div>
+              <div role="button" tabIndex={0} onClick={()=>setRewardsOpen(true)} style={{fontSize:9,color:T.t2,marginTop:3,fontFamily:"'DM Sans',sans-serif",cursor:"pointer",display:"inline-flex",alignItems:"center",gap:3,whiteSpace:"nowrap"}}><Contador value={xp}/> XP · Lv {lv.l} <span style={{color:T.au1}}>🎁</span></div>
             </div>
           </div>
           {/* Counters */}
@@ -12367,7 +12367,7 @@ export function GBHApp(){
                         <button onClick={refreshRecipe} disabled={dis} style={{
                           background:dis?"rgba(255,255,255,0.05)":alpha(T.au1,0.12),
                           border:`1.5px solid ${dis?"rgba(255,255,255,0.1)":T.au2}`,
-                          borderRadius:12,padding:"8px 14px",
+                          borderRadius:12,padding:"8px 12px",whiteSpace:"nowrap",
                           color:dis?T.t3:T.au1,fontSize:12,fontWeight:700,
                           cursor:dis?"not-allowed":"pointer",
                           fontFamily:"'DM Sans',sans-serif",transition:"all 0.2s"}}>
