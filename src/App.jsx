@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { LEMA_EN, marca } from "./marca.js";
-import { cadena, encima, inicialesDias, recetasEncima, regional, rotuloMarca } from "./i18n/capa.js"; // alemán y francés encima del inglés (27-dic-2026)
+import { cadena, encima, enMx, idiomaApp, inicialesDias, recetasEncima, regional, rotuloMarca } from "./i18n/capa.js"; // alemán y francés encima del inglés (27-dic-2026)
 import { SelectorIdioma } from "./Desplegable.jsx";
 import { urlBo, pngBo } from "./boImagen.js";                                  // Bo dibujado una vez: rankings y juegos
 // Medidas corporales (silueta por zonas, perímetros y pliegues): módulo aparte,
@@ -1484,7 +1484,7 @@ const BADGES=[
   {id:"d1",   icon:"🌱",t:"Primer Paso",       t_en:"First Step",          d:"Primer check-in",            d_en:"First check-in",               xp:20, g:10},
   {id:"s7",   icon:"🔥",t:"Semana de Fuego",    t_en:"Week on Fire",        d:"7 días consecutivos",        d_en:"7 days in a row",              xp:70, g:50},
   {id:"s30",  icon:"💪",t:"Hábito Forjado",     t_en:"Habit Forged",        d:"30 días consecutivos",       d_en:"30 days in a row",             xp:200,g:150,r:"📄 PDF extra de recetas",    r_en:"📄 Extra recipe PDF"},
-  {id:"s100", icon:"🏆",t:"Centenario",         t_en:"Centurion",           d:"100 días consecutivos",      d_en:"100 days in a row",            xp:500,g:300,r:"🤝 Consulta presencial gratuita",r_en:"🤝 Free in-person consultation"},
+  {id:"s100", icon:"🏆",t:"Centenario",         t_en:"Centurion",           d:"100 días consecutivos",      d_en:"100 days in a row",            xp:500,g:300,r:"🤝 Consulta personal u online gratuita",r_en:"🤝 Free consultation, in person or online"},
   {id:"s365", icon:"👑",t:"Leyenda GBH",        t_en:"GBH Legend",          d:"365 días seguidos",          d_en:"365 days in a row",            xp:1500,g:1000,r:"📚 Recetario anual completo",r_en:"📚 Full annual recipe book"},
   {id:"w1",   icon:"⚖️",t:"Báscula Activada",   t_en:"Scale Activated",     d:"Primera medición de peso",   d_en:"First weight measurement",     xp:15, g:10},
   {id:"w8",   icon:"📊",t:"8 Semanas al Día",   t_en:"8 Weeks Strong",      d:"8 pesajes registrados",      d_en:"8 weigh-ins logged",           xp:100,g:80},
@@ -1881,6 +1881,13 @@ const boGuardarConfig = async (pid, cambio = {}) => {
 // Railway) saca al paciente de su sesión, mira los interruptores (bo_activo, bo_ia_activo), el
 // permiso (bo_ia_ok) y la edad, y CLASIFICA la frase; la IA no redacta nada que vea el paciente.
 // Al servidor solo va la sesión (X-GBH-Sesion), nunca la clave de Supabase.
+// Marcas de halterofilia por nombre: gbh-server lee la web de la federación (src/BuscaMarcas.jsx).
+export const marcasFed = async (ruta, cuerpo) => {
+  const s = getSesion(); if(!s?.token) return { ok:false, motivo:"red" };
+  try{ const r = await fetch(`${GBH_SERVER_URL}/haltero/${ruta}`, { method:"POST", headers:{ "Content-Type":"application/json", "X-GBH-Sesion": s.token }, body: JSON.stringify(cuerpo) });
+       return r.ok ? await r.json() : { ok:false, motivo: r.status===429 ? "freno" : r.status===502 ? "web_caida" : "red" }; }
+  catch { return { ok:false, motivo:"red" }; }
+};
 export const boIA = {
   estado: async () => {
     const s = getSesion(); if(!s?.token) return { ia:false, motivo:"sin_sesion" };
@@ -6176,7 +6183,7 @@ export function GBHApp(){
   };
   const [lang,    setLang]    = useState(()=>lsGet("gbh:lang","es"));
   const [, setInglesListo] = useState(0);
-  useEffect(()=>{ document.documentElement.lang=lang==="en"?(encima()||"en"):"es"; },[lang]);   // lectores de pantalla y traductor del navegador
+  useEffect(()=>{ document.documentElement.lang=lang==="en"?(encima()||"en"):(enMx()?"es-MX":"es"); },[lang]);   // lectores de pantalla y traductor del navegador
   idiomaRecetas(lang, sbPinRpc);   // antes de pintar nada: menú, recetas y compra en el idioma elegido (src/recetasEn.js)
   useEffect(()=>alLlegarIngles(()=>setInglesListo(x=>x+1)),[]);
   useEffect(()=>{ if(lang==="en"&&!TRANS.en) cargarIngles().then(ok=>{ if(ok) setInglesListo(x=>x+1); }); },[lang]);
@@ -10466,7 +10473,7 @@ export function GBHApp(){
           no admiten que la app instalada lleve a un pago fuera de su tienda. */}
       {!ES_NATIVO&&(
         <a
-          href={`https://gbhnutricion.es/?lang=${lang==="en"?"en":"es"}`}
+          href={`https://gbhnutricion.es/?lang=${["sv","fi","it"].includes(idiomaApp())?"en":idiomaApp()}`}
           target="_blank" rel="noopener"
           style={{
             width:"100%",maxWidth:360,boxSizing:"border-box",
@@ -11999,7 +12006,7 @@ export function GBHApp(){
         {tab==="progreso"&&progVista==="haltero"&&conHaltero&&(
           <React.Suspense fallback={null}>
             <Halterofilia key={profile.id} id={profile.id} datos={haltero&&haltero.id===profile.id?haltero.r:null} recargar={verHaltero} pesoHoy={weights.filter(w=>!w.isInitial).slice(-1)[0]?.weight||null}
-              lang={lang} T={T} sfx={sfx} rpc={sbPinRpc} editarCompe={compeEditar} onEditado={()=>setCompeEditar(false)} onCambioDieta={compeRehacer}/>
+              lang={lang} T={T} sfx={sfx} rpc={sbPinRpc} marcasFed={marcasFed} editarCompe={compeEditar} onEditado={()=>setCompeEditar(false)} onCambioDieta={compeRehacer}/>
           </React.Suspense>)}
         {tab==="progreso"&&progVista==="ranking"&&(()=>{
           // Las tablas son las mismas en las dos pestañas; solo cambia de quién son las filas.

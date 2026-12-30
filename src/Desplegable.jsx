@@ -10,9 +10,10 @@ const FRANJAS = {
   es: ["h", ["#c60b1e", "#ffc400", "#c60b1e"], [1, 2, 1]], de: ["h", ["#111", "#d00", "#ffce00"]], fr: ["v", ["#0055a4", "#fff", "#ef4135"]],
   it: ["v", ["#009246", "#fff", "#ce2b37"]], ie: ["v", ["#169b62", "#fff", "#ff883e"]], at: ["h", ["#ed2939", "#fff", "#ed2939"]],
   be: ["v", ["#111", "#fae042", "#ed2939"]], nl: ["h", ["#ae1c28", "#fff", "#21468b"]], lu: ["h", ["#ed2939", "#fff", "#00a1de"]],
-  pt: ["v", ["#006600", "#ff0000"], [2, 3]],
+  pt: ["v", ["#006600", "#ff0000"], [2, 3]], mx: ["v", ["#006847", "#fff", "#ce1126"]],
+  pl: ["h", ["#fff", "#dc143c"]], hu: ["h", ["#ce2939", "#fff", "#477050"]], ar: ["h", ["#74acdf", "#fff", "#74acdf"]], tr: ["h", ["#e30a17"]],
 };
-const CRUZ = { se: ["#006aa7", "#fecc00"], fi: ["#fff", "#003580"], dk: ["#c8102e", "#fff"], no: ["#ba0c2f", "#00205b", "#fff"] };
+const CRUZ = { se: ["#006aa7", "#fecc00"], fi: ["#fff", "#003580"], dk: ["#c8102e", "#fff"], no: ["#ba0c2f", "#00205b", "#fff"], is: ["#02529c", "#dc1e35", "#fff"] };
 const IGUAL = { en: "gb", sv: "se" };
 
 export function Bandera({ code, w = 26 }) {
@@ -27,6 +28,9 @@ export function Bandera({ code, w = 26 }) {
       return <rect key={i} {...r} fill={f} />;
     });
     if (c === "pt") d.push(<circle key="e" cx="12" cy="10" r="4" fill="#ffcc00" />, <path key="s" d="M10 8h4v2.4a2 2 0 0 1-4 0z" fill="#d00" stroke="#fff" strokeWidth=".7" />);
+    if (c === "mx") d.push(<path key="r" d="M12.2 10.6a2.9 2.9 0 0 0 5.6 0" fill="none" stroke="#006847" strokeWidth="1" />, <path key="e" d="M15 6.8c1.5.3 2.2 1.500 1.900 2.900-.2 1.100-1 1.800-1.900 1.800s-1.700-.7-1.900-1.800c.7.2 1.100-.1 1.200-.7-.6-.2-.7-1.600.7-2.200z" fill="#8c5a2b" />);
+    if (c === "ar") d.push(<circle key="e" cx="15" cy="10" r="2.3" fill="#f6b40e" />);
+    if (c === "tr") d.push(<circle key="e" cx="11" cy="10" r="5" fill="#fff" />, <circle key="i" cx="12.3" cy="10" r="4" fill="#e30a17" />, <path key="s" d="M15.4 10l2.9-.9-1.8 2.4V8.5l1.8 2.4z" fill="#fff" />);
     if (c === "es") d.push(<rect key="e" x="7" y="7.6" width="3.4" height="4.8" rx="1" fill="#ad1519" />);
   } else if (CRUZ[c]) {
     const [fondo, cruz, borde] = CRUZ[c];
@@ -43,10 +47,10 @@ export const nombrePais = (code, en, si) => conNombre("region", regional(en), co
 
 export function SelectorIdioma({ setLang, alTocar, en }) {
   const guardado = idiomaApp(), ya = guardado === "es" && en ? "en" : guardado;   // en la primera visita aún no hay nada guardado
-  const esp = ya === "es", boton = useRef(null), lista = useRef(null);
+  const esp = ya === "es" || ya === "mx", boton = useRef(null), lista = useRef(null);
   const [sitio, setSitio] = useState(null);
   // En español: «Alemán · Deutsch». En los demás, primero el nombre propio, para que cualquiera encuentre el suyo.
-  const nombres = (b) => { const t = conNombre("language", esp ? "es" : regional(true), b.code, b.nombre); return esp ? [t, b.nombre] : [b.nombre, t]; };
+  const nombres = (b) => { if (b.code === "mx") return [b.nombre, conNombre("region", esp ? "es" : regional(true), "MX", "México")]; const t = conNombre("language", esp ? "es" : regional(true), b.code, b.nombre); return esp ? [t, b.nombre] : [b.nombre, t]; };
   const actual = BANDERAS.find((b) => b.code === ya) || BANDERAS[0];
 
   const abrir = () => {
@@ -83,9 +87,9 @@ export function SelectorIdioma({ setLang, alTocar, en }) {
         <div ref={lista} role="listbox" data-idiomas aria-label={esp ? "Idioma" : "Language"} translate="no" onKeyDown={teclas}
           style={{ position: "fixed", ...sitio, zIndex: 99999, overflowY: "auto", overscrollBehavior: "contain", boxSizing: "border-box", padding: 5, background: "#0f3a22", border: "1.5px solid rgba(127,232,156,0.55)", borderRadius: 14, boxShadow: "0 14px 40px rgba(0,0,0,0.6)" }}>
           {BANDERAS.map((b) => { const [uno, dos] = nombres(b), a = b.code === ya; return (
-            <button key={b.code} type="button" role="option" aria-selected={a} lang={b.code} data-code={b.code} onClick={() => { cerrar(true); if (!a) { alTocar && alTocar(); elegirIdioma(b.code, setLang); } }}
+            <button key={b.code} type="button" role="option" aria-selected={a} lang={b.code === "mx" ? "es-MX" : b.code} data-code={b.code} onClick={() => { cerrar(true); if (!a) { alTocar && alTocar(); elegirIdioma(b.code, setLang); } }}
               style={{ ...letra, display: "flex", alignItems: "center", gap: 11, width: "100%", minHeight: 46, padding: "6px 10px", background: a ? "rgba(77,201,122,0.24)" : "transparent", border: "none", borderRadius: 10, cursor: "pointer", textAlign: "left" }}>
-              <Bandera code={b.code} w={28} /><span style={{ flex: 1, minWidth: 0 }}>{uno}{dos.toLowerCase() !== uno.toLowerCase() && <span style={{ fontWeight: 600, fontSize: 12.5, color: "#a9d9b8" }}> · {dos}</span>}</span>
+              <Bandera code={b.code} w={28} /><span style={{ flex: 1, minWidth: 0 }}>{uno}{dos && dos.toLowerCase() !== uno.toLowerCase() && <span style={{ fontWeight: 600, fontSize: 12.5, color: "#a9d9b8" }}> · {dos}</span>}</span>
               {a && <span aria-hidden="true" style={{ color: "#7fe89c" }}>✓</span>}
             </button>); })}
         </div>, document.body)}

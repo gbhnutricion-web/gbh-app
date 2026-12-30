@@ -23,6 +23,8 @@
 import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Atras } from "./atras.js";
+import { aEspana, encima } from "./i18n/capa.js";
+import { alergiaEspana, alergiaIdioma } from "./alergiasIdioma.js";
 import { enIngles } from "./textosJuegoEn";
 
 const FUENTE = "'Press Start 2P', 'Courier New', monospace";
@@ -64,28 +66,25 @@ export function escribirDescartes(notasPrevias, lista) {
 }
 
 // Sugerencias: las categorías que el generador sabe expandir van primero.
+// En español; en pantalla se dicen en el idioma de quien mira (alergiaIdioma)
 const SUGERENCIAS = {
   es: ["pescado", "marisco", "huevo", "lácteos", "lactosa", "gluten", "frutos secos", "cacahuete", "soja", "legumbres",
        "cerdo", "ternera", "pollo", "pavo", "atún", "salmón", "setas", "champiñones", "berenjena", "calabacín", "coliflor",
        "brócoli", "espinacas", "col", "cebolla", "ajo", "pimiento", "tomate", "aguacate", "plátano", "kiwi", "piña",
        "queso", "yogur", "leche", "pan", "arroz", "pasta", "patata", "picante", "cilantro", "apio", "pepino", "sésamo", "mostaza"],
-  en: ["fish", "shellfish", "egg", "dairy", "lactose", "gluten", "nuts", "peanut", "soy", "legumes",
-       "pork", "beef", "chicken", "turkey", "tuna", "salmon", "mushrooms", "aubergine", "courgette", "cauliflower",
-       "broccoli", "spinach", "cabbage", "onion", "garlic", "pepper", "tomato", "avocado", "banana", "kiwi", "pineapple",
-       "cheese", "yogurt", "milk", "bread", "rice", "pasta", "potato", "spicy", "coriander", "celery", "cucumber", "sesame", "mustard"],
 };
 
 const TXT = {
   es: { tit: "Alimentos que no quieres", sub: "Lo que añadas aquí no aparecerá en tu programación: ni el alimento ni las recetas que lo llevan.",
         vacio: "Todavía no has descartado ningún alimento.", anadir: "+ AÑADIR", quitar: "quitar",
         modalTit: "DESCARTAR ALIMENTO", nombre: "Alimento", ph: "Ej.: kiwi, marisco, frutos secos…", gusto: "NO ME GUSTA", alergia: "ALERGIA",
-        sugerencias: "Toca una sugerencia o escribe el tuyo", ok: "AÑADIR", volver: "Volver", repetido: "Ya está en la lista",
+        sugerencias: "Toca una sugerencia o escribe el tuyo", ok: "AÑADIR", volver: "Volver", repetido: "Ya está en la lista", desconocido: "No reconocemos ese alimento. Prueba con otra palabra o toca uno de la lista.",
         etiqAlergia: "alergia", etiqGusto: "no me gusta",
         distReset: "Restablecer recomendado (20/10/30/10/30)", skip: "No haces esta toma" },
   en: { tit: "Foods you don't want", sub: "Anything you add here is kept out of your plan: the food and every recipe that uses it.",
         vacio: "You haven't excluded any food yet.", anadir: "+ ADD", quitar: "remove",
         modalTit: "EXCLUDE A FOOD", nombre: "Food", ph: "E.g.: kiwi, shellfish, nuts…", gusto: "DISLIKE", alergia: "ALLERGY",
-        sugerencias: "Tap a suggestion or type your own", ok: "ADD", volver: "Back", repetido: "Already on the list",
+        sugerencias: "Tap a suggestion or type your own", ok: "ADD", volver: "Back", repetido: "Already on the list", desconocido: "We don't recognise that food. Try another word or tap one from the list.",
         etiqAlergia: "allergy", etiqGusto: "dislike",
         distReset: "Reset to recommended (20/10/30/10/30)", skip: "Skipped" },
 };
@@ -145,18 +144,25 @@ export function DistribucionKcal({ lang = "es", T, TOMAS, dist, ajustarToma, kca
   );
 }
 
+const idiomaVisto = (lang) => encima() || (lang === "en" ? "en" : "es");
+
 // ── Alimentos que no quieres ────────────────────────────────────────────────
 export function AlimentosDescartados({ lang = "es", T, lista, onChange, sfx }) {
   const t = TXT[lang] || TXT.es;
   const [abierto, setAbierto] = useState(false);
+  const idioma = idiomaVisto(lang);
 
   const quitar = (i) => { sfx && sfx("tap"); onChange(lista.filter((_, j) => j !== i)); };
   const anadir = (item) => {
     const n = item.nombre.trim();
     if (!n) return false;
-    if (lista.some(x => x.nombre.toLowerCase() === n.toLowerCase())) return false;
+    // Se guarda SIEMPRE en español de España, que es como lo busca el filtro de alergias («cacahuate», «peanut» → «cacahuete»)
+    const enEspana = [...new Set(aEspana(n).flatMap(v => alergiaEspana(v, idioma, item.tipo)))];
+    if (!enEspana.length) return "desconocido";
+    const nuevos = enEspana.filter(v => !lista.some(x => x.nombre.toLowerCase() === v.toLowerCase()));
+    if (!nuevos.length) return false;
     sfx && sfx("coin");
-    onChange([...lista, { nombre: n, tipo: item.tipo }]);
+    onChange([...lista, ...nuevos.map(nombre => ({ nombre, tipo: item.tipo }))]);
     return true;
   };
 
@@ -176,7 +182,7 @@ export function AlimentosDescartados({ lang = "es", T, lista, onChange, sfx }) {
                   style={{ display: "flex", alignItems: "center", gap: 8, background: "#0B1A11",
                            border: `2px solid ${al ? "#FF4B4B" : VERDE_OSC}`, borderRadius: 10, padding: "7px 8px 7px 10px" }}>
                   <span style={{ fontFamily: FUENTE, fontSize: 8, color: al ? "#FF8A80" : VERDE, lineHeight: 1.6, textTransform: "uppercase" }}>
-                    {al ? "⚠ " : "🚫 "}{x.nombre}
+                    {al ? "⚠ " : "🚫 "}{alergiaIdioma(x.nombre, idioma)}
                   </span>
                   <button onClick={() => quitar(i)} aria-label={t.quitar}
                     style={{ background: "transparent", border: "none", color: "#FF8A80", fontFamily: FUENTE, fontSize: 9,
@@ -200,7 +206,7 @@ export function AlimentosDescartados({ lang = "es", T, lista, onChange, sfx }) {
 // ── La ventana aparte para añadir uno ───────────────────────────────────────
 function VentanaAnadir({ lang, T, onAnadir, onClose, sfx }) {
   const t = TXT[lang] || TXT.es;
-  const L = lang === "en" ? "en" : "es";
+  const idioma = idiomaVisto(lang);
   const [nombre, setNombre] = useState("");
   const [tipo, setTipo] = useState("gusto");
   const [aviso, setAviso] = useState("");
@@ -218,14 +224,14 @@ function VentanaAnadir({ lang, T, onAnadir, onClose, sfx }) {
   const confirmar = () => {
     if (!nombre.trim()) { inp.current && inp.current.focus(); return; }
     const ok = onAnadir({ nombre, tipo });
-    if (!ok) { setAviso(t.repetido); sfx && sfx("error"); return; }
+    if (ok !== true) { setAviso(ok === "desconocido" ? t.desconocido : t.repetido); sfx && sfx("error"); return; }
     setNombre(""); setAviso("");
     // se queda abierta para poder añadir varios seguidos; «Volver» cierra
     inp.current && inp.current.focus();
   };
 
   const filtro = nombre.trim().toLowerCase();
-  const sugeridas = SUGERENCIAS[L].filter(s => !filtro || s.includes(filtro)).slice(0, 14);
+  const sugeridas = SUGERENCIAS.es.map(s => alergiaIdioma(s, idioma)).filter(s => !filtro || s.includes(filtro) || aEspana(filtro).some(v => s.includes(v))).slice(0, 14);
 
   const cuerpo = (
     <div onClick={onClose}

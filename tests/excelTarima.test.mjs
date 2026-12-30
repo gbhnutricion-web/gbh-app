@@ -65,7 +65,7 @@ test("cada frase de la pestaña está en alemán y francés", () => {
   const s = readFileSync(new URL("../src/Halterofilia.jsx", import.meta.url), "utf8");
   const l = [...new Set([...s.matchAll(/\ben \? "([^"]*[A-Za-z]{2}[^"]*)"/g)].map((m) => m[1]))];
   assert.ok(l.length >= 35, "solo " + l.length + " frases: el extractor se ha roto");
-  // Dos frases llevan un dato detrás y el traductor las busca con su hueco
-  const clave = { Competitions: "Competitions (#)", "Excel from": "Excel from {0}" };
+  // Tres frases llevan un dato detrás y el traductor las busca con su hueco
+  const clave = { Competitions: "Competitions (#)", "Excel from": "Excel from {0}", "Updated on": "Updated on {0}" };
   assert.deepEqual(l.map((x) => clave[x] || x).filter((x) => de[x] === undefined || fr[x] === undefined), []);
 });

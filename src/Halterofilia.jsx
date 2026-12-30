@@ -4,7 +4,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import { regional } from "./i18n/capa.js";
 import ProximaCompeticion from "./ProximaCompeticion.jsx";
-import Federaciones, { FEDERACIONES } from "./Federaciones.jsx";
+import Federaciones, { FEDERACIONES, LogoFederacion } from "./Federaciones.jsx";
+import { federacionesDelHuso } from "./federacionPorHuso.js";
+import BuscaMarcas, { porqueFed } from "./BuscaMarcas.jsx";
 import { Bandera, nombrePais } from "./Desplegable.jsx";
 import { Atras, NIVEL_DETALLE } from "./atras.js";
 
@@ -42,7 +44,7 @@ const estilos = (T) => ({
 });
 const chip = (T, a) => ({ flex: 1, padding: "9px 4px", borderRadius: 11, border: `1.5px solid ${a ? T.g2 : T.bW}`, background: a ? T.g3 : "transparent", color: a ? T.t1 : T.t2, fontWeight: 900, fontSize: 12.5, fontFamily: NUN, cursor: "pointer" });
 
-export default function Halterofilia({ id, datos, recargar, pesoHoy, lang, T, sfx, rpc, editarCompe, onEditado, onCambioDieta }) {
+export default function Halterofilia({ id, datos, recargar, pesoHoy, lang, T, sfx, rpc, marcasFed, editarCompe, onEditado, onCambioDieta }) {
   const en = lang === "en", E = estilos(T), anio = new Date().getFullYear();
   const entrada = useRef(null);
   const [ocupado, setOcupado] = useState(false);
@@ -55,18 +57,39 @@ export default function Halterofilia({ id, datos, recargar, pesoHoy, lang, T, sf
   const [tocada, setTocada] = useState(null);        // la que se acaba de tocar, mientras se guarda
   const [eligiendo, setEligiendo] = useState(false);  // los logos solo salen sin federación o al tocar «Cambiar de federación»
   const filas = datos?.filas || [];
-  const fed = tocada || datos?.federacion || null, laFed = FEDERACIONES.find((f) => f.id === fed);
+  // Sin federación guardada se propone la de su país. No se guarda sola: se guarda al traer marcas o al elegir.
+  const guardada = tocada || datos?.federacion || null;
+  const propias = datos && !guardada && !filas.length ? federacionesDelHuso(FEDERACIONES) : [];
+  const propuesta = propias.length === 1 ? propias[0].id : null;
+  const fed = guardada || propuesta, laFed = FEDERACIONES.find((f) => f.id === fed);
+  // Las que se buscan por nombre: el servidor dice cuáles están abiertas para esta cuenta. null = aún no lo sabemos.
+  const [abiertas, setAbiertas] = useState(null);
+  const porNombre = !!laFed && !laFed.lista, abierta = porNombre && !!abiertas?.includes(fed);
+  useEffect(() => {
+    if (!porNombre || abiertas) return;
+    let vivo = true;
+    marcasFed("estado", {}).then((r) => { if (vivo) setAbiertas(r?.federaciones || []); });
+    return () => { vivo = false; };
+  }, [porNombre]);
   const ponFed = async (f) => {
     if (ocupado) return;
     setEligiendo(false);
-    if (f === fed) return;
+    if (f === guardada) return;
     sfx && sfx("tap"); setTocada(f); setAviso(null); setBorrando(false);
     const r = await rpc("gbh_haltero_federacion", { p_profile: id, p_fed: f });
     if (r?.ok) await recargar(); else setAviso({ mal: true, texto: porque("red", en) });
     setTocada((t) => (t === f ? null : t));          // guardada, ya viene en `datos`; sin conexión, vuelve la que había
   };
+  // Se guarda ANTES de traer nada: unas marcas sin federación se leerían como españolas.
+  const conFed = async (ruta, cuerpo) => {
+    if (ruta === "importar" && propuesta) { const r = await rpc("gbh_haltero_federacion", { p_profile: id, p_fed: propuesta }); if (!r?.ok) return { ok: false, motivo: "red" }; }
+    return marcasFed(ruta, cuerpo);
+  };
   const num = (n, k) => (n == null ? "—" : Number(n).toLocaleString(regional(en), k === "sinclair" ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 2 }));
 
+  const cuenta = (r) => (r.nuevas + r.actualizadas === 0
+    ? (en ? "You were already up to date: no new competitions." : "Ya estabas al día: ninguna competición nueva.")
+    : (en ? `New: ${r.nuevas} · Updated: ${r.actualizadas} · Unchanged: ${r.iguales}` : `Nuevas: ${r.nuevas} · Actualizadas: ${r.actualizadas} · Sin cambios: ${r.iguales}`));
   const importar = async (e) => {
     const f = e.target.files?.[0];
     e.target.value = "";                             // deja volver a elegir el mismo fichero
@@ -82,9 +105,7 @@ export default function Halterofilia({ id, datos, recargar, pesoHoy, lang, T, sf
       if (r?.ok) {
         await recargar();
         sfx && sfx("coin");
-        setAviso({ texto: r.nuevas + r.actualizadas === 0
-          ? (en ? "You were already up to date: no new competitions." : "Ya estabas al día: ninguna competición nueva.")
-          : (en ? `New: ${r.nuevas} · Updated: ${r.actualizadas} · Unchanged: ${r.iguales}` : `Nuevas: ${r.nuevas} · Actualizadas: ${r.actualizadas} · Sin cambios: ${r.iguales}`) });
+        setAviso({ texto: cuenta(r) });
         setOcupado(false);
         return;
       }
@@ -109,6 +130,17 @@ export default function Halterofilia({ id, datos, recargar, pesoHoy, lang, T, sf
   );
   const irTarima = <button onClick={() => window.open(TARIMA, "_blank", "noopener")} style={{ ...E.hueco, marginBottom: 10 }}>{en ? "Open the federation’s website" : "Abrir la web de la federación"}</button>;
 
+  const pie = (<>
+        {filas.length > 0 && <>
+          <div style={{ ...E.letra, fontSize: 12.5, marginTop: 12, textAlign: "center" }}>
+            {datos.exportado && <>{laFed?.lista ? (en ? "Excel from" : "Excel del") : (en ? "Updated on" : "Actualizado el")} {new Date(datos.exportado).toLocaleDateString(regional(en), { day: "numeric", month: "long", year: "numeric" })}</>}</div>
+          <div style={{ textAlign: "center" }}>{borrando
+            ? <><div style={{ ...E.letra, color: T.t1, margin: "10px 0" }}>{en ? "Delete your whole lifting history from the app?" : "¿Borrar de la app todo tu historial de halterofilia?"}</div>
+              <div style={{ display: "flex", gap: 8 }}><button onClick={() => setBorrando(false)} style={E.hueco}>{en ? "Keep it" : "Conservarlo"}</button><button disabled={ocupado} onClick={borrar} style={{ ...E.hueco, borderColor: T.red }}>{en ? "Delete" : "Borrar"}</button></div></>
+            : <button onClick={() => setBorrando(true)} style={E.enlace}>{en ? "Delete my history" : "Borrar mi historial"}</button>}</div>
+        </>}
+  </>);
+
   if (!datos) return <div style={{ ...E.letra, textAlign: "center", padding: 30 }}>{en ? "Loading…" : "Cargando…"}</div>;
   if (datos.error) return (
     <div style={{ ...E.caja, textAlign: "center" }} role="alert">
@@ -128,27 +160,36 @@ export default function Halterofilia({ id, datos, recargar, pesoHoy, lang, T, sf
   const pestanas = [["importar", en ? "Import" : "Importar"], ["marcas", en ? "Results" : "Marcas"], ["evolucion", en ? "Progress" : "Evolución"], ["historial", en ? "History" : "Historial"]];
   return (
     <div data-haltero={parte}>
-      <div role="tablist" style={{ display: "flex", gap: 5, marginBottom: 14 }}>
+      <div role="tablist" style={{ display: "flex", flexWrap: "wrap", gap: 5, marginBottom: 14 }}>
         {pestanas.map(([k, t]) => <button key={k} role="tab" aria-selected={parte === k} onClick={() => { sfx && sfx("tap"); setParte(k); setEligiendo(false); }} style={{ ...chip(T, parte === k), flex: "1 1 auto", padding: "10px 6px" }}>{t}</button>)}
       </div>
 
       {parte === "importar" && <div style={E.caja}>
-        {(!laFed || eligiendo) && <Federaciones elegida={fed} alElegir={ponFed} en={en} T={T} />}
+        {(!laFed || eligiendo) && <Federaciones elegida={fed} alElegir={ponFed} en={en} T={T} propias={eligiendo ? [] : propias} />}
         {laFed && eligiendo && <div style={{ textAlign: "center" }}><Atras nivel={NIVEL_DETALLE} cerrar={() => setEligiendo(false)} />
           <button onClick={() => { sfx && sfx("tap"); setEligiendo(false); }} style={E.enlace}>{en ? "Keep the one I have" : "Dejar la que tengo"}</button></div>}
         {laFed && !eligiendo && <div data-mi-federacion={fed}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
-            <Bandera code={fed.slice(0, 2)} w={30} />
-            <div style={{ minWidth: 0 }}><div style={{ ...E.titulo, marginBottom: 0 }}>{nombrePais(fed.slice(0, 2), en, laFed.pais)}</div>
-              <div translate="no" style={{ ...E.letra, fontSize: 12.5, lineHeight: 1.3 }}>{laFed.nombre}</div></div>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <LogoFederacion f={laFed} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              {propuesta && <div data-segun-pais style={{ ...E.letra, fontSize: 12.5, lineHeight: 1.3 }}>{en ? "Based on your country" : "Según tu país"}</div>}
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}><Bandera code={fed.slice(0, 2)} w={26} /><span style={{ ...E.titulo, marginBottom: 0 }}>{nombrePais(fed.slice(0, 2), en, laFed.pais)}</span></div>
+              <div translate="no" style={{ ...E.letra, fontSize: 12.5, lineHeight: 1.3, marginTop: 3, overflowWrap: "anywhere" }}>{laFed.nombre}</div>
+              <button data-cambiar-federacion onClick={() => { sfx && sfx("tap"); setAviso(null); setBorrando(false); setEligiendo(true); }} style={{ ...E.enlace, minHeight: 44, padding: 0 }}>{en ? "Change federation" : "Cambiar de federación"}</button>
+            </div>
           </div>
+          {porNombre && <div data-nota-logos style={{ ...E.letra, fontSize: 12.5, lineHeight: 1.4, marginBottom: 12 }}>{en ? "Logos only identify each federation: there is no sponsorship or collaboration." : "Los logos solo identifican a cada federación: no hay patrocinio ni colaboración."}</div>}
         </div>}
-        {laFed && !laFed.lista && !eligiendo && <div data-fed-espera>
+        {porNombre && !eligiendo && !abiertas && <div style={{ ...E.letra, textAlign: "center" }}>{en ? "Loading…" : "Cargando…"}</div>}
+        {abierta && !eligiendo && <BuscaMarcas key={fed} fed={fed} deportista={datos.deportista} pedir={conFed} ponAviso={setAviso} porque={(m) => porqueFed(m, en) || porque(m, en)} num={num} en={en} T={T} E={E} sfx={sfx}
+          alTraer={async (r) => { await recargar(); sfx && sfx("coin"); setAviso({ texto: cuenta(r) }); }} />}
+        {porNombre && !eligiendo && abiertas && !abierta && <div data-fed-espera>
           <div style={{ ...E.letra, color: T.t1, marginBottom: 8 }}>{en ? "Not available yet: we’re waiting for news from this federation." : "Todavía no está disponible: estamos a la espera de noticias de esta federación."}</div>
           <div style={{ ...E.letra, marginBottom: 14 }}>{en ? "Meanwhile, you can add your next competition and Bo will help you make weight." : "Mientras tanto, puedes apuntar tu próxima competición y Bo te ayuda a llegar al peso."}</div>
           <button onClick={() => { sfx && sfx("tap"); setParte("marcas"); }} style={E.boton}>{en ? "Add my next competition" : "Apuntar mi próxima competición"}</button>
         </div>}
         {aviso && !laFed?.lista && <div role="status" style={{ ...E.letra, marginTop: 10, textAlign: "center", fontWeight: 700, color: aviso.mal ? "#FF8A8A" : T.g2 }}>{aviso.texto}</div>}
+        {porNombre && !eligiendo && pie}
         {laFed?.lista && !eligiendo && <>
         <div style={E.titulo}>{en ? "Bring your official results" : "Trae tus marcas oficiales"}</div>
         {pasos.map((t, i) => (
@@ -159,23 +200,14 @@ export default function Halterofilia({ id, datos, recargar, pesoHoy, lang, T, sf
         {/* Condición de la RFEH para usar su logo (30-dic-2026): decir de dónde salen los datos y que no hay patrocinio ni colaboración. */}
         <div data-nota-fed style={{ ...E.letra, fontSize: 12.5, lineHeight: 1.4, marginBottom: 14 }}>{en ? "Data taken from the public section of the website of the Spanish Weightlifting Federation (RFEH). This app is not sponsored by the RFEH and is not a collaboration with it." : "Datos extraídos de la web de la Real Federación Española de Halterofilia (RFEH) a través de su parte pública. Esta app no está patrocinada por la RFEH ni es una colaboración con ella."}</div>
         {irTarima}{elegir}
-        {filas.length > 0 && <>
-          <div style={{ ...E.letra, fontSize: 12.5, marginTop: 12, textAlign: "center" }}>
-            {datos.exportado && <>{en ? "Excel from" : "Excel del"} {new Date(datos.exportado).toLocaleDateString(regional(en), { day: "numeric", month: "long", year: "numeric" })}</>}</div>
-          <div style={{ textAlign: "center" }}>{borrando
-            ? <><div style={{ ...E.letra, color: T.t1, margin: "10px 0" }}>{en ? "Delete your whole lifting history from the app?" : "¿Borrar de la app todo tu historial de halterofilia?"}</div>
-              <div style={{ display: "flex", gap: 8 }}><button onClick={() => setBorrando(false)} style={E.hueco}>{en ? "Keep it" : "Conservarlo"}</button><button disabled={ocupado} onClick={borrar} style={{ ...E.hueco, borderColor: T.red }}>{en ? "Delete" : "Borrar"}</button></div></>
-            : <button onClick={() => setBorrando(true)} style={E.enlace}>{en ? "Delete my history" : "Borrar mi historial"}</button>}</div>
+        {pie}
         </>}
-        </>}
-        {laFed && !eligiendo && <div style={{ textAlign: "center", marginTop: 10 }}>
-          <button data-cambiar-federacion onClick={() => { sfx && sfx("tap"); setAviso(null); setBorrando(false); setEligiendo(true); }} style={E.enlace}>{en ? "Change federation" : "Cambiar de federación"}</button></div>}
       </div>}
 
       {parte === "marcas" && <ProximaCompeticion id={id} rpc={rpc} lang={lang} T={T} E={E} sfx={sfx} ultima={filas[0]} editarYa={editarCompe} onEditado={onEditado} onCambioDieta={onCambioDieta} />}
       {parte !== "importar" && !filas.length && <div style={{ ...E.caja, textAlign: "center" }}>
-        <div style={{ ...E.letra, marginBottom: 12 }}>{!laFed ? (en ? "Choose your federation to bring your results." : "Elige tu federación para traer tus marcas.") : laFed.lista ? (en ? "Import your Excel to see it here." : "Importa tu Excel para verlo aquí.") : (en ? "You’ll see it here when your federation is available." : "Lo verás aquí cuando tu federación esté disponible.")}</div>
-        <button onClick={() => { sfx && sfx("tap"); setParte("importar"); setEligiendo(!laFed?.lista); }} style={laFed && !laFed.lista ? E.hueco : E.boton}>{laFed?.lista ? (en ? "Import Excel" : "Importar Excel") : (en ? "See federations" : "Ver federaciones")}</button>
+        <div style={{ ...E.letra, marginBottom: 12 }}>{!laFed ? (en ? "Choose your federation to bring your results." : "Elige tu federación para traer tus marcas.") : laFed.lista ? (en ? "Import your Excel to see it here." : "Importa tu Excel para verlo aquí.") : abierta ? (en ? "Bring your official results to see them here." : "Trae tus marcas oficiales para verlas aquí.") : (en ? "You’ll see it here when your federation is available." : "Lo verás aquí cuando tu federación esté disponible.")}</div>
+        <button onClick={() => { sfx && sfx("tap"); setParte("importar"); setEligiendo(!laFed?.lista && !abierta); }} style={porNombre && !abierta ? E.hueco : E.boton}>{laFed?.lista ? (en ? "Import Excel" : "Importar Excel") : abierta ? (en ? "Search my results" : "Buscar mis marcas") : (en ? "See federations" : "Ver federaciones")}</button>
       </div>}
 
       {parte === "marcas" && filas.length > 0 && <>
