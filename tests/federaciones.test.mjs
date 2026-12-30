@@ -8,13 +8,13 @@ const ids = [...src.matchAll(/\{ id: "([^"]+)", pais/g)].map((m) => m[1]);
 const dibujadas = new Set([...des.matchAll(/\b([a-z]{2}): \[/g)].map((m) => m[1]).concat("gb", "ch"));
 
 test("ids únicos y con el formato que admite la base", () => {
-  assert.ok(ids.length >= 17); assert.equal(new Set(ids).size, ids.length);
+  assert.ok(ids.length >= 22); assert.equal(new Set(ids).size, ids.length);
   ids.forEach((i) => assert.match(i, /^[a-z]{2}(-[a-z]{2})?$/));
 });
 test("solo España importa historial", () => assert.equal(src.match(/lista: true/g).length, 1));
 test("cada logo existe", () => {
   [...src.matchAll(/w\("([^"]+)"\)/g)].forEach((m) => assert.ok(existsSync(new URL(`../public/haltero/${m[1]}.webp`, import.meta.url)), m[1]));
-  assert.ok(existsSync(new URL("../public/haltero/dk.svg", import.meta.url)));
+  for (const c of ["dk", "pl"]) assert.ok(existsSync(new URL(`../public/haltero/${c}.svg`, import.meta.url)), c);
 });
 test("hay bandera para cada país y cada idioma", () => {
   ids.forEach((i) => assert.ok(dibujadas.has(i.slice(0, 2)), i));
@@ -37,4 +37,15 @@ test("textos nuevos en los seis diccionarios", () => {
 test("los logos se deslizan como el selector de programación: centrados y sin flechas", () => {
   assert.match(src, /scrollSnapType: "x mandatory"/); assert.match(src, /scrollSnapAlign: "center"/);
   assert.doesNotMatch(src, /Previous|Anterior|flecha/);
+});
+test("marcas por nombre: solo si el servidor la abre, con confirmación antes de traer y sin teclear marcas", () => {
+  const h = lee("src/Halterofilia.jsx"), b = lee("src/BuscaMarcas.jsx"), app = lee("src/App.jsx");
+  assert.match(h, /abierta = porNombre && !!abiertas\?\.includes\(fed\)/); assert.match(h, /\{abierta && !eligiendo && <BuscaMarcas/);
+  assert.match(app, /rpc=\{sbPinRpc\} marcasFed=\{marcasFed\}/); assert.match(app, /\/haltero\/\$\{ruta\}/);
+  assert.ok(b.indexOf('hacer("importar", { id: ficha.id }') > 0); assert.match(b, /<Atras nivel=\{NIVEL_DETALLE\} cerrar=\{volver\}/);
+  assert.equal(b.match(/<input/g).length, 1);                     // el nombre, y nada más
+  assert.match(b, /not sponsored by it and is not a collaboration/);
+  const t = [...b.matchAll(/en \? "([A-Z][^"]+)"/g)].map((m) => m[1]).concat("Bring your official results to see them here.", "Search my results");
+  assert.ok(t.length > 18);
+  for (const l of ["de", "fr", "pt", "sv", "fi", "it"]) { const d = lee(`src/i18n/${l}.js`); t.forEach((x) => assert.ok(d.includes(`"${x}":`), `${l}: ${x}`)); }
 });

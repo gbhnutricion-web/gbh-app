@@ -1881,6 +1881,13 @@ const boGuardarConfig = async (pid, cambio = {}) => {
 // Railway) saca al paciente de su sesión, mira los interruptores (bo_activo, bo_ia_activo), el
 // permiso (bo_ia_ok) y la edad, y CLASIFICA la frase; la IA no redacta nada que vea el paciente.
 // Al servidor solo va la sesión (X-GBH-Sesion), nunca la clave de Supabase.
+// Marcas de halterofilia por nombre: gbh-server lee la web de la federación (src/BuscaMarcas.jsx).
+export const marcasFed = async (ruta, cuerpo) => {
+  const s = getSesion(); if(!s?.token) return { ok:false, motivo:"red" };
+  try{ const r = await fetch(`${GBH_SERVER_URL}/haltero/${ruta}`, { method:"POST", headers:{ "Content-Type":"application/json", "X-GBH-Sesion": s.token }, body: JSON.stringify(cuerpo) });
+       return r.ok ? await r.json() : { ok:false, motivo: r.status===429 ? "freno" : r.status===502 ? "web_caida" : "red" }; }
+  catch { return { ok:false, motivo:"red" }; }
+};
 export const boIA = {
   estado: async () => {
     const s = getSesion(); if(!s?.token) return { ia:false, motivo:"sin_sesion" };
@@ -11999,7 +12006,7 @@ export function GBHApp(){
         {tab==="progreso"&&progVista==="haltero"&&conHaltero&&(
           <React.Suspense fallback={null}>
             <Halterofilia key={profile.id} id={profile.id} datos={haltero&&haltero.id===profile.id?haltero.r:null} recargar={verHaltero} pesoHoy={weights.filter(w=>!w.isInitial).slice(-1)[0]?.weight||null}
-              lang={lang} T={T} sfx={sfx} rpc={sbPinRpc} editarCompe={compeEditar} onEditado={()=>setCompeEditar(false)} onCambioDieta={compeRehacer}/>
+              lang={lang} T={T} sfx={sfx} rpc={sbPinRpc} marcasFed={marcasFed} editarCompe={compeEditar} onEditado={()=>setCompeEditar(false)} onCambioDieta={compeRehacer}/>
           </React.Suspense>)}
         {tab==="progreso"&&progVista==="ranking"&&(()=>{
           // Las tablas son las mismas en las dos pestañas; solo cambia de quién son las filas.

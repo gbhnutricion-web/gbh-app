@@ -11,8 +11,9 @@ const FRANJAS = {
   it: ["v", ["#009246", "#fff", "#ce2b37"]], ie: ["v", ["#169b62", "#fff", "#ff883e"]], at: ["h", ["#ed2939", "#fff", "#ed2939"]],
   be: ["v", ["#111", "#fae042", "#ed2939"]], nl: ["h", ["#ae1c28", "#fff", "#21468b"]], lu: ["h", ["#ed2939", "#fff", "#00a1de"]],
   pt: ["v", ["#006600", "#ff0000"], [2, 3]],
+  pl: ["h", ["#fff", "#dc143c"]], hu: ["h", ["#ce2939", "#fff", "#477050"]], ar: ["h", ["#74acdf", "#fff", "#74acdf"]], tr: ["h", ["#e30a17"]],
 };
-const CRUZ = { se: ["#006aa7", "#fecc00"], fi: ["#fff", "#003580"], dk: ["#c8102e", "#fff"], no: ["#ba0c2f", "#00205b", "#fff"] };
+const CRUZ = { se: ["#006aa7", "#fecc00"], fi: ["#fff", "#003580"], dk: ["#c8102e", "#fff"], no: ["#ba0c2f", "#00205b", "#fff"], is: ["#02529c", "#dc1e35", "#fff"] };
 const IGUAL = { en: "gb", sv: "se" };
 
 export function Bandera({ code, w = 26 }) {
@@ -27,6 +28,8 @@ export function Bandera({ code, w = 26 }) {
       return <rect key={i} {...r} fill={f} />;
     });
     if (c === "pt") d.push(<circle key="e" cx="12" cy="10" r="4" fill="#ffcc00" />, <path key="s" d="M10 8h4v2.4a2 2 0 0 1-4 0z" fill="#d00" stroke="#fff" strokeWidth=".7" />);
+    if (c === "ar") d.push(<circle key="e" cx="15" cy="10" r="2.3" fill="#f6b40e" />);
+    if (c === "tr") d.push(<circle key="e" cx="11" cy="10" r="5" fill="#fff" />, <circle key="i" cx="12.3" cy="10" r="4" fill="#e30a17" />, <path key="s" d="M15.4 10l2.9-.9-1.8 2.4V8.5l1.8 2.4z" fill="#fff" />);
     if (c === "es") d.push(<rect key="e" x="7" y="7.6" width="3.4" height="4.8" rx="1" fill="#ad1519" />);
   } else if (CRUZ[c]) {
     const [fondo, cruz, borde] = CRUZ[c];

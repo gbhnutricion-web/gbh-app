@@ -22,6 +22,11 @@ export const FEDERACIONES = [
   { id: "se", pais: "Suecia", nombre: "Svenska Tyngdlyftningsförbundet", logo: w("se") },
   { id: "fi", pais: "Finlandia", nombre: "Suomen Painonnostoliitto", logo: w("fi") },
   { id: "no", pais: "Noruega", nombre: "Norges Vektløfterforbund", logo: w("no") },
+  { id: "is", pais: "Islandia", nombre: "Lyftingasamband Íslands", logo: w("is") },
+  { id: "pl", pais: "Polonia", nombre: "Polski Związek Podnoszenia Ciężarów", logo: "/haltero/pl.svg" },
+  { id: "hu", pais: "Hungría", nombre: "Magyar Súlyemelő Szövetség", logo: w("hu") },
+  { id: "tr", pais: "Turquía", nombre: "Türkiye Halter Federasyonu", logo: w("tr") },
+  { id: "ar", pais: "Argentina", nombre: "Federación Argentina de Pesas", logo: w("ar") },
   { id: "dk", pais: "Dinamarca", nombre: "Dansk Vægtløftning", logo: "/haltero/dk.svg", fondo: "#0a2e1a" },
 ];
 const pais = (f) => f.id.slice(0, 2);
