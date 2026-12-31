@@ -3,11 +3,12 @@
 // tras pintar. Única diferencia: _perfilActualId se escribe con setPerfilActualId(), porque una
 // importación es de solo lectura.
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { regional } from "./i18n/capa.js";
+import { cadena, regional } from "./i18n/capa.js";
 import { enCocina } from "./unidades.js";
 import { BannerSemanaNueva } from "./PlanArcade";
 import { BoMomento, PreguntaBo } from "./PreguntaBo";
 import RecetarioCambio from "./RecetarioCambio.jsx"; // pop-up de «Cambiar»: platos de las mismas kcal, por alimento
+import { contenidoPdf, pdfPropio, pedirPdf } from "./pdfIdioma";   // el PDF en el idioma y las unidades de quien lo abre
 import { artEn, compraEn, ingEn, insEn, nomEn, racionEn, tipoEn, tomaEn, diaEn } from "./recetasEn"; // en inglés se traduce solo al pintar; los datos, en español
 import { FRACCIONES_MENOS, FRAC_MENOS_DEFECTO, fraccionValida, previstoToma, realToma, sumaItems } from "./kcalDia";
 import { QueComiste } from "./QueComiste";
@@ -545,6 +546,9 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[profile?.id, tieneAcceso]);
   const plan=planes[idx];const planJ=plan?.plan_json;
+  // PDF en su idioma y sus unidades: se compone aquí y lo maqueta el servidor.
+  const [pdfListo,setPdfListo]=React.useState({clave:'',url:'',mal:false});
+  const pdfClave=`${plan?.semana}|${lang}`;
   // «Pregúntale a Bo» con IA: ir a una comida concreta (día y toma) y abrir Bo en su ficha con el
   // cambio ya preparado. Va aquí, detrás de planJ: el efecto lo lee en su lista de dependencias.
   const [boNav,setBoNav] = React.useState(null);               // {dia, toma, bo} | null
@@ -1372,6 +1376,20 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
     </>);
   }
 
+  const abrirPdf=async()=>{
+    if(!pdfPropio(plan)){window.open(plan.pdf_url,'_blank','noopener');return;}
+    setView('pdf');setPdfListo({clave:pdfClave,url:'',mal:false});
+    let v=null;
+    if(!ES_NATIVO){try{v=window.open('','_blank');}catch{/* sin ventana: queda el botón */}}
+    try{
+      const pesos=await sbReq('GET',`weight_logs?profile_id=eq.${profile.id}&select=log_date,weight_kg&order=log_date.asc`).catch(()=>[]);
+      const gasto=gastoEst?.total>0&&costeEnEuros()?`${lang==='en'?'Estimated cost':'Coste estimado'}: ~${eurES(gastoEst.total)} €`:'';
+      const c=await contenidoPdf({planJ,plan,perfil:profile,lang,pesos:Array.isArray(pesos)?pesos:[],compra:listaItems.length?listaItems:agregarListaCompra(planJ,modoDos?parejaPlanJ:null),fmtCant,gasto:gasto&&cadena(gasto)});
+      const url=await pedirPdf(GBH_SERVER_URL,getSesion(),c);
+      setPdfListo({clave:pdfClave,url,mal:false});
+      if(v)v.location.href=url;
+    }catch(e){console.error('pdf',e);try{v&&v.close();}catch{/* */}setPdfListo({clave:pdfClave,url:'',mal:true});}
+  };
   if(!planes.length) return(
     <div style={{paddingBottom:16}}>
       {generando&&<OverlayGenerando lang={lang}/>}{dialogoRenovar}{avisoPeso&&<AvisoPeso bo={bo} aviso={avisoPeso.datos} lang={lang} onRespuesta={responderPeso}/>}
@@ -1547,7 +1565,7 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
             así que la vista duplicada sobra. Entrada DIRECTA al PDF (sin
             pantalla intermedia con botón de descarga); si el PDF aún no
             existe, cae a la vista 'pdf' que muestra el aviso de no disponible. */}
-        <button onClick={()=>{if(plan.pdf_url){window.open(plan.pdf_url,'_blank','noopener');}else{setView('pdf');}}} style={{background:alpha(T.au1,0.10),border:`2px solid ${alpha(T.au1,0.3)}`,borderRadius:20,padding:'20px 20px',textAlign:'left',cursor:'pointer',display:'flex',alignItems:'center',gap:16,boxShadow:'0 4px 0 rgba(0,0,0,0.3)'}}>
+        <button onClick={abrirPdf} style={{background:alpha(T.au1,0.10),border:`2px solid ${alpha(T.au1,0.3)}`,borderRadius:20,padding:'20px 20px',textAlign:'left',cursor:'pointer',display:'flex',alignItems:'center',gap:16,boxShadow:'0 4px 0 rgba(0,0,0,0.3)'}}>
           <div style={{fontSize:40,flexShrink:0}}>📅</div>
           <div style={{flex:1}}><div style={{fontWeight:900,fontSize:16,color:T.t1,marginBottom:4,fontFamily:"'Nunito',sans-serif"}}>{lang==='en'?'Plan & Recipes':'Plan y recetas'}</div><div style={{fontSize:12,color:T.t2,fontFamily:"'DM Sans',sans-serif",lineHeight:1.5}}>{lang==='en'?'Your week at a glance, recipes and progress (PDF)':'Tu semana de un vistazo, recetas y tu progreso (PDF)'}</div></div>
           <div style={{color:T.au1,fontSize:20,flexShrink:0}}>›</div>
@@ -1604,18 +1622,20 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
   );
   // (jul-2026) Vista 'plan' retirada: la tarjeta unificada abre el PDF, que ya
   // incluye la tabla 'Tu Semana de un Vistazo' generada por la automatización.
+  const pdfUrl=pdfPropio(plan)?(pdfListo.clave===pdfClave?pdfListo.url:''):plan.pdf_url;
   if(view==='pdf') return(
     <div style={{padding:'0 0 16px'}}>
       <WeekNav/><BtnVolver onClick={()=>setView(null)}/><Atras nivel={NIVEL_VISTA} cerrar={()=>setView(null)}/>
       <div style={{padding:'8px 16px'}}>
-        {plan.pdf_url
-          ?<a href={plan.pdf_url} target='_blank' rel='noreferrer' download={`GBH_Recetas_S${plan.semana}.pdf`} style={{display:'flex',alignItems:'center',justifyContent:'center',gap:10,background:'linear-gradient(135deg,'+T.au1+','+T.au2+')',color:'#000',fontWeight:900,fontSize:15,borderRadius:18,padding:'16px 24px',textDecoration:'none',boxShadow:'0 5px 0 '+T.au3,marginTop:16}}>
+        {pdfUrl
+          ?<a href={pdfUrl} target='_blank' rel='noreferrer' download={`GBH_Recetas_S${plan.semana}.pdf`} style={{display:'flex',alignItems:'center',justifyContent:'center',gap:10,background:'linear-gradient(135deg,'+T.au1+','+T.au2+')',color:'#000',fontWeight:900,fontSize:15,borderRadius:18,padding:'16px 24px',textDecoration:'none',boxShadow:'0 5px 0 '+T.au3,marginTop:16}}>
             <span style={{fontSize:20}}>📥</span>{lang==='en'?'Download PDF':'Descargar PDF'}
           </a>
           :<div style={{textAlign:'center',padding:'24px 0'}}>
-            <div style={{fontSize:44,marginBottom:12}}>📭</div>
-            <div style={{fontWeight:900,fontSize:15,color:T.t1,marginBottom:8}}>{lang==='en'?'PDF not available yet':'PDF no disponible aún'}</div>
-            <div style={{fontSize:13,color:T.t2,fontFamily:"'DM Sans',sans-serif",lineHeight:1.7}}>{lang==='en'?'Your nutritionist will share it soon.':'Tu nutricionista te lo enviará pronto.'}</div>
+            <div style={{fontSize:44,marginBottom:12}}>{pdfListo.mal?'📭':'📄'}</div>
+            <div style={{fontWeight:900,fontSize:15,color:T.t1,marginBottom:8}}>{pdfListo.mal?(lang==='en'?'The PDF could not be prepared':'No se ha podido preparar el PDF'):(lang==='en'?'Preparing your PDF…':'Preparando tu PDF…')}</div>
+            <div style={{fontSize:13,color:T.t2,fontFamily:"'DM Sans',sans-serif",lineHeight:1.7}}>{pdfListo.mal?(lang==='en'?'Check your connection and try again.':'Comprueba tu conexión y vuelve a intentarlo.'):(lang==='en'?'In your language and your units. It takes a few seconds.':'En tu idioma y con tus unidades. Tarda unos segundos.')}</div>
+            {pdfListo.mal&&<button onClick={abrirPdf} style={{marginTop:14,background:T.au1,color:'#000',fontWeight:900,fontSize:14,border:'none',borderRadius:14,padding:'12px 22px',cursor:'pointer'}}>{lang==='en'?'Try again':'Reintentar'}</button>}
           </div>
         }
       </div>

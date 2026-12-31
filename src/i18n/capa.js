@@ -117,7 +117,7 @@ export const activar = (cod, d, e) => {
 // ── Cadenas ──────────────────────────────────────────────────────────────────
 const numeros = (s) => (/\d[.,]\d|€\d/.test(s) ? s
   .replace(/(^|[^\w.,:/])([1-9]\d{0,2}(?:,\d{3})+)(\.\d+)?(?![\w/]|[.,]\d)/g, (_, x, a, b) => x + a.replace(/,/g, AJUSTES[idiomaApp0].miles) + (b ? "," + b.slice(1) : ""))
-  .replace(/(^|[^\w.,:/])(\d+)\.(\d{1,2})(?![\d/]|\.\d)/g, "$1$2,$3")
+  .replace(/(^|[^\w.,:/])(\d+)\.(\d{1,2})(?![\d/]|\.\d)(\.?)/g, (t, x, a, b, p) => (p && +a > 0 && +a < 32 && +b > 0 && +b < 13 ? t : x + a + "," + b + p))   // \xc2\xab30.12.\xc2\xbb es una fecha
   .replace(/€\s?(\d[\d.,]*\d|\d)/g, "$1\u00a0€") : s);
 const exacta = (s) => (Object.prototype.hasOwnProperty.call(dic, s) ? dic[s] : undefined);
 const patron = (s) => {
@@ -181,7 +181,7 @@ export const hijos = (l) => {
   }
   if (!Array.isArray(l)) return suelto(l);
   const nText = l.reduce((a, h) => a + (typeof h === "string" && /[A-Za-z]/.test(h) ? 1 : 0), 0);
-  if (!nText) return l.some((h) => typeof h === "number" && !Number.isInteger(h)) ? l.map(suelto) : l;
+  if (!nText) return l.some((h) => (typeof h === "number" ? !Number.isInteger(h) : typeof h === "string" && /\d[.,]\d/.test(h))) ? l.map(suelto) : l;
   if (l.length === 1) return [suelto(l[0])];
   let s = "", nEl = 0;
   l.forEach((h, i) => { if (vacio(h)) return; if (esTexto(h)) s += h; else { s += String.fromCharCode(MARCA + i); nEl++; } });

@@ -1,7 +1,7 @@
 // Sueco de recetas y lista de la compra: las mismas tablas que recetasEn.js, desde el español.
 // Los nombres, ingredientes y preparaciones vienen de la base (recipes_i18n e ingredientes_i18n, lang='sv').
 export default {
-  LS: "gbh:i18n:sv:v1", p_lang: "sv", comas: true,
+  LS: "gbh:i18n:sv:v2", p_lang: "sv", comas: true,
   cena: (a, b) => `Middag: ${a} · På jobbet: ${b}`,
   TIPOS: { Carne: "Kött", Pescado: "Fisk", Vegetariana: "Vegetariskt", Vegana: "Veganskt", Postre: "Efterrätt", Ensalada: "Sallad", "Sopa/Crema": "Soppa", Directo: "Utan recept" },
   TOMAS: { Desayuno: "Frukost", Almuerzo: "Förmiddagsmellis", Comida: "Lunch", Merienda: "Eftermiddagsmellis", Cena: "Middag" },

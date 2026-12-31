@@ -1,7 +1,7 @@
 // Alemán de recetas y lista de la compra: las mismas tablas que recetasEn.js, desde el español.
 // Los nombres, ingredientes y preparaciones vienen de la base (recipes_i18n e ingredientes_i18n, lang='de').
 export default {
-  LS: "gbh:i18n:de:v1", p_lang: "de", comas: true,
+  LS: "gbh:i18n:de:v2", p_lang: "de", comas: true,
   cena: (a, b) => `Abendessen: ${a} · Bei der Schicht: ${b}`,
   TIPOS: { Carne: "Fleisch", Pescado: "Fisch", Vegetariana: "Vegetarisch", Vegana: "Vegan", Postre: "Dessert", Ensalada: "Salat", "Sopa/Crema": "Suppe", Directo: "Ohne Rezept" },
   TOMAS: { Desayuno: "Frühstück", Almuerzo: "Vormittagssnack", Comida: "Mittagessen", Merienda: "Nachmittagssnack", Cena: "Abendessen" },

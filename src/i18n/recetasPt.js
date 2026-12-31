@@ -1,7 +1,7 @@
 // Portugués (de Portugal) de recetas y lista de la compra: las mismas tablas que recetasEn.js, desde el español.
 // Los nombres, ingredientes y preparaciones vienen de la base (recipes_i18n e ingredientes_i18n, lang='pt').
 export default {
-  LS: "gbh:i18n:pt:v1", p_lang: "pt", comas: true,
+  LS: "gbh:i18n:pt:v2", p_lang: "pt", comas: true,
   cena: (a, b) => `Jantar: ${a} · No trabalho: ${b}`,
   TIPOS: { Carne: "Carne", Pescado: "Peixe", Vegetariana: "Vegetariana", Vegana: "Vegana", Postre: "Sobremesa", Ensalada: "Salada", "Sopa/Crema": "Sopa", Directo: "Sem receita" },
   TOMAS: { Desayuno: "Pequeno-almoço", Almuerzo: "Lanche da manhã", Comida: "Almoço", Merienda: "Lanche da tarde", Cena: "Jantar" },

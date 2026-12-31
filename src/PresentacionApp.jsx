@@ -4,6 +4,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import { FICHAS } from "./SelectorPrograma.jsx";
 import { cap } from "./MuestraGimnasio.jsx";
+import { idiomaApp } from "./i18n/capa.js";
+import { esAmericano } from "./unidades.js";
+
+// Las hojas del PDF, en el idioma y las unidades de quien mira.
+const hojaPdf = () => { const l = idiomaApp(); return esAmericano() ? ({ en: "us", es: "esus" }[l] || l) : l; };
 
 const CSS = `
 .gy .pa{margin:0}
@@ -104,9 +109,9 @@ export function Presentacion({ en }) {
 
       <section>
         <h2>{t("Y tu plan en PDF, para la nevera", "And your plan as a PDF, for the fridge")}</h2>
-        <p>{t("La semana de un vistazo, las recetas y la compra. Lo guardas, lo imprimes o lo mandas a casa.", "The week at a glance, the recipes and the shopping list. For now the PDF comes in Spanish; the app is in your language.")}</p>
+        <p>{t("La semana de un vistazo, las recetas y la compra, en tu idioma y en tus unidades. Lo guardas, lo imprimes o lo mandas a casa.", "The week at a glance, the recipes and the shopping list, in your language and your units. Save it, print it or send it home.")}</p>
         <Sube className="hojas">{[["Tu semana de un vistazo", "Your week at a glance"], ["Las recetas", "The recipes"], ["La compra", "The shopping"]].map((r, i) => (
-          <figure key={r[1]}><img src={`https://gbhnutricion.es/cap/pdf/${i + 1}.webp`} loading="lazy" alt="" /><figcaption>{t(...r)}</figcaption></figure>))}</Sube>
+          <figure key={r[1]}><img src={`https://gbhnutricion.es/cap/pdf/${hojaPdf()}/${i + 1}.webp`} loading="lazy" alt="" /><figcaption>{t(...r)}</figcaption></figure>))}</Sube>
       </section>
 
       <section>

@@ -91,7 +91,7 @@ const TEMAS = [
       { t: "EFSA Panel on Dietetic Products, Nutrition and Allergies (NDA). Scientific Opinion on the substantiation of health claims related to caffeine and increased alertness and attention. EFSA Journal. 2011;9(4):2054.", u: "https://doi.org/10.2903/j.efsa.2011.2054" },
       { t: "Guest NS, VanDusseldorp TA, Nelson MT, et al. International society of sports nutrition position stand: caffeine and exercise performance. J Int Soc Sports Nutr. 2021;18(1):1.", u: "https://doi.org/10.1186/s12970-020-00383-4" },
       { t: "Gardiner C, Weakley J, Burke LM, et al. The effect of caffeine on subsequent sleep: a systematic review and meta-analysis. Sleep Med Rev. 2023;69:101764.", u: "https://doi.org/10.1016/j.smrv.2023.101764" },
-      { t: "GBH Nutrición. Modelo de cafeína de la App (septiembre 2026).", u: "https://drive.google.com/file/d/1HKGHkNCe0TPLPmbRVf4MpLGDOWIl4Lk2/view" },
+      { t: "GBH Nutrición. Modelo de cafeína de la App (septiembre 2026).", en: "GBH Nutrition. Caffeine model used in the app (September 2026, in Spanish).", u: "https://drive.google.com/file/d/1HKGHkNCe0TPLPmbRVf4MpLGDOWIl4Lk2/view" },
     ],
   },
   {
@@ -103,7 +103,7 @@ const TEMAS = [
     },
     refs: [
       { t: "Kreider RB, Kalman DS, Antonio J, et al. International Society of Sports Nutrition position stand: safety and efficacy of creatine supplementation in exercise, sport, and medicine. J Int Soc Sports Nutr. 2017;14:18.", u: "https://doi.org/10.1186/s12970-017-0173-z" },
-      { t: "GBH Nutrición. Modelo de creatina de la App (octubre 2026).", u: "https://drive.google.com/file/d/1xmxgmpeWBA_EYMgbDO9l1LpgeeD4CJpP/view" },
+      { t: "GBH Nutrición. Modelo de creatina de la App (octubre 2026).", en: "GBH Nutrition. Creatine model used in the app (October 2026, in Spanish).", u: "https://drive.google.com/file/d/1xmxgmpeWBA_EYMgbDO9l1LpgeeD4CJpP/view" },
     ],
   },
 ];
@@ -155,10 +155,10 @@ export function FuentesCientificas({ tema, lang = "es", T, onClose }) {
               <div style={{ fontSize: 15, fontWeight: 900, color: c.au1 || "#f5c542", fontFamily: "'Nunito',sans-serif", marginBottom: 6 }}>{s.icono} {s.titulo[lang] || s.titulo.es}</div>
               <div style={{ fontSize: 12.5, color: c.t2 || "#cfd8cf", lineHeight: 1.55, fontFamily: "'DM Sans',sans-serif", marginBottom: 8 }}>{s.que[lang] || s.que.es}</div>
               {s.refs.map((r, i) => (
-                <a key={i} href={r.u} target="_blank" rel="noopener noreferrer" aria-label={`${L.abrir}: ${r.t}`}
+                <a key={i} href={r.u} target="_blank" rel="noopener noreferrer" aria-label={`${L.abrir}: ${lang === "en" && r.en ? r.en : r.t}`}
                   style={{ display: "block", textDecoration: "none", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.10)",
                     borderRadius: 12, padding: "9px 11px", marginBottom: 6 }}>
-                  <span style={{ display: "block", fontSize: 11.5, color: c.t1 || "#fff", lineHeight: 1.5, fontFamily: "'DM Sans',sans-serif" }}>{r.t}</span>
+                  <span style={{ display: "block", fontSize: 11.5, color: c.t1 || "#fff", lineHeight: 1.5, fontFamily: "'DM Sans',sans-serif" }}>{lang === "en" && r.en ? r.en : r.t}</span>
                   <span style={{ display: "block", fontSize: 11, color: c.g2 || "#4dc97a", marginTop: 3, fontFamily: "'DM Sans',sans-serif", wordBreak: "break-all" }}>🔗 {r.u.replace(/^https:\/\//, "")}</span>
                 </a>
               ))}

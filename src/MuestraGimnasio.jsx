@@ -11,7 +11,7 @@ export const enMuestra = () => { try { return /^\/[gp]\/gbh-example\/?$/i.test(w
 export const precioMuestra = (moneda) => { const base = moneda === "MXN" ? 250 : 15; try { const n = Math.round(Number(new URLSearchParams(window.location.search).get("precio"))); return n >= 1 && n <= 9999 ? n : base; } catch { return base; } };
 
 export const idi = (en) => encima() || (enMx() ? "mx" : en ? "en" : "es");
-export const conCap = (en) => { const l = idi(en); return ["es", "mx", "en", "de", "fr", "pt"].includes(l) ? l : "en"; };
+export const conCap = (en) => { const l = idi(en); return ["es", "mx", "en", "de", "fr", "pt", "it", "sv", "fi"].includes(l) ? l : "en"; };
 export const cap = (en, n) => `https://gbhnutricion.es/cap/${conCap(en)}/${n}.webp`;
 
 const CSS = `

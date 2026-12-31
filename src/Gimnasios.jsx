@@ -105,6 +105,10 @@ export default function Gimnasios({ verificar, guardar }) {
     try { return (new URLSearchParams(window.location.search).get("c") || "").slice(0, 16).toUpperCase(); } catch { return ""; }
   });
   const [conCodigo] = useState(() => !!txt.trim());
+  // Vienen del correo: `pago=ok` al volver de pagar las plazas; `probar=1` entra en la app sin parar aquí.
+  const [[pagado, probar]] = useState(() => {
+    try { const q = new URLSearchParams(window.location.search); return [q.get("pago") === "ok", q.get("probar") === "1"]; } catch { return [false, false]; }
+  });
   const [estado, setEstado] = useState({ t: "inicio" });   // inicio · mirando · mal · bien
   const [opcion, setOpcion] = useState("plazas");   // plazas (vende a tu precio) · comision
   const [socios, setSocios] = useState(20);
@@ -123,7 +127,7 @@ export default function Gimnasios({ verificar, guardar }) {
     if (!codigo) { setEstado({ t: "mal", m: { motivo: "no_existe" } }); return; }
     setEstado({ t: "mirando" });
     const r = await verificar(codigo);
-    if (r && r.ok) { guardar(guardarPendiente(codigo)); setEstado({ t: "bien", gimnasio: r.gimnasio, correo: r.correo }); }
+    if (r && r.ok) { guardar(guardarPendiente(codigo)); if (probar && !pagado) { window.location.replace("/?alta=1"); return; } setEstado({ t: "bien", gimnasio: r.gimnasio, correo: r.correo }); }
     else setEstado({ t: "mal", m: r });
   };
   useEffect(() => { if (txt.trim()) mirar(txt); }, []);   // viene del enlace del correo
@@ -139,8 +143,9 @@ export default function Gimnasios({ verificar, guardar }) {
         <div className="caja">
           {estado.t === "bien" ? (
             <div role="status">
-              <b style={{ fontSize: 20 }}>{estado.gimnasio}{t(", tu cuenta gratis está lista", ", your free account is ready")}</b>
-              <button className="btn gr" style={{ marginTop: 14 }} onClick={() => { window.location.href = "/?alta=1"; }}>{t("Empezar", "Get started")}</button>
+              <b style={{ fontSize: 20 }}>{estado.gimnasio}{pagado ? t(": pago recibido", ": payment received") : t(", tu cuenta gratis está lista", ", your free account is ready")}</b>
+              {pagado && <p style={{ margin: "8px 0 0" }}>{t("Falta un paso: crea tu cuenta con este correo, conecta tu banco y pon tu precio.", "One step left: create your account with this email, connect your bank and set your price.")}</p>}
+              <button className="btn gr" style={{ marginTop: 14 }} onClick={() => { window.location.href = "/?alta=1"; }}>{pagado ? t("Crear mi cuenta", "Create my account") : t("Empezar", "Get started")}</button>
               <p className="nota">{t("Usa este correo:", "Use this email:")} <b>{estado.correo}</b>. {t("Con otro no se activa. Sin tarjeta.", "It won’t activate with any other. No card needed.")}</p>
               <button className="enl" onClick={() => { window.location.href = "/"; }}>{t("Ya tengo cuenta", "I already have an account")}</button>
             </div>
