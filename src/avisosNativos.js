@@ -9,7 +9,7 @@
 //    alarma exacta, schedule() abre en Android 12+ la pantalla «Alarmas y recordatorios».
 //    El permiso se quita del manifiesto en scripts/prep-native.mjs (§4.3).
 import { Capacitor } from '@capacitor/core';
-import { cadena } from './i18n/capa.js';
+import { cadena, idiomaApp } from './i18n/capa.js';
 import { LocalNotifications } from '@capacitor/local-notifications';
 
 export const ICONO_ANDROID = 'ic_stat_gbh';   // res/drawable del proyecto nativo (prep-native.mjs)
@@ -19,11 +19,15 @@ export const COLOR_ANDROID = '#4DC97A';       // T.g2
 // channelId que no existe haría que NO sonaran (definitions.d.ts del complemento).
 export const CANAL_ANDROID = { id: 'gbh-avisos', name: 'Avisos de GBH', description: 'Comidas, tomas, pesaje y racha', importance: 4, vibration: true };
 let canalListo = null;   // null = sin intentar · true · false
+// El nombre y la descripción del canal se leen en los ajustes de Android: van en el idioma de la
+// app. Volver a crear el canal con el mismo id solo le cambia esos dos textos.
+const textoCanal = () => (['es', 'mx'].includes(idiomaApp()) ? {}
+  : { name: cadena('GBH reminders'), description: cadena('Meals, supplements, weigh-in and streak') });
 async function asegurarCanal() {
   if (canalListo !== null) return canalListo;
   try {
     if (Capacitor.getPlatform() !== 'android') { canalListo = false; return false; }
-    await LocalNotifications.createChannel(CANAL_ANDROID);
+    await LocalNotifications.createChannel({ ...CANAL_ANDROID, ...textoCanal() });
     canalListo = true;
   } catch { canalListo = false; }
   return canalListo;

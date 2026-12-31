@@ -3569,5 +3569,7 @@ export default {
 "One step left: create your account with this email, connect your bank and set your price.": "Yksi vaihe jäljellä: luo tili tällä sähköpostilla, yhdistä pankkisi ja aseta hintasi.",
 "GBH Nutrition. Caffeine model used in the app (September 2026, in Spanish).": "GBH Nutrition. Sovelluksen kofeiinimalli (syyskuu 2026, espanjaksi).",
 "GBH Nutrition. Creatine model used in the app (October 2026, in Spanish).": "GBH Nutrition. Sovelluksen kreatiinimalli (lokakuu 2026, espanjaksi).",
+"GBH reminders": "GBH-muistutukset",
+"Meals, supplements, weigh-in and streak": "Ateriat, lisäravinteet, punnitus ja putki",
 "Create my account": "Luo tilini",
 };

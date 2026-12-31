@@ -190,3 +190,13 @@ export const CASOS = [
 ];
 
 for (const c of CASOS) test(`avisos · ${c.que}`, c.prueba);
+
+test('la hora y el suplemento se leen a la manera de cada sitio sin cambiar cuándo suena ni la clave', () => {
+  const supl = [{ nombre: 'Metformina', tipo: 'Medicación', hora: '15:00' }, { nombre: 'Creatina', tipo: 'Suplemento', hora: '16:00' }];
+  const base = { ahora: F(28), lang: 'en', supl, prefs: { registro: false, pesaje: false, semana: false } };
+  const a = planificarAvisos(base);
+  const b = planificarAvisos({ ...base, verHora: (h) => `<${h}>`, verSupl: (n) => n.toUpperCase() });
+  igual(b.map((x) => [x.id, hhmm(x)]), a.map((x) => [x.id, hhmm(x)]));
+  ok(a.some((x) => x.titulo.includes('Creatina · 16:00')), 'sin funciones, como siempre');
+  ok(b.some((x) => x.titulo.includes('CREATINA · <16:00>')) && b.some((x) => x.titulo.includes('<15:00> dose')), 'con ellas, lo que digan');
+});

@@ -18,7 +18,7 @@
 // y llegan por la función t(). Pendiente de FASE 2 (PEND-2026-279, pregunta 2): la casilla
 // «anticonceptivo hormonal» en el alta o el perfil; hasta entonces se leen de la medicación.
 import { enCocina, uPeso, verPeso } from "./unidades.js";
-import { cadena, diaCorto } from "./i18n/capa.js";
+import { cadena, diaCorto, verHora } from "./i18n/capa.js";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { EnlaceFuentes } from "./FuentesCientificas";   // fuentes con enlace (Apple 1.4.1, 7-nov-2026)
 import { Atras } from "./atras.js";
@@ -48,6 +48,7 @@ function guardarHabitos(id, h) {
 }
 
 const hm = (h) => { h = ((h % 24) + 24) % 24; let H = Math.floor(h + 1e-9), m = Math.round((h - H) * 60); if (m === 60) { H = (H + 1) % 24; m = 0; } return H + ":" + (m < 10 ? "0" : "") + m; };
+const hmV = (h) => verHora(hm(h));   // la que se lee: en Estados Unidos, «3:00 PM»
 const dur = (h) => { let H = Math.floor(h + 1e-9), m = Math.round((h - H) * 60); if (m === 60) { H++; m = 0; } return H ? H + " h" + (m ? " " + (m < 10 ? "0" : "") + m + " min" : "") : m + " min"; };
 const durTxt = (h) => (h < 0.05 ? "0 min" : dur(h));
 const aHoras = (s) => { const p = (s || "0:0").split(":"); return (+p[0] || 0) + (+p[1] || 0) / 60; };
@@ -140,7 +141,7 @@ export function Cafeina({ profile, weights, medicacion, lang = "es", t, T, sfx, 
     const pasoY = ymax > 12 ? 4 : ymax > 6 ? 2 : 1;
     for (let v = 0; v <= ymax; v += pasoY) { c.beginPath(); c.moveTo(m.i, Y(v)); c.lineTo(w - m.d, Y(v)); c.stroke(); c.textAlign = "right"; c.fillText(v, m.i - 5, Y(v) + 3); }
     c.textAlign = "center"; const pasoX = (hasta - desde) > 14 ? 3 : 2;
-    for (let tt = Math.ceil(desde / pasoX) * pasoX; tt <= hasta; tt += pasoX) c.fillText(hm(tt), X(tt), h - 6);
+    for (let tt = Math.ceil(desde / pasoX) * pasoX; tt <= hasta; tt += pasoX) c.fillText(hmV(tt).replace(":00 ", " "), X(tt), h - 6);
     c.fillStyle = "rgba(224,185,75,.16)"; c.beginPath();
     band.forEach((b, i) => { if (i) c.lineTo(X(b.t), Y(b.p90)); else c.moveTo(X(b.t), Y(b.p90)); });
     for (let i = band.length - 1; i >= 0; i--) c.lineTo(X(band[i].t), Y(band[i].p10)); c.closePath(); c.fill();
@@ -379,13 +380,13 @@ export function Cafeina({ profile, weights, medicacion, lang = "es", t, T, sfx, 
     const s = res.sueno;
     let sueno = null;
     if (s) {
-      if (s.ok) sueno = <div className="caf-sueno ok">{t("cafSuenoOk", { h: hm(s.dormir), c: nf(s.c, 1) })}</div>;
+      if (s.ok) sueno = <div className="caf-sueno ok">{t("cafSuenoOk", { h: hmV(s.dormir), c: nf(s.c, 1) })}</div>;
       else if (varias) {
         const sinUltima = concentracion(s.dormir, res.tomas.slice(0, -1), res.pk);
-        sueno = <div className="caf-sueno mal">{t("cafSuenoMal", { h: hm(s.dormir), c: nf(s.c, 1) })}
-          <small>{rico(t("cafSuenoUltima", { h: hm(res.tomas[res.tomas.length - 1].t), c: nf(sinUltima, 1) }) + t(sinUltima <= s.umbral ? "cafSuenoQuitala" : "cafSuenoAunAsi"))}</small></div>;
-      } else sueno = <div className="caf-sueno mal">{t("cafSuenoMal", { h: hm(s.dormir), c: nf(s.c, 1) })}
-          <small>{rico((s.horaLimite >= 6 ? t("cafSuenoLimite", { h: hm(s.horaLimite) }) : t("cafSuenoLimite6")) + (s.mgMax >= 20 ? t("cafSuenoMax", { mg: s.mgMax }) : t("cafSuenoSin")))}</small></div>;
+        sueno = <div className="caf-sueno mal">{t("cafSuenoMal", { h: hmV(s.dormir), c: nf(s.c, 1) })}
+          <small>{rico(t("cafSuenoUltima", { h: hmV(res.tomas[res.tomas.length - 1].t), c: nf(sinUltima, 1) }) + t(sinUltima <= s.umbral ? "cafSuenoQuitala" : "cafSuenoAunAsi"))}</small></div>;
+      } else sueno = <div className="caf-sueno mal">{t("cafSuenoMal", { h: hmV(s.dormir), c: nf(s.c, 1) })}
+          <small>{rico((s.horaLimite >= 6 ? t("cafSuenoLimite", { h: hmV(s.horaLimite) }) : t("cafSuenoLimite6")) + (s.mgMax >= 20 ? t("cafSuenoMax", { mg: s.mgMax }) : t("cafSuenoSin")))}</small></div>;
     }
     const e = equivPartes(res.mg);
     const U = res.umbrales, u = U[res.objetivo], cc = concentracion(scrubT, res.tomas, res.pk), z = zona(cc), top = U.nervios * 1.15;
@@ -422,17 +423,17 @@ export function Cafeina({ profile, weights, medicacion, lang = "es", t, T, sfx, 
       <div className="caf-pasos">
         {varias
           ? res.tomas.map((dd, i) => (
-            <div key={i}>⏰ <span><b>{hm(dd.t)} · {dd.mg} mg</b> <small>· {i === 0 ? t("cafMinAntes", { n: Math.round((res.inicio - dd.t) * 60) }) : dd.t < res.inicio ? t("cafAntesEmpezar") : t("cafDuranteToma")}
+            <div key={i}>⏰ <span><b>{hmV(dd.t)} · {dd.mg} mg</b> <small>· {i === 0 ? t("cafMinAntes", { n: Math.round((res.inicio - dd.t) * 60) }) : dd.t < res.inicio ? t("cafAntesEmpezar") : t("cafDuranteToma")}
               {equivPlano(dd.mg) ? " · " + equivPlano(dd.mg) : ""}</small></span></div>))
-          : <div>⏰ <span>{rico(t("cafTomala", { h: hm(res.tToma) }))} <small>· {t("cafMinAntes", { n: Math.round(res.antelacion * 60) })}</small></span></div>}
-        {tr ? <div>✨ <span>{rico(t("cafEfecto", { a: hm(tr.desde), b: hm(tr.hasta) }))} <small>· {dur(tr.hasta - tr.desde)}</small></span></div>
+          : <div>⏰ <span>{rico(t("cafTomala", { h: hmV(res.tToma) }))} <small>· {t("cafMinAntes", { n: Math.round(res.antelacion * 60) })}</small></span></div>}
+        {tr ? <div>✨ <span>{rico(t("cafEfecto", { a: hmV(tr.desde), b: hmV(tr.hasta) }))} <small>· {dur(tr.hasta - tr.desde)}</small></span></div>
             : <div>✨ <span>{t("cafSinEfecto")}</span></div>}
-        <div>{cubreTodo ? "🎯" : "⚠️"} <span>{cubreTodo ? t("cafCubreTodo", { obj: objTxt, a: hm(res.inicio), b: hm(res.inicio + res.duracion) }) : t("cafCubrePct", { pct: Math.round(res.cubre * 100), obj: objTxt })}</span></div>
+        <div>{cubreTodo ? "🎯" : "⚠️"} <span>{cubreTodo ? t("cafCubreTodo", { obj: objTxt, a: hmV(res.inicio), b: hmV(res.inicio + res.duracion) }) : t("cafCubrePct", { pct: Math.round(res.cubre * 100), obj: objTxt })}</span></div>
       </div>
       <canvas className="caf-graf" ref={graf} aria-label={t("cafGrafAria")} role="img" />
       <input className="caf-scrub" type="range" min="0" max="1000" aria-label={t("cafScrubAria")}
         value={Math.round((scrubT - calc.desde) / (calc.hasta - calc.desde) * 1000)} onChange={(ev) => setScrub(+ev.target.value)} />
-      <div className="caf-lectura">{rico(t("cafLectura", { h: hm(scrubT), c: nf(cc, 1) }))}
+      <div className="caf-lectura">{rico(t("cafLectura", { h: hmV(scrubT), c: nf(cc, 1) }))}
         <span className="caf-zona" style={{ background: z.col, color: z.id === "nada" ? "#fff" : "#08140c" }}>{t(z.k)}</span></div>
       <div className="caf-termo">
         {ZONAS.map((zz, i) => <i key={zz.id} style={{ width: ((cortes[i + 1] - cortes[i]) / top * 100) + "%", background: zz.col }} />)}
@@ -450,7 +451,7 @@ export function Cafeina({ profile, weights, medicacion, lang = "es", t, T, sfx, 
     if (calc.tipo === "servido") return <>{t("cafPildServido")}</>;
     const varias = res.tomas.length > 1, tr = res.tramo;
     return <>☕ <b data-caf="mg">{(varias ? t("cafPildTomas", { n: res.tomas.length }) : "") + res.mg + " mg"}</b>
-      <span>{(res.probada ? t("cafPildProbando") : "") + t(varias ? "cafPildLa1" : "cafPildA")}<span data-caf="hora">{hm(res.tToma)}</span>{tr ? t("cafPildHasta", { h: hm(tr.hasta) }) : ""}</span></>;
+      <span>{(res.probada ? t("cafPildProbando") : "") + t(varias ? "cafPildLa1" : "cafPildA")}<span data-caf="hora">{hmV(res.tToma)}</span>{tr ? t("cafPildHasta", { h: hmV(tr.hasta) }) : ""}</span></>;
   };
 
   return (

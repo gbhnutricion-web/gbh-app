@@ -139,6 +139,7 @@ export function planificarAvisos(e = {}) {
   const ahora = e.ahora instanceof Date ? e.ahora : new Date();
   const t = TX[e.lang === 'en' ? 'en' : 'es'];
   const prefs = { ...PREFS_POR_DEFECTO, ...(e.prefs || {}) };
+  const verH = e.verHora || ((h) => h);   // cómo se LEEN la hora y el suplemento (en EE. UU., «3:00 PM»)
   const horas = horarioDeTurno(e.horario);
   const H = Math.max(1, Math.min(7, e.horizonteDias || HORIZONTE_DIAS));
   const out = [];
@@ -184,7 +185,7 @@ export function planificarAvisos(e = {}) {
       if (hoy && e.suplHechosHoy && e.suplHechosHoy[nombre]) continue;
       const med = /^medicaci[oó]n$/i.test(String((it && it.tipo) || '').trim());   // en la pantalla de bloqueo, sin nombre (§3.7)
       poner({ tipo: 'tomas', fecha, clave: nombre, at: enFecha(dia, h),
-              titulo: med ? t.medTit(h) : t.suplTit(nombre, h), cuerpo: t.tomaCuerpo, destino: 'home' });
+              titulo: med ? t.medTit(verH(h)) : t.suplTit(e.verSupl ? e.verSupl(nombre) : nombre, verH(h)), cuerpo: t.tomaCuerpo, destino: 'home' });
     }
 
     // 4 · Pesaje: miércoles y fin de semana, salvo que la ventana en curso ya tenga peso.

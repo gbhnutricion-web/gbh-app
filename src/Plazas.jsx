@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { MIN_PLAZAS, dinero } from "./gimnasios.js";
+import { regional } from "./i18n/capa.js";
 import { cartelPlazas, enlacePlaza, qrPlazas } from "./cartelPlazas.js";
 import { conCap } from "./MuestraGimnasio.jsx";
 
@@ -67,7 +68,7 @@ function Seguimiento({ p, dn, en, T, recargar, caja, nota }) {
   }, []);
   const socios = p.socios || [], pagan = socios.filter((s) => !s.se_va && !s.impago), cobra = pagan.reduce((a, s) => a + Number(s.precio || 0), 0);
   const coste = p.compradas * p.cuesta, tarjeta = pagan.length ? cobra * 0.036 + pagan.length * 0.3 : 0, gana = cobra - coste - tarjeta;
-  const loc = en ? undefined : "es-ES", dia = (d) => { const x = d && new Date(d); return x && !isNaN(x) ? x.toLocaleDateString(loc, { day: "numeric", month: "short" }) : ""; };
+  const loc = regional(en), dia = (d) => { const x = d && new Date(d); return x && !isNaN(x) ? x.toLocaleDateString(loc, { day: "numeric", month: "short" }) : ""; };
   const estado = (s) => s.impago ? [t("Pago fallido", "Payment failed"), T.au1] : s.se_va ? [t("Se va", "Leaving") + (dia(s.cuota) ? ` · ${dia(s.cuota)}` : ""), T.au1] : [(s.activa ? "" : t("Sin entrar aún · ", "Not signed in yet · ")) + (dia(s.cuota) ? t(`Próxima cuota ${dia(s.cuota)}`, `Next payment ${dia(s.cuota)}`) : t("Al día", "Up to date")), T.t2];
   const fila = (a, b, fuerte) => <div style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "7px 0", fontSize: 15, borderTop: fuerte ? `1px solid ${T.bG}` : 0, fontWeight: fuerte ? 900 : 500 }}><span>{a}</span><b style={{ color: fuerte ? T.cta1 : T.t1, whiteSpace: "nowrap" }}>{b}</b></div>;
   return (

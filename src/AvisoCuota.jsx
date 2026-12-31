@@ -2,6 +2,7 @@
 // esto lo repite dentro de la app hasta que lo cierra. Se pregunta una vez al día por móvil.
 import React, { useEffect, useState } from "react";
 import { dinero } from "./gimnasios.js";
+import { regional } from "./i18n/capa.js";
 
 export default function AvisoCuota({ id, lang, T, rpc, leer, guardar }) {
   const [a, setA] = useState(null), en = lang === "en";
@@ -21,7 +22,7 @@ export default function AvisoCuota({ id, lang, T, rpc, leer, guardar }) {
   }, [id]);
   if (!a || new Date(a.desde) < new Date()) return null;
   const cierra = () => { const k = `gbh:cuota:${id}`; guardar(k, { ...(leer(k, null) || {}), vista: a.clave }); setA(null); };
-  const dia = new Date(a.desde).toLocaleDateString(en ? undefined : "es-ES", { day: "numeric", month: "long" }), imp = dinero(a.nuevo, a.moneda);
+  const dia = new Date(a.desde).toLocaleDateString(regional(en), { day: "numeric", month: "long" }), imp = dinero(a.nuevo, a.moneda);
   return (
     <div role="status" style={{ position: "fixed", left: 12, right: 12, bottom: "calc(86px + env(safe-area-inset-bottom, 0px))", zIndex: 102, maxWidth: 396, margin: "0 auto", background: T.bgCard, border: `2px solid ${T.au1}`, borderRadius: 18, padding: "12px 14px", boxShadow: "0 6px 0 rgba(0,0,0,0.35)", display: "flex", alignItems: "flex-start", gap: 10 }}>
       <div style={{ flex: 1, minWidth: 0 }}>

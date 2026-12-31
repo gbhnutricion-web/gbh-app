@@ -3570,5 +3570,7 @@ export default {
 "One step left: create your account with this email, connect your bank and set your price.": "Falta um passo: crie a sua conta com este e-mail, ligue o seu banco e defina o seu preço.",
 "GBH Nutrition. Caffeine model used in the app (September 2026, in Spanish).": "GBH Nutrição. Modelo da cafeína usado na app (setembro de 2026, em espanhol).",
 "GBH Nutrition. Creatine model used in the app (October 2026, in Spanish).": "GBH Nutrição. Modelo da creatina usado na app (outubro de 2026, em espanhol).",
+"GBH reminders": "Lembretes GBH",
+"Meals, supplements, weigh-in and streak": "Refeições, suplementos, pesagem e sequência",
 "Create my account": "Criar a minha conta",
 };

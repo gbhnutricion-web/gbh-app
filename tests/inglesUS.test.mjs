@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { inglesUS, buscarUS } from '../src/inglesUS.js';
 
 const CASOS = [
+  ['At 20:00 if something is still to log', 'At 8:00 PM if something is still to log'],
+  ['you\'d have to take it before 6:00', 'you\'d have to take it before 6:00 AM'],
   ['🥩 Mince', '🥩 Ground meat'],
   ['of energy drink (32 mg per 100 mL; check the label)', 'of energy drink (80 mg per 8.4 fl oz; check the label)'],
   ['150 g courgette, 1 aubergine', '150 g zucchini, 1 eggplant'],
