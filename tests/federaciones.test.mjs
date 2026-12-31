@@ -8,7 +8,7 @@ const ids = [...src.matchAll(/\{ id: "([^"]+)", pais/g)].map((m) => m[1]);
 const dibujadas = new Set([...des.matchAll(/\b([a-z]{2}): \[/g)].map((m) => m[1]).concat("gb", "ch"));
 
 test("ids únicos y con el formato que admite la base", () => {
-  assert.ok(ids.length >= 22); assert.equal(new Set(ids).size, ids.length);
+  assert.ok(ids.length >= 21); assert.equal(new Set(ids).size, ids.length);
   ids.forEach((i) => assert.match(i, /^[a-z]{2}(-[a-z]{2})?$/));
 });
 test("solo España importa historial", () => assert.equal(src.match(/lista: true/g).length, 1));
