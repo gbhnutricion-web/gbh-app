@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { itemsDesdeFoto, mensajeFoto, olvidarEstadoFoto, avisarGuardado } from "./fotoIA";
 import { sumaItems, kcalItem, fmtKcal, num } from "./kcalDia";
 import { Atras } from "./atras.js";
+import { idiomaApp } from "./i18n/capa.js";
 
 // ─── «¿Qué comiste?» con foto (MAESTRO-2026-1629, por orden de Alejandro) ──────
 // El paciente hace (o elige) la foto del plato; la app la reduce a ≤ 1024 px y la manda a
@@ -100,7 +101,7 @@ export function FotoPlato({ T, lang, servidor, sesion, estado, nutri, onAnadir, 
               ? <><b style={{ display: 'block', fontSize: 15, color: T.t1, fontFamily: FT, marginBottom: 4 }}>Shall we decode your plate? 🍽️</b>Snap it and our AI (<b>Claude, by Anthropic</b>) tells you what is in it and how much it weighs, in a few seconds. It looks at the photo and forgets it: <b>the photo is not kept anywhere</b>. What we do jot down is what it sees (foods and grams), so it keeps learning and saves your <b>My dishes</b>. It is its best guess, so give the grams a quick look before saving. 😉</>
               : <><b style={{ display: 'block', fontSize: 15, color: T.t1, fontFamily: FT, marginBottom: 4 }}>¿Te ayudamos a descifrar tu plato? 🍽️</b>Hazle una foto y nuestra IA (<b>Claude, de Anthropic</b>) te dice qué lleva y cuánto pesa en unos segundos. Mira la foto y se olvida de ella: <b>la foto no se guarda en ningún sitio</b>. Lo que sí apuntamos es lo que ve (alimentos y gramos), para que vaya aprendiendo y para guardarte tus <b>Mis platos</b>. Es su mejor cálculo, así que échale un vistazo a los gramos antes de guardar. 😉</>}
           </div>
-          <a href="/legal/" target="_blank" rel="noopener noreferrer" style={{ fontSize: 12, color: T.au1, fontFamily: FD }}>{EN ? 'Privacy policy' : 'Política de privacidad'}</a>
+          <a href={"https://app.gbhnutricion.es/legal/?lang=" + idiomaApp()} target="_blank" rel="noopener noreferrer" style={{ fontSize: 12, color: T.au1, fontFamily: FD }}>{EN ? 'Privacy policy' : 'Política de privacidad'}</a>
           <button onClick={aceptar} style={prim}>{EN ? "Let's go! 📸" : '¡Vamos allá! 📸'}</button>
           <button onClick={onCerrar} style={btn}>{EN ? 'Not now' : 'Ahora no'}</button>
         </>)}

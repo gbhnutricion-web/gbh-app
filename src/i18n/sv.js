@@ -2309,7 +2309,7 @@ export default {
 "<0> recipes · {1}": "<0> recept · {1}",
 "✕ Clear": "✕ Rensa",
 "less than 0.05": "mindre än 0,05",
-"Take {0}": "Ta {0}",
+"Make it {0}": "Hellre {0}",
 "culinary ingredient": "matlagningsingrediens",
 "serving {0} g": "portion {0} g",
 "Search": "Sök",

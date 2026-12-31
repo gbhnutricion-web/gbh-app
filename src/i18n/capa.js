@@ -52,6 +52,12 @@ try {
 let dic = null, extra = null, patrones = [], memo = new Map();
 // Español de México (30-dic-2026): no es un idioma encima del inglés, es el español con otras palabras (i18n/mx.js)
 let mex = null;
+// Inglés de Estados Unidos (31-dic-2026): inglés + unidades americanas. Son las mismas frases con otras palabras (inglesUS.js)
+let us = null;
+/** Una frase inglesa, dicha como allí si la app va en unidades americanas. */
+export const aqui = (t) => (us && typeof t === "string" ? us.inglesUS(t) : t);
+/** Lo que escribe la persona en el buscador, también como está en las recetas: «shrimp» → ["shrimp", "prawn"]. */
+export const buscarIngles = (w) => (us ? us.buscarUS(w) : [w]);
 export const enMx = () => !!mex;
 /** Lo que escribe la persona, como está en las recetas: «cacahuate» → [«cacahuete»]. Fuera de México, tal cual. */
 export const aEspana = (t) => (mex ? mex.aEspana(t) : [t]);
@@ -70,7 +76,7 @@ export const recetasEncima = () => extra;
 /** Iniciales de lunes a domingo: una letra suelta no se puede traducir por diccionario. */
 export const inicialesDias = (l) => (dic ? AJUSTES[idiomaApp0].dias : l);
 /** Configuración regional para fechas y números. */
-export const regional = (en) => (en ? (dic ? AJUSTES[idiomaApp0].regional : "en-GB") : mex ? "es-MX" : "es-ES");
+export const regional = (en) => (en ? (dic ? AJUSTES[idiomaApp0].regional : us ? "en-US" : "en-GB") : mex ? "es-MX" : "es-ES");
 
 /** «30 dic» en los idiomas de encima, desde un AAAA-MM-DD; null si no hay ninguno puesto. */
 export const diaCorto = (iso) => (dic && iso ? new Date(`${iso}T12:00:00`).toLocaleDateString(regional(true), { day: "numeric", month: "short" }) : null);
@@ -95,6 +101,7 @@ export const prepararIdioma = () => {
   if (esAmericano()) parchear();
   const x = idiomaApp();
   if (x === "mx") return Promise.race([import("./mx.js").catch(() => null), new Promise((r) => setTimeout(r, 6000, null))]).then((m) => { if (m) { mex = m; parchear(); } });
+  if (x === "en" && esAmericano()) return Promise.race([import("../inglesUS.js").catch(() => null), new Promise((r) => setTimeout(r, 4000, null))]).then((m) => { us = m; });
   if (!IDIOMAS[x]) return null;
   return Promise.race([IDIOMAS[x]().catch(() => null), new Promise((r) => setTimeout(r, 6000, null))])
     .then((m) => { if (m) activar(x, m[0].default, m[1].default); });
@@ -225,16 +232,17 @@ const colocar = (l, s) => {
 const ATR = ["placeholder", "title", "aria-label", "alt", "label", "aria-valuetext", "aria-description"];
 export const propiedades = (tipo, p, enKg) => {
   const ame = !enKg && esAmericano();
-  if ((!dic && !mex && !ame) || !p || tipo === "style" || tipo === "script" || p.translate === "no") return p;
+  if ((!dic && !mex && !us && !ame) || !p || tipo === "style" || tipo === "script" || p.translate === "no") return p;
+  const f = ame ? (us ? (s) => aqui(aAmericano(s)) : aAmericano) : us ? aqui : null;
   let q = p;
   if (p.children !== undefined && p.children !== null) {
     let h = hijos(p.children);
-    if (ame) h = hijosAmericanos(h);
+    if (f) h = hijosAmericanos(h, f);
     if (h !== p.children) q = { ...p, children: h };
   }
   if (typeof tipo === "string") for (const a of ATR) if (typeof p[a] === "string") {
     let v = cadena(p[a]);
-    if (ame) v = aAmericano(v);
+    if (f) v = f(v);
     if (v !== p[a]) { if (q === p) q = { ...p }; q[a] = v; }
   }
   return q;
@@ -242,7 +250,7 @@ export const propiedades = (tipo, p, enKg) => {
 
 // ── Lo que no pasa por JSX ───────────────────────────────────────────────────
 let parcheado = false;
-const suelta = (t) => (esAmericano() ? aAmericano(cadena(t)) : cadena(t));
+const suelta = (t) => (esAmericano() ? aqui(aAmericano(cadena(t))) : cadena(t));
 const parchear = () => {
   if (parcheado || typeof window === "undefined") return;
   parcheado = true;

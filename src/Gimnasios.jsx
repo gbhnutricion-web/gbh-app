@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { COMISIONES, MIN_PLAZAS, PRECIO_PLAZA, dinero, guardarPendiente, normalizarCodigo, textoMotivo } from "./gimnasios.js";
 import { monedaLocal, precioEstandar } from "./precioEstandar.js";
 import { LEMA_EN, marca } from "./marca.js";
-import { cadena, encima, enMx } from "./i18n/capa.js";
+import { cadena, encima, enMx, idiomaApp } from "./i18n/capa.js";
 import { SelectorIdioma } from "./Desplegable.jsx";
 import { CalculadoraPlazas } from "./Plazas.jsx";
 import { EJEMPLO, EjemploGimnasio, EstiloMuestra, NoIncluye, VeNoVe, enMuestra, idi, precioMuestra } from "./MuestraGimnasio.jsx";
@@ -225,19 +225,13 @@ export default function Gimnasios({ verificar, guardar }) {
         {!conCodigo && <><h2>{t("Pruébala tú primero", "Try it yourself first")}</h2>{caja}</>}
 
         <footer><b>Alejandro Serrano</b> · {t("Dietista-nutricionista", "Nutritionist")}<br />
-          <a href="mailto:gbh.nutricion@gmail.com">gbh.nutricion@gmail.com</a> · <a href="/legal/">{t("Privacidad", "Privacy")}</a></footer>
+          <a href="mailto:gbh.nutricion@gmail.com">gbh.nutricion@gmail.com</a> · <a href={"/legal/?lang=" + idiomaApp()}>{t("Privacidad", "Privacy")}</a></footer>
       </main>
     </div>
   );
 }
 
 const APP_STORE = "https://apps.apple.com/es/app/id6807161350";
-
-// Lo que ve un dueño que abre el ejemplo: la página de sus socios, con el botón apagado. No crea nada ni cobra.
-const EsEjemplo = ({ en }) => {
-  const t = (es, ing) => (en ? ing : es);
-  return <p className="ejem"><b>{t("Esto es un ejemplo.", "This is an example.")}</b> {t("Así verán tus socios la página. Aquí no se cobra nada.", "This is the page your members will see. Nothing is charged here.")} <a href="/gimnasios">{t("Volver", "Go back")}</a></p>;
-};
 
 // /g/SOC-… · el enlace que el dueño comparte con sus socios. Guarda el código y la cuenta nueva se suma al gimnasio.
 export function SocioGimnasio({ codigo, verificar, guardar }) {
@@ -278,7 +272,6 @@ export function SocioGimnasio({ codigo, verificar, guardar }) {
         {ok && <a className="baja" href="#apuntarse">{t("Ver cómo apuntarme ↓", "See how to join ↓")}</a>}
       </div></header>
       <main className="w">
-        {enMuestra() && <EsEjemplo en={en} />}
         {!ok && caja}
         <Presentacion en={en} />
         <h2>{t("Más detalles", "More details")}</h2>
@@ -288,7 +281,7 @@ export function SocioGimnasio({ codigo, verificar, guardar }) {
           <p style={{ marginBottom: 0 }}><b>{t("Tus compañeros:", "Other members:")}</b> {t("el mismo ranking y, además, cuánto ha cambiado tu peso desde que empezaste. Nunca cuánto pesas.", "the same ranking, plus how much your weight has changed since you started. Never how much you weigh.")}</p></div></details>
         {ok && <div className="fin" id="apuntarse"><h2>{t(`Empieza hoy con ${r.gimnasio}`, `Start today with ${r.gimnasio}`)}</h2>{caja}</div>}
         <footer><b>Alejandro Serrano</b> · {t("Dietista-nutricionista", "Nutritionist")}<br />
-          <a href="mailto:gbh.nutricion@gmail.com">gbh.nutricion@gmail.com</a> · <a href="/legal/">{t("Privacidad", "Privacy")}</a></footer>
+          <a href="mailto:gbh.nutricion@gmail.com">gbh.nutricion@gmail.com</a> · <a href={"/legal/?lang=" + idiomaApp()}>{t("Privacidad", "Privacy")}</a></footer>
       </main>
     </div>
   );
@@ -377,7 +370,6 @@ export function PlazaGimnasio({ codigo, ver, pagar, confirmar, guardar }) {
         {venta && <a className="baja" href="#apuntarse">{t("Ver cómo apuntarme ↓", "See how to join ↓")}</a>}
       </div></header>
       <main className="w">
-        {enMuestra() && <EsEjemplo en={en} />}
         {!venta && caja}
         {!vuelta && r && r.ok && <Presentacion en={en} />}
         <h2>{t("Más detalles", "More details")}</h2>
@@ -388,7 +380,7 @@ export function PlazaGimnasio({ codigo, ver, pagar, confirmar, guardar }) {
         </div></details>
         {venta && <div className="fin" id="apuntarse"><h2>{t(`Empieza hoy con ${gim}`, `Start today with ${gim}`)}</h2>{caja}</div>}
         <footer><b>Alejandro Serrano</b> · {t("Dietista-nutricionista", "Nutritionist")}<br />
-          <a href="mailto:gbh.nutricion@gmail.com">gbh.nutricion@gmail.com</a> · <a href="/legal/">{t("Privacidad", "Privacy")}</a></footer>
+          <a href="mailto:gbh.nutricion@gmail.com">gbh.nutricion@gmail.com</a> · <a href={"/legal/?lang=" + idiomaApp()}>{t("Privacidad", "Privacy")}</a></footer>
       </main>
     </div>
   );

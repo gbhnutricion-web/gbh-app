@@ -2320,7 +2320,7 @@ export default {
 "<0> recipes · {1}": "<0> receitas · {1}",
 "✕ Clear": "✕ Limpar",
 "less than 0.05": "menos de 0,05",
-"Take {0}": "Toma {0}",
+"Make it {0}": "Melhor {0}",
 "culinary ingredient": "ingrediente culinário",
 "serving {0} g": "dose {0} g",
 "Search": "Procurar",

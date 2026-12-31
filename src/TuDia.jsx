@@ -8,6 +8,7 @@ import { resumenDia, fraccionesMacros, fraseDia, fmtKcal, TOMAS_ORDEN } from "./
 // número. Con kcalVisible=false (interruptor del nutricionista) o fuera de la semana
 // vigente (activo=false) enseña SOLO lo previsto, exactamente como la tarjeta de antes.
 const FT = "'Nunito',sans-serif", FD = "'DM Sans',sans-serif";
+const TOMA_EN = { Desayuno: "Breakfast", Almuerzo: "Morning snack", Comida: "Lunch", Merienda: "Afternoon snack", Cena: "Dinner" };
 const ICONO = { Desayuno: '☀️', Almuerzo: '🍎', Comida: '🍽️', Merienda: '🥤', Cena: '🌙' };
 const reducirMovimiento = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
 
@@ -61,7 +62,7 @@ export function TuDia({ T, lang, planJ, dia, meals, real, tomas = TOMAS_ORDEN, a
       {conReal && (<>
         <div style={{ position: 'relative', height: 22, borderRadius: 11, background: 'rgba(255,255,255,0.07)', overflow: 'hidden', display: 'flex' }}>
           {tramos.map((s) => (
-            <div key={s.toma} title={s.toma} style={{ width: `${s.w.toFixed(2)}%`, height: '100%', display: 'grid', placeItems: 'center', fontSize: 11, overflow: 'hidden', whiteSpace: 'nowrap', minWidth: 0, transition: anim,
+            <div key={s.toma} title={EN ? TOMA_EN[s.toma] || s.toma : s.toma} style={{ width: `${s.w.toFixed(2)}%`, height: '100%', display: 'grid', placeItems: 'center', fontSize: 11, overflow: 'hidden', whiteSpace: 'nowrap', minWidth: 0, transition: anim,
               background: s.q ? 'repeating-linear-gradient(135deg, rgba(255,255,255,0.18) 0 6px, rgba(255,255,255,0.06) 6px 12px)' : s.color,
               color: T.t1, fontWeight: 900 }}>
               {s.q ? '?' : (s.w > 7 ? ICONO[s.toma] || '' : '')}

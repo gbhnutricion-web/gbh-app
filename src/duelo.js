@@ -136,7 +136,7 @@ export function montaDuelo(raiz, op = {}) {
       [...g.children].forEach(x => x.setAttribute("aria-pressed", x.dataset.h === mio));
     };
     for (const h of HEROES) {
-      const x = nodo(`<button data-h="${h.id}" aria-label="${h.nombre}" style="--c:${h.ui[0]}"><img alt="" src="${cara(h)}"></button>`);
+      const x = nodo(`<button data-h="${h.id}" aria-label="${t(h.nombre)}" style="--c:${h.ui[0]}"><img alt="" src="${cara(h)}"></button>`);
       x.onclick = () => { mio = h.id; son("carta"); pon(); }; g.appendChild(x);
       new Image().src = arte(h.id);
     }

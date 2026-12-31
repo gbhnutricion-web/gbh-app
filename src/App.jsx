@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { LEMA_EN, marca } from "./marca.js";
-import { cadena, encima, enMx, idiomaApp, inicialesDias, recetasEncima, regional, rotuloMarca } from "./i18n/capa.js"; // alemán y francés encima del inglés (27-dic-2026)
+import { buscarIngles, cadena, encima, enMx, idiomaApp, inicialesDias, recetasEncima, regional, rotuloMarca } from "./i18n/capa.js"; // alemán y francés encima del inglés (27-dic-2026)
 import { elegirUnidades, enCocina, esAmericano, estatura, leerPeso, lienzoAmericano, uPeso, verEstatura, verPeso } from "./unidades.js"; // libras y pies (30-dic-2026)
 import { CampoMedida } from "./CampoMedida.jsx";
 import { Bandera, SelectorIdioma } from "./Desplegable.jsx";
@@ -1038,7 +1038,7 @@ function useSFX(){
 }
 const GBH_EMAIL    = "gbh.nutricion@gmail.com";
 const GBH_NOMBRE   = "GBH Nutrición";
-const GBH_PRIVACY_URL = "https://app.gbhnutricion.es/legal/";
+const GBH_PRIVACY_URL = () => "https://app.gbhnutricion.es/legal/?lang=" + idiomaApp();
 // ─────────────────────────────────────────────────────────────────────────────
 
 // ─── Supabase ────────────────────────────────────────────────────────────────
@@ -2912,8 +2912,8 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
             {ocupado?(EN?'Creating your account…':'Creando tu cuenta…'):(EN?'Accept and create my account 🐑':'Aceptar y crear mi cuenta 🐑')}
           </button>
           <div style={{fontSize:12,color:T.t2,fontFamily:"'DM Sans',sans-serif",lineHeight:1.5,marginTop:12,textAlign:'center'}}>
-            {EN?<span>By tapping it you accept the <span onClick={()=>window.open(GBH_PRIVACY_URL,'_blank','noopener')} style={{color:T.g2,fontWeight:700,textDecoration:'underline',cursor:'pointer'}}>privacy policy</span> and how it handles your data.</span>
-               :<span>Al pulsarlo aceptas la <span onClick={()=>window.open(GBH_PRIVACY_URL,'_blank','noopener')} style={{color:T.g2,fontWeight:700,textDecoration:'underline',cursor:'pointer'}}>política de privacidad</span> y cómo se tratan tus datos.</span>}
+            {EN?<span>By tapping it you accept the <span onClick={()=>window.open(GBH_PRIVACY_URL(),'_blank','noopener')} style={{color:T.g2,fontWeight:700,textDecoration:'underline',cursor:'pointer'}}>privacy policy</span> and how it handles your data.</span>
+               :<span>Al pulsarlo aceptas la <span onClick={()=>window.open(GBH_PRIVACY_URL(),'_blank','noopener')} style={{color:T.g2,fontWeight:700,textDecoration:'underline',cursor:'pointer'}}>política de privacidad</span> y cómo se tratan tus datos.</span>}
           </div>
         </>)}
       </div>)}
@@ -3485,7 +3485,7 @@ function MealBtns({tomas, meals, done, lang, onTap}){
           const info=est?PLAN_CUMPL.find(x=>x.k===est):null;
           const c=info?.c||T.g1;
           return(
-            <button key={tm} onClick={()=>onTap(tm)} title={tm} style={{
+            <button key={tm} onClick={()=>onTap(tm)} title={enIngles()?TOMA_TITULO_EN[tm]||tm:tm} style={{
               flex:1,maxWidth:72,minWidth:0,display:"flex",flexDirection:"column",alignItems:"center",gap:3,
               position:"relative",
               background:est?c+"2e":"rgba(255,255,255,0.06)",
@@ -7928,7 +7928,7 @@ export function GBHApp(){
     const terminos=[q];
     if(q.endsWith("es")&&q.length>4) terminos.push(q.slice(0,-2));
     if(q.endsWith("s") &&q.length>3) terminos.push(q.slice(0,-1));
-    terminos.push(...terminosEs(texto));
+    terminos.push(...buscarIngles(texto).flatMap((w) => terminosEs(w)));
     return recetas.filter(r=>{
       if(nombresEn?.size && nombresEn.has(claveNombre(r.nombre))) return true;
       const campo = normTxt((r.ingredientes||"")+" "+(r.nombre||""));
@@ -7948,7 +7948,7 @@ export function GBHApp(){
         if(!todasRecetasRef.current) setBusqLoading(true);
         const qEn = lang==="en" ? texto.trim().replace(/[^\p{L}\d -]/gu,"") : "";
         // Cada palabra por separado: «lentil soup» encuentra «Soup of Lentils».
-        const palabras = qEn.split(/\s+/).map(w=>encima()?recetasEncima().raizNombre(w):w.length>3?w.replace(/(ies|s)$/,""):w).filter(w=>w.length>1).slice(0,5).map(w=>`nombre.ilike.*${w}*`).join(",");
+        const palabras = qEn.split(/\s+/).map(w=>encima()?recetasEncima().raizNombre(w):w.length>3?w.replace(/(ies|s)$/,""):w).filter(w=>w.length>1).slice(0,5).map(w=>{ const o=buscarIngles(w).map(v=>`nombre.ilike.*${v}*`); return o.length>1?`or(${o})`:o[0]; }).join(",");
         const [todas, enIngles] = await Promise.all([cargarTodasRecetas(),
           !palabras ? null : sbReq("GET",`recipes_i18n?lang=eq.${encima()||"en"}&and=${encodeURIComponent(`(${palabras})`)}&select=clave&limit=1000`).catch(()=>null)]);
         if(seq !== busqSeqRef.current) return; // llegó tarde: descartar
@@ -10519,7 +10519,7 @@ export function GBHApp(){
           no admiten que la app instalada lleve a un pago fuera de su tienda. */}
       {!ES_NATIVO&&(
         <a
-          href={`https://gbhnutricion.es/?lang=${["sv","fi","it"].includes(idiomaApp())?"en":idiomaApp()}`}
+          href={`https://gbhnutricion.es/?lang=${idiomaApp()}`}
           target="_blank" rel="noopener"
           style={{
             width:"100%",maxWidth:360,boxSizing:"border-box",
@@ -11031,7 +11031,7 @@ export function GBHApp(){
                     {li.hoyMeals&&(
                       <div style={{display:"flex",gap:5,flexWrap:"wrap",marginBottom:li.nota?6:0}}>
                         {PLAN_TOMAS.map(tm=>{const e=li.hoyMeals[tm];if(!e)return null;const c=PLAN_CUMPL.find(x=>x.k===e);return(
-                          <span key={tm} title={tm} style={{display:"inline-flex",alignItems:"center",gap:3,background:(c?.c||"#888")+"22",border:"1px solid "+(c?.c||"#888")+"55",borderRadius:8,padding:"2px 7px",fontSize:10.5,fontWeight:800,color:c?.c||"#aaa"}}>{c?.ic} {tm.slice(0,3)}</span>
+                          <span key={tm} title={enIngles()?TOMA_TITULO_EN[tm]||tm:tm} style={{display:"inline-flex",alignItems:"center",gap:3,background:(c?.c||"#888")+"22",border:"1px solid "+(c?.c||"#888")+"55",borderRadius:8,padding:"2px 7px",fontSize:10.5,fontWeight:800,color:c?.c||"#aaa"}}>{c?.ic} {tm.slice(0,3)}</span>
                         );})}
                       </div>
                     )}
@@ -13544,6 +13544,7 @@ function ConsultaTab({profile,lang,sfx,enTu=false}){
 // ─── PlanTab — programación semanal del paciente ────────────────────────────
 export const PLAN_DIAS    = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
 export const PLAN_DIAS_F  = ['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
+const TOMA_TITULO_EN = {Desayuno:'Breakfast',Almuerzo:'Morning snack',Comida:'Lunch',Merienda:'Afternoon snack',Cena:'Dinner'};
 export const PLAN_TOMAS   = ['Desayuno','Almuerzo','Comida','Merienda','Cena'];
 export const PLAN_TOMA_IC = {Desayuno:'☀️',Almuerzo:'🍎',Comida:'🍽️',Merienda:'🥤',Cena:'🌙'};
 

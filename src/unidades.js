@@ -96,14 +96,14 @@ export const lienzoAmericano = (x) => {
 const esTexto = (h) => typeof h === "string" || typeof h === "number";
 const nada = (h) => h === null || h === undefined || h === true || h === false;
 /** Los hijos de un elemento: «{72.5} kg» llega en dos trozos y se lee como uno. */
-export const hijosAmericanos = (l) => {
-  if (!Array.isArray(l)) return aAmericano(l);
+export const hijosAmericanos = (l, f = aAmericano) => {
+  if (!Array.isArray(l)) return f(l);
   let out = l;
   for (let i = 0; i < l.length; i++) {
     if (!esTexto(l[i])) continue;
     let j = i, t = "";
     while (j < l.length && (esTexto(l[j]) || nada(l[j]))) { if (!nada(l[j])) t += l[j]; j++; }
-    const r = aAmericano(t);
+    const r = f(t);
     if (r !== t) { if (out === l) out = l.slice(); for (let k = i; k < j; k++) out[k] = null; out[i] = r; }
     i = j - 1;
   }
