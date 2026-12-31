@@ -94,6 +94,7 @@ export default {
 "What each member receives": "Cosa riceve ogni iscritto",
 "Try it yourself first": "Provala prima tu",
 "See how to join ↓": "Guarda come iscriverti ↓",
+"Your meal plan with {0}": "Il tuo piano alimentare con {0}",
 "Start today with {0}": "Inizia oggi con {0}",
 "Your monthly price per member": "Il tuo prezzo al mese per iscritto",
 "Your members pay": "I tuoi iscritti pagano",

@@ -26,8 +26,9 @@ const CSS = `
 .gy .pa .hojas{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}
 .gy .pa .hojas figure:first-child{grid-column:1/-1}
 .gy .pa .hojas img{width:100%;height:auto;display:block;border-radius:10px;background:#fff;box-shadow:0 10px 28px #0008}
-.gy .pa .todo{display:grid;grid-template-columns:1fr 1fr;gap:10px;list-style:none;margin:18px 0 0;padding:0}
+.gy .pa .todo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;list-style:none;margin:18px 0 0;padding:0}
 .gy .pa .todo li{margin:0;display:flex;gap:10px;align-items:center;background:#12301f;border-radius:14px;padding:11px 12px;font-size:15px;line-height:1.25}
+.gy .pa .todo li span:last-child{min-width:0;overflow-wrap:anywhere;hyphens:auto}
 .gy .pa .todo i{font-style:normal;font-size:23px;flex:none}
 .gy .pa .sube{opacity:0;transform:translateY(22px);transition:opacity .55s ease,transform .55s ease}
 .gy .pa .sube.ya{opacity:1;transform:none}

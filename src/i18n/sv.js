@@ -94,6 +94,7 @@ export default {
 "What each member receives": "Det här får varje medlem",
 "Try it yourself first": "Prova själv först",
 "See how to join ↓": "Se hur du går med ↓",
+"Your meal plan with {0}": "Din matplan med {0}",
 "Start today with {0}": "Börja i dag med {0}",
 "Your monthly price per member": "Ditt månadspris per medlem",
 "Your members pay": "Medlemmarna betalar",

@@ -94,6 +94,7 @@ export default {
 "What each member receives": "Mitä jokainen jäsen saa",
 "Try it yourself first": "Kokeile ensin itse",
 "See how to join ↓": "Katso, miten liityt ↓",
+"Your meal plan with {0}": "Ateriasuunnitelmasi: {0}",
 "Start today with {0}": "Aloita tänään: {0}",
 "Your monthly price per member": "Kuukausihintasi jäsentä kohti",
 "Your members pay": "Jäsenet maksavat",
