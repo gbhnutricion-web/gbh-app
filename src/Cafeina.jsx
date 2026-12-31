@@ -17,8 +17,8 @@
 // fase 1: 0 llamadas con las respuestas de salud). Los textos viven en TRANS de App.jsx (claves caf*),
 // y llegan por la función t(). Pendiente de FASE 2 (PEND-2026-279, pregunta 2): la casilla
 // «anticonceptivo hormonal» en el alta o el perfil; hasta entonces se leen de la medicación.
-import { uPeso, verPeso } from "./unidades.js";
-import { diaCorto } from "./i18n/capa.js";
+import { enCocina, uPeso, verPeso } from "./unidades.js";
+import { cadena, diaCorto } from "./i18n/capa.js";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { EnlaceFuentes } from "./FuentesCientificas";   // fuentes con enlace (Apple 1.4.1, 7-nov-2026)
 import { Atras } from "./atras.js";
@@ -53,7 +53,7 @@ const durTxt = (h) => (h < 0.05 ? "0 min" : dur(h));
 const aHoras = (s) => { const p = (s || "0:0").split(":"); return (+p[0] || 0) + (+p[1] || 0) / 60; };
 const aInput = (h) => { const x = hm(h).split(":"); return (x[0].length < 2 ? "0" : "") + x[0] + ":" + x[1]; };
 // «**negrita**» en los textos de TRANS → <b>
-const rico = (s) => String(s).split("**").map((p, i) => (i % 2 ? <b key={i}>{p}</b> : <React.Fragment key={i}>{p}</React.Fragment>));
+const rico = (s) => String(cadena(s)).split("**").map((p, i) => (i % 2 ? <b key={i}>{p}</b> : <React.Fragment key={i}>{p}</React.Fragment>));
 
 export function Cafeina({ profile, weights, medicacion, lang = "es", t, T, sfx, onClose }) {
   const en = lang === "en";
@@ -166,7 +166,7 @@ export function Cafeina({ profile, weights, medicacion, lang = "es", t, T, sfx, 
 
   // ── Textos que dependen del cálculo ──
   const equivPartes = (mg) => equivalencias(mg, habitos.forma).filter((x) => x.ml || x.n >= 0.5).slice(0, 2).map((x) => {
-    if (x.ml) return { cant: x.ml + " mL", txt: t(BEBIDA_TXT[x.id]) };
+    if (x.ml) return { cant: enCocina(x.ml + " mL"), txt: t(BEBIDA_TXT[x.id]) };
     const n = x.n === 0.5 ? "½" : x.n % 1 ? Math.floor(x.n) + "½" : String(x.n), nombres = t(UNIDAD_TXT[x.id]);
     return { cant: n, txt: Array.isArray(nombres) ? nombres[x.n <= 1 ? 0 : 1] : nombres };
   });

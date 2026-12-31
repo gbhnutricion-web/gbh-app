@@ -2309,7 +2309,7 @@ export default {
 "<0> recipes · {1}": "<0> reseptiä · {1}",
 "✕ Clear": "✕ Tyhjennä",
 "less than 0.05": "alle 0,05",
-"Take {0}": "Ota {0}",
+"Make it {0}": "Mieluummin {0}",
 "culinary ingredient": "ruoanlaiton aines",
 "serving {0} g": "annos {0} g",
 "Search": "Hae",

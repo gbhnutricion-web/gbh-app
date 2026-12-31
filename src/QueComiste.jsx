@@ -6,6 +6,7 @@ import { fotoDisponible, estadoFoto, avisarGuardado, leerMisPlatos } from "./fot
 import { leerFrase } from "./textoLibre";          // ✍️ «2 huevos y una tostada» (anexo 10 de MAESTRO-2026-1685)
 import { loDeSiempre } from "./loDeSiempre";       // 🕘 lo de ayer y lo que más se repite en esta toma (ídem)
 import { Atras } from "./atras.js";
+import { buscarIngles } from "./i18n/capa.js";   // zucchini = courgette, shrimp = prawns
 import { artEn, medidaEn, nomEn, terminosEs } from "./recetasEn";   // en inglés: se busca y se pinta traducido, se guarda en español
 const nomItem = (x) => (x.t === 'rec' ? nomEn(x.n) : artEn(x.n));
 // El escáner (cámara + lector) se descarga solo al pulsar 📷 (MAESTRO-2026-1627).
@@ -27,7 +28,7 @@ const TOMA_LBL = { es: { Desayuno: 'el desayuno', Almuerzo: 'el almuerzo', Comid
                    en: { Desayuno: 'breakfast', Almuerzo: 'morning snack', Comida: 'lunch', Merienda: 'afternoon snack', Cena: 'dinner' } };
 
 function buscar(q, recetas, nutri, estado) {
-  const nq = norm(q), otros = terminosEs(q);
+  const nq = norm(q), otros = buscarIngles(q).flatMap((w) => terminosEs(w));
   const rec = [];
   if (recetas) {
     for (const r of Object.values(recetas)) {

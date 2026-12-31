@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { COMISIONES, MIN_PLAZAS, PRECIO_PLAZA, dinero, guardarPendiente, normalizarCodigo, textoMotivo } from "./gimnasios.js";
 import { monedaLocal, precioEstandar } from "./precioEstandar.js";
 import { LEMA_EN, marca } from "./marca.js";
-import { cadena, encima, enMx } from "./i18n/capa.js";
+import { cadena, encima, enMx, idiomaApp } from "./i18n/capa.js";
 import { SelectorIdioma } from "./Desplegable.jsx";
 import { CalculadoraPlazas } from "./Plazas.jsx";
 import { EJEMPLO, EjemploGimnasio, EstiloMuestra, NoIncluye, VeNoVe, enMuestra, idi, precioMuestra } from "./MuestraGimnasio.jsx";
@@ -225,7 +225,7 @@ export default function Gimnasios({ verificar, guardar }) {
         {!conCodigo && <><h2>{t("Pruébala tú primero", "Try it yourself first")}</h2>{caja}</>}
 
         <footer><b>Alejandro Serrano</b> · {t("Dietista-nutricionista", "Nutritionist")}<br />
-          <a href="mailto:gbh.nutricion@gmail.com">gbh.nutricion@gmail.com</a> · <a href="/legal/">{t("Privacidad", "Privacy")}</a></footer>
+          <a href="mailto:gbh.nutricion@gmail.com">gbh.nutricion@gmail.com</a> · <a href={"/legal/?lang=" + idiomaApp()}>{t("Privacidad", "Privacy")}</a></footer>
       </main>
     </div>
   );
@@ -281,7 +281,7 @@ export function SocioGimnasio({ codigo, verificar, guardar }) {
           <p style={{ marginBottom: 0 }}><b>{t("Tus compañeros:", "Other members:")}</b> {t("el mismo ranking y, además, cuánto ha cambiado tu peso desde que empezaste. Nunca cuánto pesas.", "the same ranking, plus how much your weight has changed since you started. Never how much you weigh.")}</p></div></details>
         {ok && <div className="fin" id="apuntarse"><h2>{t(`Empieza hoy con ${r.gimnasio}`, `Start today with ${r.gimnasio}`)}</h2>{caja}</div>}
         <footer><b>Alejandro Serrano</b> · {t("Dietista-nutricionista", "Nutritionist")}<br />
-          <a href="mailto:gbh.nutricion@gmail.com">gbh.nutricion@gmail.com</a> · <a href="/legal/">{t("Privacidad", "Privacy")}</a></footer>
+          <a href="mailto:gbh.nutricion@gmail.com">gbh.nutricion@gmail.com</a> · <a href={"/legal/?lang=" + idiomaApp()}>{t("Privacidad", "Privacy")}</a></footer>
       </main>
     </div>
   );
@@ -380,7 +380,7 @@ export function PlazaGimnasio({ codigo, ver, pagar, confirmar, guardar }) {
         </div></details>
         {venta && <div className="fin" id="apuntarse"><h2>{t(`Empieza hoy con ${gim}`, `Start today with ${gim}`)}</h2>{caja}</div>}
         <footer><b>Alejandro Serrano</b> · {t("Dietista-nutricionista", "Nutritionist")}<br />
-          <a href="mailto:gbh.nutricion@gmail.com">gbh.nutricion@gmail.com</a> · <a href="/legal/">{t("Privacidad", "Privacy")}</a></footer>
+          <a href="mailto:gbh.nutricion@gmail.com">gbh.nutricion@gmail.com</a> · <a href={"/legal/?lang=" + idiomaApp()}>{t("Privacidad", "Privacy")}</a></footer>
       </main>
     </div>
   );

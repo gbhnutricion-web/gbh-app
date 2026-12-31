@@ -9,9 +9,10 @@ import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { productoEstandarIOS, comprarEstandarIOS, restaurarComprasIOS, suscripcionAppleActiva, gestionarSuscripcionApple } from "./comprasApple";
 import { Atras } from "./atras.js";
+import { idiomaApp } from "./i18n/capa.js";
 
 export const URL_EULA_APPLE = "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/";
-export const URL_PRIVACIDAD = "https://app.gbhnutricion.es/legal/";
+export const URL_PRIVACIDAD = () => "https://app.gbhnutricion.es/legal/?lang=" + idiomaApp();
 // Por encima de la ficha de perfil (11000) y de la capa más alta de la app (12000); al nivel de las fuentes.
 export const CAPA_COMPRA = 13000;
 
@@ -168,7 +169,7 @@ export function HojaCompraApple({ lang = "es", T, profile, getToken, onHecho, on
             <div style={{ fontSize: 10.5, color: c.t3 || "#9aa79a", lineHeight: 1.55, fontFamily: "'DM Sans',sans-serif" }}>{L.letra}</div>
             <div style={{ display: "flex", justifyContent: "center", gap: 16, flexWrap: "wrap" }}>
               <a href={URL_EULA_APPLE} target="_blank" rel="noopener noreferrer" style={enlace}>{L.eula}</a>
-              <a href={URL_PRIVACIDAD} target="_blank" rel="noopener noreferrer" style={enlace}>{L.privacidad}</a>
+              <a href={URL_PRIVACIDAD()} target="_blank" rel="noopener noreferrer" style={enlace}>{L.privacidad}</a>
             </div>
           </>)}
         </div>

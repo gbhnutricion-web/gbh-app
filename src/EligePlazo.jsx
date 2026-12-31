@@ -42,7 +42,7 @@ export function EligePlazo({ peso, meta, dias, tdee, sexo, lang, onElegir, onMet
                 : (en ? `Too fast. For you, up to ${semana(ev.max)} kg is best.` : `Demasiado rápido. En tu caso, mejor ${semana(ev.max)} kg como mucho.`)}
             </div>
             {ev.mesesPropuestos && <button type="button" data-arreglo="plazo" onClick={() => onElegir(ev.mesesPropuestos * DIAS_MES)} style={arreglo}>
-              {en ? `Take ${textoPlazo(ev.mesesPropuestos * DIAS_MES, lang)}` : `Mejor en ${textoPlazo(ev.mesesPropuestos * DIAS_MES, lang)}`}</button>}
+              {en ? `Make it ${textoPlazo(ev.mesesPropuestos * DIAS_MES, lang)}` : `Mejor en ${textoPlazo(ev.mesesPropuestos * DIAS_MES, lang)}`}</button>}
             {ev.metaPropuesta && onMeta && <button type="button" data-arreglo="meta" onClick={() => onMeta(ev.metaPropuesta)} style={{ ...arreglo, background: "transparent", border: `2px solid ${T.au1}`, color: T.au1 }}>
               {en ? `First ${textoKg(ev.metaPropuesta, lang)} kg in ${textoPlazo(ev.dias, lang)}` : `Primero ${textoKg(ev.metaPropuesta, lang)} kg en ${textoPlazo(ev.dias, lang)}`}</button>}
             <div style={{ ...texto, fontSize: 13, color: T.t2, marginTop: 10 }}>

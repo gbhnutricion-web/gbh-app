@@ -3,7 +3,7 @@
 // compone y el servidor (gbh_pdf_idioma.py) solo lo maqueta. El español en
 // métrico sigue usando el PDF que sale del generador.
 import { artEn, compraEn, diaEn, esperarIngles, ingEn, insEn, nomEn, racionEn, tipoEn, tomaEn } from "./recetasEn";
-import { cadena, diaCorto, idiomaApp, regional } from "./i18n/capa";
+import { aqui, cadena, diaCorto, idiomaApp, regional } from "./i18n/capa";
 import { enCocina, esAmericano, uPeso, verPeso } from "./unidades";
 import { previstoToma } from "./kcalDia";
 import { textosCajaRacion } from "./raciones";
@@ -19,11 +19,11 @@ export const pdfPropio = (plan) => idiomaApp() !== "es" || esAmericano() || !pla
 
 function componer({ planJ, plan, perfil, lang, pesos, compra, fmtCant, gasto }) {
   const en = lang === "en";
-  const r = (ingles, espanol) => cadena(en ? ingles : espanol);
+  const r = (ingles, espanol) => aqui(cadena(en ? ingles : espanol));
   const txt = (s) => (en ? s : cadena(s));   // español → mexicano; las recetas ya llegan traducidas en los demás
   // Coma decimal en los idiomas que la usan ("2.8 g" → "2,8 g"); en inglés y en México, punto.
-  const coma = (s) => (/^(en|mx)$/.test(idiomaApp()) ? s : String(s).replace(/(^|[^\w.,:/])(\d+)\.(\d{1,2})(?![\d/]|\.\d)/g, "$1$2,$3"));
-  const nombre = (n) => txt(nomEn(n));
+  const coma = (s) => (/^(en|mx)$/.test(idiomaApp()) ? aqui(s) : String(s).replace(/(^|[^\w.,:/])(\d+)\.(\d{1,2})(?![\d/]|\.\d)/g, "$1$2,$3"));
+  const nombre = (n) => aqui(txt(nomEn(n)));
   const recetas = [], vistas = new Set();
 
   const platosDe = (m) => (m.compuesta && Array.isArray(m.platos) && m.platos.length
