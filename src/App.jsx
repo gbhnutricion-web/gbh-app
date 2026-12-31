@@ -3567,7 +3567,7 @@ function StepsWidget({done,stepCount,onToggle,onUpdateSteps,movil}){
             <span style={{fontSize:22}}>👟</span>
             <div>
               <div style={{fontSize:14,fontWeight:800,color:done?T.t1:"rgba(255,255,255,0.55)"}}>{t("stepsLabel")}</div>
-              <div style={{fontSize:11,color:T.au1,fontWeight:700}}>{t("stepsXP",{n:stepCount.toLocaleString()})}</div>
+              <div style={{fontSize:11,color:T.au1,fontWeight:700}}>{t("stepsXP",{n:stepCount.toLocaleString(regional(enIngles()))})}</div>
             </div>
           </div>
         </div>
@@ -4523,7 +4523,7 @@ function CalcTab({weights,profile,setProfile,lang}){
           return llegaEnPlazo({peso:saved.currentW,meta:saved.goalW,tdee:saved.tdee,target:saved.base||saved.target,dias:saved.plazo})
             ? (EN?`to reach ${kg} kg in ${pl}`:`para llegar a ${kg} kg en ${pl}`) : (EN?`on your way to ${kg} kg`:`camino de ${kg} kg`); })()}</div>}
         <div style={{display:"flex",alignItems:"baseline",justifyContent:"center",gap:6}}>
-          <span style={{fontSize:64,fontWeight:900,color:T.g2,lineHeight:1,textShadow:`0 0 30px ${T.g1}80`}}>{saved.target.toLocaleString()}</span>
+          <span style={{fontSize:64,fontWeight:900,color:T.g2,lineHeight:1,textShadow:`0 0 30px ${T.g1}80`}}>{saved.target.toLocaleString(regional(lang==="en"))}</span>
           <span style={{fontSize:18,color:T.t2,fontWeight:700}}>{t("calcKcal")}</span>
         </div>
         {saved.goalW&&saved.loseGain&&(
@@ -4540,7 +4540,7 @@ function CalcTab({weights,profile,setProfile,lang}){
         )}
         {saved.base&&saved.base!==saved.target&&(
           <div style={{marginTop:12,fontSize:13,color:T.t2,lineHeight:1.5,fontFamily:"'DM Sans',sans-serif"}}>
-            {lang==="en"?`Adjusted for how your weight is going. Usually: ${saved.base.toLocaleString()} kcal`:`Ajustadas según va tu peso. Las de siempre: ${saved.base.toLocaleString()} kcal`}
+            {lang==="en"?`Adjusted for how your weight is going. Usually: ${saved.base.toLocaleString(regional(true))} kcal`:`Ajustadas según va tu peso. Las de siempre: ${saved.base.toLocaleString(regional(false))} kcal`}
           </div>
         )}
       </div>
@@ -4550,7 +4550,7 @@ function CalcTab({weights,profile,setProfile,lang}){
         {[{l:t("calcBMR"),v:saved.bmr,c:T.t2},{l:t("calcTDEE"),v:saved.tdee,c:T.xp},saved.goalW?{l:t("calcAdj"),v:`${saved.adj>0?"−":"+"}${Math.abs(saved.adj)}`,c:T.au1}:null].filter(Boolean).map(({l,v,c})=>(
           <div key={l} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"10px 0",borderBottom:"1px solid rgba(255,255,255,0.07)"}}>
             <span style={{fontSize:13,color:T.t2,fontFamily:"'DM Sans',sans-serif"}}>{l}</span>
-            <span style={{fontSize:15,fontWeight:900,color:c}}>{typeof v==="number"?v.toLocaleString():v} kcal</span>
+            <span style={{fontSize:15,fontWeight:900,color:c}}>{typeof v==="number"?v.toLocaleString(regional(lang==="en")):v} kcal</span>
           </div>
         ))}
         {/* Resumen de datos de entrada */}
@@ -11036,7 +11036,7 @@ export function GBHApp(){
                       </div>
                     )}
                     {li.nota&&(
-                      <div style={{fontSize:12,color:T.t2,fontFamily:"'DM Sans',sans-serif",lineHeight:1.45,background:alpha(T.au1,0.06),border:`1px solid ${alpha(T.au1,0.18)}`,borderRadius:10,padding:"7px 10px"}}><span style={{color:T.au1}}>💬</span> "{li.nota}"{li.notaFecha?` · ${li.notaFecha.slice(8,10)}/${li.notaFecha.slice(5,7)}`:""}</div>
+                      <div style={{fontSize:12,color:T.t2,fontFamily:"'DM Sans',sans-serif",lineHeight:1.45,background:alpha(T.au1,0.06),border:`1px solid ${alpha(T.au1,0.18)}`,borderRadius:10,padding:"7px 10px"}}><span style={{color:T.au1}}>💬</span> "{li.nota}"{li.notaFecha?` · ${fechaDM(li.notaFecha)}`:""}</div>
                     )}
                   </div>
                 )}

@@ -3569,5 +3569,7 @@ export default {
 "One step left: create your account with this email, connect your bank and set your price.": "Ett steg kvar: skapa ditt konto med den här e-postadressen, anslut din bank och välj ditt pris.",
 "GBH Nutrition. Caffeine model used in the app (September 2026, in Spanish).": "GBH Nutrition. Appens koffeinmodell (september 2026, på spanska).",
 "GBH Nutrition. Creatine model used in the app (October 2026, in Spanish).": "GBH Nutrition. Appens kreatinmodell (oktober 2026, på spanska).",
+"GBH reminders": "GBH-påminnelser",
+"Meals, supplements, weigh-in and streak": "Måltider, tillskott, vägning och svit",
 "Create my account": "Skapa mitt konto",
 };

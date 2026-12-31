@@ -1,4 +1,5 @@
 import { esAmericano } from "./unidades.js";
+import { encima } from "./i18n/capa.js";
 // ─── Textos en inglés del juego, de la oveja, de la ruleta, de los cofres y de los avisos ───
 // tx("texto en español") devuelve el inglés si la app está en inglés; si no hay traducción,
 // deja el español. Los números viajan como «#»: "Te quedan 2 hoy" busca "Te quedan # hoy".
@@ -219,5 +220,11 @@ export function tx(texto, vars) {
 
 // Fecha AAAA-MM-DD como día/mes, y decimales con coma en español
 // Con unidades americanas la fecha va mes/día.
-export const fechaDM = (d) => (/^\d{4}-\d{2}-\d{2}/.test(d || "") ? (esAmericano() ? `${d.slice(5, 7)}/${d.slice(8, 10)}` : `${d.slice(8, 10)}/${d.slice(5, 7)}`) : d);
+// «09/12» en casi todos; «12/09» en Estados Unidos; «9.12.» en alemán y finés, que es como se escribe allí.
+export const fechaDM = (d) => {
+  if (!/^\d{4}-\d{2}-\d{2}/.test(d || "")) return d;
+  const dd = d.slice(8, 10), mm = d.slice(5, 7);
+  if (["de", "fi"].includes(encima())) return `${+dd}.${+mm}.`;
+  return esAmericano() ? `${mm}/${dd}` : `${dd}/${mm}`;
+};
 export const dec1 = (n) => { const s = Number(n).toFixed(1); return enIngles() ? s : s.replace(".", ","); };
