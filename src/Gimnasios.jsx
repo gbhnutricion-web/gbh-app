@@ -233,12 +233,6 @@ export default function Gimnasios({ verificar, guardar }) {
 
 const APP_STORE = "https://apps.apple.com/es/app/id6807161350";
 
-// Lo que ve un dueño que abre el ejemplo: la página de sus socios, con el botón apagado. No crea nada ni cobra.
-const EsEjemplo = ({ en }) => {
-  const t = (es, ing) => (en ? ing : es);
-  return <p className="ejem"><b>{t("Esto es un ejemplo.", "This is an example.")}</b> {t("Así verán tus socios la página. Aquí no se cobra nada.", "This is the page your members will see. Nothing is charged here.")} <a href="/gimnasios">{t("Volver", "Go back")}</a></p>;
-};
-
 // /g/SOC-… · el enlace que el dueño comparte con sus socios. Guarda el código y la cuenta nueva se suma al gimnasio.
 export function SocioGimnasio({ codigo, verificar, guardar }) {
   const [en, setLang] = useIdioma();
@@ -278,7 +272,6 @@ export function SocioGimnasio({ codigo, verificar, guardar }) {
         {ok && <a className="baja" href="#apuntarse">{t("Ver cómo apuntarme ↓", "See how to join ↓")}</a>}
       </div></header>
       <main className="w">
-        {enMuestra() && <EsEjemplo en={en} />}
         {!ok && caja}
         <Presentacion en={en} />
         <h2>{t("Más detalles", "More details")}</h2>
@@ -377,7 +370,6 @@ export function PlazaGimnasio({ codigo, ver, pagar, confirmar, guardar }) {
         {venta && <a className="baja" href="#apuntarse">{t("Ver cómo apuntarme ↓", "See how to join ↓")}</a>}
       </div></header>
       <main className="w">
-        {enMuestra() && <EsEjemplo en={en} />}
         {!venta && caja}
         {!vuelta && r && r.ok && <Presentacion en={en} />}
         <h2>{t("Más detalles", "More details")}</h2>

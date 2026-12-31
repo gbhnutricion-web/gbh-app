@@ -15,9 +15,6 @@ export const conCap = (en) => { const l = idi(en); return ["es", "mx", "en", "de
 export const cap = (en, n) => `https://gbhnutricion.es/cap/${conCap(en)}/${n}.webp`;
 
 const CSS = `
-.gy .ejem{margin:0 0 14px;padding:12px 16px;border-radius:12px;background:#fbf3dc;border:1px solid #c9a84c;color:#0d2818}
-.gy .ejem a{color:#1a6b3c;font-weight:700}
-.gy .ejem+.caja{margin-top:14px}
 .gy .btn:disabled{cursor:not-allowed}
 .gy .inv .caja{margin:12px 0 0}
 
