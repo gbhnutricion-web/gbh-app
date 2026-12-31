@@ -59,6 +59,11 @@ workflows:
         script: npx capacitor-assets generate --android --iconBackgroundColor '#081208' --splashBackgroundColor '#081208'
       - name: Sincronizar web -> nativo
         script: npx cap sync android
+      - name: Comprobar el nombre de la app en los siete idiomas de fuera
+        script: |
+          for l in en de fr it pt sv fi; do
+            grep -q 'name="app_name">GBH ' "android/app/src/main/res/values-$l/strings.xml" || { echo "Falta el nombre en $l"; exit 1; }
+          done
       - name: Comprobar que el targetSdk es 36 (lo exige Play desde el 31-ago-2026)
         script: |
           grep -q 'targetSdkVersion = 36' android/variables.gradle \
@@ -186,6 +191,12 @@ workflows:
           grep -A1 CFBundleDevelopmentRegion ios/App/App/Info.plist | grep -q '<string>es</string>' || { echo "CFBundleDevelopmentRegion no es es"; exit 1; }
           grep -q CFBundleLocalizations ios/App/App/Info.plist || { echo "Falta CFBundleLocalizations en Info.plist"; exit 1; }
           grep -q 'developmentRegion = es;' ios/App/App.xcodeproj/project.pbxproj || { echo "developmentRegion del pbxproj no es es"; exit 1; }
+          # Los permisos y el nombre, en los ocho idiomas (31-dic-2026).
+          for l in es en de fr it pt sv fi; do
+            plutil -lint "ios/App/App/$l.lproj/InfoPlist.strings" || { echo "InfoPlist.strings de $l falta o esta mal"; exit 1; }
+            grep -q "path = $l.lproj/InfoPlist.strings" ios/App/App.xcodeproj/project.pbxproj || { echo "InfoPlist.strings de $l no esta en el proyecto"; exit 1; }
+          done
+          plutil -lint ios/App/App.xcodeproj/project.pbxproj
       - name: Comprobar los pasos del movil en iOS (podometro si; Health Connect y HealthKit no)
         script: |
           grep -q NSMotionUsageDescription ios/App/App/Info.plist || { echo "Falta NSMotionUsageDescription: iOS mataria la app al leer los pasos"; exit 1; }
@@ -214,6 +225,11 @@ workflows:
           xcode-project build-ipa \
             --project "ios/App/App.xcodeproj" \
             --scheme "App"
+      - name: Comprobar que el IPA lleva los permisos en los ocho idiomas
+        script: |
+          N=$(unzip -l build/ios/ipa/*.ipa | grep -c 'App.app/[a-z]*\.lproj/InfoPlist\.strings')
+          [ "$N" = "8" ] || { echo "El IPA lleva $N InfoPlist.strings y tienen que ser 8"; exit 1; }
+          echo "OK: permisos y nombre en ocho idiomas dentro del IPA"
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log

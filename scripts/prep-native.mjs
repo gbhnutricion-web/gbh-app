@@ -181,6 +181,19 @@ if (existsSync(ANDROID)) {
     t.includes('name="health_connect_privacy_policy_url"') ? t
       : t.replace(/<\/resources>/, '    <string name="health_connect_privacy_policy_url">https://app.gbhnutricion.es/legal/</string>\n</resources>')
   ) || log("AVISO: no hay android/app/src/main/res/values/strings.xml");
+  //  c) El nombre bajo el icono, en el idioma del teléfono (31-dic-2026): antes ponía «GBH
+  //     Nutrición» en todos. Lo que no se traduce se marca, para que la revisión de Android no
+  //     tumbe la compilación por textos sin traducir.
+  const NOMBRES = { en: "GBH Nutrition", de: "GBH Ernährung", fr: "GBH Nutrition", it: "GBH Nutrition", pt: "GBH Nutrição", sv: "GBH Nutrition", fi: "GBH Nutrition" };
+  const RES = join(ANDROID, "app", "src", "main", "res");
+  editar(join(RES, "values", "strings.xml"), (t) =>
+    t.replace(/<string name="(package_name|custom_url_scheme|health_connect_privacy_policy_url)">/g, '<string name="$1" translatable="false">'));
+  for (const [l, n] of Object.entries(NOMBRES)) {
+    mkdirSync(join(RES, `values-${l}`), { recursive: true });
+    writeFileSync(join(RES, `values-${l}`, "strings.xml"),
+      `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <string name="app_name">${n}</string>\n    <string name="title_activity_main">${n}</string>\n</resources>\n`, "utf8");
+  }
+  log(`Android: nombre de la app en ${Object.keys(NOMBRES).length + 1} idiomas`);
 }
 
 /* ── iOS ──────────────────────────────────────────────────────────────── */
@@ -261,6 +274,80 @@ if (existsSync(PLIST)) {
     .replace(/knownRegions = \(([^)]*)\);/g, (m, dentro) =>
       /(^|[\s,])es,/.test(dentro) ? m : `knownRegions = (${dentro.replace(/\s*$/, "")}\n\t\t\t\tes,\n\t\t\t);`));
   log("iOS: idioma de desarrollo = es");
+
+  // LOS PERMISOS Y EL NOMBRE, EN EL IDIOMA DEL TELÉFONO (31-dic-2026). El Info.plist solo guarda
+  // UN texto por clave: con él, los avisos de cámara, fotos y pasos salían en español en todos los
+  // idiomas. iOS lee el del teléfono en <idioma>.lproj/InfoPlist.strings, y solo si el fichero
+  // entra en la fase Resources del proyecto: por eso se escribe y además se registra en el pbxproj.
+  const PERMISOS = {
+    es: { n: CLAVES.CFBundleDisplayName, c: CLAVES.NSCameraUsageDescription, f: CLAVES.NSPhotoLibraryUsageDescription,
+      g: CLAVES.NSPhotoLibraryAddUsageDescription, m: CLAVES.NSMotionUsageDescription },
+    en: { n: "GBH Nutrition",
+      c: "GBH uses the camera only when you choose to: for your profile photo, to take a photo of your plate and work out its calories, or to scan a product barcode. The photo of your plate is processed and never stored.",
+      f: "GBH opens your photos only when you pick one: as your profile photo or to work out the calories in a dish.",
+      g: "GBH saves to your photo library the images you choose to download from the app.",
+      m: "GBH reads the steps your iPhone counts so they go straight into your daily 10,000-step mission. Only the number of steps, never shared with third parties." },
+    de: { n: "GBH Ernährung",
+      c: "GBH nutzt die Kamera nur, wenn du es möchtest: für dein Profilbild, um deinen Teller zu fotografieren und die Kalorien zu berechnen oder um den Barcode eines Produkts zu scannen. Das Foto des Tellers wird ausgewertet und nicht gespeichert.",
+      f: "GBH greift nur dann auf deine Fotos zu, wenn du eines auswählst: als Profilbild oder um die Kalorien eines Gerichts zu berechnen.",
+      g: "GBH speichert in deinen Fotos die Bilder, die du aus der App herunterlädst.",
+      m: "GBH liest die Schritte, die dein iPhone zählt, und trägt sie automatisch in deine tägliche Mission mit 10.000 Schritten ein. Nur die Anzahl der Schritte, ohne Weitergabe an Dritte." },
+    fr: { n: "GBH Nutrition",
+      c: "GBH utilise l’appareil photo seulement quand tu le choisis : pour ta photo de profil, pour photographier ton assiette et calculer ses calories, ou pour lire le code-barres d’un produit. La photo de l’assiette est analysée et n’est pas conservée.",
+      f: "GBH accède à tes photos seulement quand tu en choisis une : comme photo de profil ou pour calculer les calories d’un plat.",
+      g: "GBH enregistre dans tes photos les images que tu choisis de télécharger depuis l’app.",
+      m: "GBH lit les pas comptés par ton iPhone pour les ajouter automatiquement à ta mission quotidienne de 10 000 pas. Uniquement le nombre de pas, sans partage avec des tiers." },
+    it: { n: "GBH Nutrition",
+      c: "GBH usa la fotocamera solo quando lo scegli tu: per la foto del profilo, per fotografare il tuo piatto e calcolarne le calorie, o per leggere il codice a barre di un prodotto. La foto del piatto viene analizzata e non viene salvata.",
+      f: "GBH accede alle tue foto solo quando ne scegli una: come foto del profilo o per calcolare le calorie di un piatto.",
+      g: "GBH salva nelle tue foto le immagini che scegli di scaricare dall’app.",
+      m: "GBH legge i passi contati dal tuo iPhone per aggiungerli da soli alla tua missione quotidiana di 10.000 passi. Solo il numero di passi, senza condividerlo con terzi." },
+    pt: { n: "GBH Nutrição",
+      c: "A GBH usa a câmara só quando tu escolhes: para a tua foto de perfil, para fotografares o teu prato e calcular as calorias, ou para ler o código de barras de um produto. A foto do prato é analisada e não é guardada.",
+      f: "A GBH acede às tuas fotos só quando escolhes uma: como foto de perfil ou para calcular as calorias de um prato.",
+      g: "A GBH guarda nas tuas fotos as imagens que decides transferir a partir da app.",
+      m: "A GBH lê os passos que o teu iPhone conta para os registar automaticamente na tua missão diária de 10.000 passos. Só o número de passos, sem o partilhar com terceiros." },
+    sv: { n: "GBH Nutrition",
+      c: "GBH använder kameran bara när du väljer det: för din profilbild, för att fotografera din tallrik och räkna ut kalorierna eller för att läsa av streckkoden på en produkt. Bilden på tallriken analyseras och sparas inte.",
+      f: "GBH öppnar dina bilder bara när du väljer en: som profilbild eller för att räkna ut kalorierna i en rätt.",
+      g: "GBH sparar de bilder du väljer att ladda ner från appen i ditt bildbibliotek.",
+      m: "GBH läser stegen som din iPhone räknar och för in dem automatiskt i ditt dagliga uppdrag på 10 000 steg. Bara antalet steg, utan att dela det med tredje part." },
+    fi: { n: "GBH Nutrition",
+      c: "GBH käyttää kameraa vain, kun itse valitset sen: profiilikuvaa varten, annoksesi kuvaamiseen ja sen kalorien laskemiseen tai tuotteen viivakoodin lukemiseen. Annoksen kuva analysoidaan, eikä sitä tallenneta.",
+      f: "GBH käyttää kuviasi vain, kun valitset niistä yhden: profiilikuvaksi tai annoksen kalorien laskemiseen.",
+      g: "GBH tallentaa kuviisi ne kuvat, jotka päätät ladata sovelluksesta.",
+      m: "GBH lukee iPhonesi laskemat askeleet ja lisää ne automaattisesti päivittäiseen 10 000 askeleen tehtävääsi. Vain askelten määrän, eikä sitä jaeta kolmansille osapuolille." },
+  };
+  const LENGUAS = Object.keys(PERMISOS);
+  const comillas = (s) => `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+  for (const [l, p] of Object.entries(PERMISOS)) {
+    mkdirSync(join(ROOT, "ios", "App", "App", `${l}.lproj`), { recursive: true });
+    writeFileSync(join(ROOT, "ios", "App", "App", `${l}.lproj`, "InfoPlist.strings"),
+      [["CFBundleDisplayName", p.n], ["NSCameraUsageDescription", p.c], ["NSPhotoLibraryUsageDescription", p.f],
+        ["NSPhotoLibraryAddUsageDescription", p.g], ["NSMotionUsageDescription", p.m]]
+        .map(([k, v]) => `${k} = ${comillas(v)};\n`).join(""), "utf8");
+  }
+  editar(PBXPROJ, (t) => {
+    if (t.includes("InfoPlist.strings")) return t;
+    const id = (i) => `6B48A1000000000000000${String(i).padStart(3, "0")}`;   // 24 hexadecimales, fijos
+    const poner = (texto, ancla, nuevo) => {
+      if (texto.split(ancla).length !== 2) { console.error(`pbxproj: no encaja «${ancla.trim()}»`); process.exit(1); }
+      return texto.replace(ancla, () => nuevo);
+    };
+    let o = poner(t, "/* End PBXBuildFile section */",
+      `\t\t${id(1)} /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = ${id(2)} /* InfoPlist.strings */; };\n/* End PBXBuildFile section */`);
+    o = poner(o, "/* End PBXFileReference section */", LENGUAS.map((l, i) =>
+      `\t\t${id(10 + i)} /* ${l} */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ${l}; path = ${l}.lproj/InfoPlist.strings; sourceTree = "<group>"; };\n`).join("") + "/* End PBXFileReference section */");
+    o = poner(o, "/* End PBXVariantGroup section */",
+      `\t\t${id(2)} /* InfoPlist.strings */ = {\n\t\t\tisa = PBXVariantGroup;\n\t\t\tchildren = (\n${LENGUAS.map((l, i) => `\t\t\t\t${id(10 + i)} /* ${l} */,\n`).join("")}\t\t\t);\n\t\t\tname = InfoPlist.strings;\n\t\t\tsourceTree = "<group>";\n\t\t};\n/* End PBXVariantGroup section */`);
+    o = poner(o, "/* Assets.xcassets */,\n", `/* Assets.xcassets */,\n\t\t\t\t${id(2)} /* InfoPlist.strings */,\n`);
+    o = poner(o, "/* Assets.xcassets in Resources */,\n", `/* Assets.xcassets in Resources */,\n\t\t\t\t${id(1)} /* InfoPlist.strings in Resources */,\n`);
+    return o.replace(/knownRegions = \(([^)]*)\);/g, (m, dentro) => {
+      const hay = dentro.split(",").map((s) => s.trim()).filter(Boolean);
+      return `knownRegions = (\n${[...hay, ...LENGUAS.filter((l) => !hay.includes(l))].map((l) => `\t\t\t\t${l},\n`).join("")}\t\t\t);`;
+    });
+  });
+  log(`iOS: permisos y nombre en ${LENGUAS.length} idiomas`);
 }
 
 // ── Avatar del paciente en los avisos (26-dic-2026) ────────────────────────────
