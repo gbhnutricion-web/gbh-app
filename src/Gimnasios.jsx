@@ -114,7 +114,7 @@ export default function Gimnasios({ verificar, guardar }) {
   const [socios, setSocios] = useState(20);
   const moneda = monedaLocal(), COMISION = COMISIONES[moneda];
   const plaza = moneda === "USD" || moneda === "EUR" ? PRECIO_PLAZA : 0;   // en libras y pesos no hay importe
-  const abierto = moneda === "USD";   // la compra desde la app está abierta solo en dólares
+  const abierto = plaza > 0;   // la compra desde la app está abierta en dólares y en euros
   const esPlazas = opcion === "plazas";
   // Importe en la moneda del gimnasio, escrito como toca en español y en inglés
   const imp = (n) => moneda === "GBP" ? [`£${n}`, `£${n}`] : moneda === "USD" ? [`$${n}`, `$${n}`] : moneda === "MXN" ? [`${n} pesos`, `${n} pesos`] : [`${n} €`, `€${n}`];

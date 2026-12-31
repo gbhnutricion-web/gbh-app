@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { MIN_PLAZAS, dinero } from "./gimnasios.js";
 import { cartelPlazas, enlacePlaza, qrPlazas } from "./cartelPlazas.js";
+import { conCap } from "./MuestraGimnasio.jsx";
 
 // Plazas del gimnasio: las compra, conecta su banco, pone su precio y salen su QR y su cartel. Los socios pagan a su cuenta.
 // Comisión de tarjeta: aproximada; la cobra Stripe al gimnasio.
@@ -97,6 +98,8 @@ export default function Plazas({ panel, en, T, api, ponPrecio, recargar, nativo,
   const [n, setN] = useState(MIN_PLAZAS), [pv, setPv] = useState(p.precio ? String(p.precio) : ""), [ver, setVer] = useState(false);
   const [oc, setOc] = useState(false), [msg, setMsg] = useState(""), [arch, setArch] = useState(null), [mas, setMas] = useState(false);
   const toco = useRef(false), url = enlacePlaza(panel.enlace);
+  // El cartel sale en el idioma del dueño; las letras pintadas solo saben escribir «$25 A MONTH».
+  const idioma = conCap(en), conPvp = mon === "USD" && idioma === "en";
   const activa = p.estado === "activa", hechos = [activa, !!p.cobra, !!p.precio && !!p.cobra];
 
   // Al volver de pagar o del banco se pregunta a Stripe sin esperar al aviso; se reintenta un rato.
@@ -109,10 +112,10 @@ export default function Plazas({ panel, en, T, api, ponPrecio, recargar, nativo,
 
   useEffect(() => {
     if (!hechos[2] || nativo) return;
-    let vivo = true; const d = { gimnasio: panel.gimnasio, codigo: panel.enlace, precio: p.precio, moneda: mon, conPrecio: ver };
+    let vivo = true; const d = { gimnasio: panel.gimnasio, codigo: panel.enlace, precio: p.precio, moneda: mon, conPrecio: ver && conPvp, fondo: idioma };
     Promise.all([qrPlazas(d), cartelPlazas(d)]).then((a) => vivo && setArch(a)).catch(() => vivo && setMsg(t("No se ha podido componer el cartel. Recarga la página.", "The poster could not be made. Reload the page.")));
     return () => { vivo = false; };
-  }, [hechos[2], p.precio, ver, panel.enlace]);
+  }, [hechos[2], p.precio, ver, panel.enlace, idioma]);
 
   const falla = (r) => setMsg(r && r.motivo === "precio" ? t("Pon un precio entre 1 y 5.000.", "Set a price between 1 and 5,000.") : t("No se ha podido. Inténtalo otra vez en un minuto.", "That did not work. Try again in a minute."));
   const ir = async (ruta, cuerpo) => { if (oc) return; setOc(true); setMsg(""); const r = await api(ruta, cuerpo || {}); if (r && r.url) { window.location.href = r.url; return; } setOc(false); if (r && r.ok) { setMsg(t("Hecho.", "Done.")); recargar(); } else falla(r); };
@@ -165,7 +168,7 @@ export default function Plazas({ panel, en, T, api, ponPrecio, recargar, nativo,
         <Archivo titulo={t("QR y enlace", "QR and link")} blob={arch && arch[0]} nombre="GBH-QR.png" en={en} T={T} boton={boton} />
         <Archivo titulo={t("Tu cartel", "Your poster")} blob={arch && arch[1]} nombre="GBH-poster.jpg" en={en} T={T} boton={boton} />
       </div>
-      <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 14, marginBottom: 10 }}><input type="checkbox" checked={ver} onChange={(e) => setVer(e.target.checked)} />{t("Mostrar mi precio en el cartel", "Show my price on the poster")}</label>
+      {conPvp && <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 14, marginBottom: 10 }}><input type="checkbox" checked={ver} onChange={(e) => setVer(e.target.checked)} />{t("Mostrar mi precio en el cartel", "Show my price on the poster")}</label>}
       <button type="button" style={{ ...boton, background: "transparent", color: T.t1, border: `2px solid ${T.cta1}`, fontSize: 14, overflowWrap: "anywhere" }} onClick={() => { try { navigator.clipboard.writeText(url).then(() => setMsg(t("Enlace copiado.", "Link copied."))); } catch { /* sin portapapeles: el enlace se ve igual */ } }}>{url.replace("https://", "")}<br /><span style={{ fontWeight: 600 }}>{t("Tocar para copiar", "Tap to copy")}</span></button>
     </div>}
 

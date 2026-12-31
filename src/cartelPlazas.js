@@ -40,8 +40,9 @@ function pintaQr(k,m,x,y,lado,color){
   m.forEach((f,r)=>f.forEach((v,c)=>{if(v)k.fillRect(Math.round(x+d)+c*u,Math.round(y+d)+r*u,u,u);}));
 }
 
+const FONDOS=["de","en","es","fr","mx","pt"];   // los fondos pintados que hay en public/cartel; en otro idioma, el inglés
 export async function cartelPlazas({gimnasio,codigo,precio,moneda,conPrecio=true,url=enlacePlaza(codigo),fondo:cual="en"}){
-  const [fondo,atlas]=await Promise.all([imagen(`/cartel/${cual}.webp`),imagen("/cartel/letras.webp")]);
+  const [fondo,atlas]=await Promise.all([imagen(`/cartel/${FONDOS.includes(cual)?cual:"en"}.webp`),imagen("/cartel/letras.webp")]);
   const c=lienzo(fondo.width,fondo.height),k=c.getContext("2d"),nombre=partir(paraPintar(gimnasio)||"YOUR GYM");
   k.drawImage(fondo,0,0);
   k.shadowColor="rgba(0,0,0,.6)"; k.shadowBlur=14; k.shadowOffsetY=3;
