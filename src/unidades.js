@@ -76,8 +76,22 @@ const cocina = (n) => (n < 1 ? r1(n) : n < 10 ? Math.round(n * 2) / 2 : Math.rou
 const gramos = regla("g|gr|gramos|grams?", (n) => n / 28.3495, "oz", (n) => (n < 0.1 ? 0.1 : cocina(n)));
 const mililitros = regla("ml|mL", (n) => n / 29.5735, "fl oz", (n) => (n < 0.1 ? 0.1 : cocina(n)));
 const litros = regla("l|L|litros?|litres?", (n) => n * 33.814, "fl oz", cocina);
+const milimetros = regla("mm", (n) => n / 25.4, "in", (n) => (n < 0.1 ? 0.1 : r1(n)));
+// «200 grados», «180º», «180°»: solo entre 80 y 260, que es el horno; un ángulo de 45º no se toca.
+const GRADOS = /(^|[^\d.,])(\d{2,3})(?:(\s?[-–—]\s?| a | to )(\d{2,3}))?\s?(?:grados(?: cent[ií]grados| celsius)?|degrees(?: celsius)?|°|º)(?![\p{L}\d]|\s?[CF]\b)/giu;
+const grados = (s) => s.replace(GRADOS, (t, x, n, sep, m) => { const u = +(m || n); if (u < 80 || u > 260) return t;
+  const f = (c) => Math.round((c * 1.8 + 32) / 5) * 5; return x + f(+n) + (sep ? sep + f(+m) : "") + " °F"; });
 /** Solo para ingredientes, compra y preparación: los gramos de los macros NO se convierten. */
-export const enCocina = (s) => (esAmericano() && typeof s === "string" ? litros(mililitros(gramos(aAmericano(s)))) : s);
+export const enCocina = (s) => (esAmericano() && typeof s === "string" ? litros(mililitros(gramos(milimetros(aAmericano(grados(s)))))) : s);
+
+/** Un lienzo no pasa por la capa: sus textos se convierten al pintarlos. */
+export const lienzoAmericano = (x) => {
+  if (!x || !esAmericano()) return x;
+  const f = x.fillText.bind(x), m = x.measureText.bind(x);
+  x.fillText = (t, ...r) => f(aAmericano(String(t)), ...r);
+  x.measureText = (t) => m(aAmericano(String(t)));
+  return x;
+};
 
 const esTexto = (h) => typeof h === "string" || typeof h === "number";
 const nada = (h) => h === null || h === undefined || h === true || h === false;

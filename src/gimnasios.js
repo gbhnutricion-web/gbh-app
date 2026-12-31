@@ -105,3 +105,14 @@ export function filasRankingGimnasio(r) {
       lastWeightDate: d == null ? null : p.last_weight_date || null, fechaConocida: true };
   });
 }
+
+// Motivos por los que no se activa una plaza ya pagada (gbh_plaza_canjear)
+export function textoMotivoPlaza(r, en) {
+  const m = (r && r.motivo) || '';
+  if (m === 'pendiente') return en ? 'Your payment is still being confirmed.' : 'Tu pago todavía se está confirmando.';
+  if (m === 'usada') return en ? 'This place is already in use on another account.' : 'Esta plaza ya se usa en otra cuenta.';
+  if (m === 'ya_tiene') return en ? 'You already have a place at a gym.' : 'Ya tienes una plaza en un gimnasio.';
+  if (m === 'premium') return en ? 'Your plan already includes everything.' : 'Tu plan ya lo incluye todo.';
+  if (m === 'es_dueno') return en ? 'This is the gym’s account. Sign in with the member’s account.' : 'Esta es la cuenta del gimnasio. Entra con la del socio.';
+  return en ? 'Ask at your gym.' : 'Pregunta en tu gimnasio.';
+}

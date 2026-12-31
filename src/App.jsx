@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import { createPortal } from "react-dom";
 import { LEMA_EN, marca } from "./marca.js";
 import { cadena, encima, enMx, idiomaApp, inicialesDias, recetasEncima, regional, rotuloMarca } from "./i18n/capa.js"; // alemán y francés encima del inglés (27-dic-2026)
-import { elegirUnidades, enCocina, esAmericano, estatura, leerPeso, uPeso, verEstatura, verPeso } from "./unidades.js"; // libras y pies (30-dic-2026)
+import { elegirUnidades, enCocina, esAmericano, estatura, leerPeso, lienzoAmericano, uPeso, verEstatura, verPeso } from "./unidades.js"; // libras y pies (30-dic-2026)
 import { CampoMedida } from "./CampoMedida.jsx";
 import { SelectorIdioma } from "./Desplegable.jsx";
 import { urlBo, pngBo } from "./boImagen.js";                                  // Bo dibujado una vez: rankings y juegos
@@ -22,6 +22,7 @@ const FotoPlatoInicio = React.lazy(() => import("./FotoPlato.jsx").then(m => ({ 
 const PlanTab = React.lazy(() => import("./PlanTab.jsx"));
 const Gimnasios = React.lazy(() => import("./Gimnasios.jsx"));   // landing /gimnasios
 const SocioGimnasio = React.lazy(() => import("./Gimnasios.jsx").then(m => ({ default: m.SocioGimnasio })));   // /g/SOC-…
+const PlazaGimnasio = React.lazy(() => import("./Gimnasios.jsx").then(m => ({ default: m.PlazaGimnasio })));   // /p/SOC-…
 const Afiliados = React.lazy(() => import("./Afiliados.jsx"));   // 🏋️ panel del dueño de un gimnasio
 const QuizModal = React.lazy(() => import("./QuizModal.jsx"));
 // Inglés bajo demanda (MAESTRO-2026-1238): TRANS.en llega de transEn.js; mientras, t() usa el español.
@@ -48,7 +49,7 @@ import { elegirRecetaCambio, permitidasDePlanes, normNombreCambio, claveMemoriaC
 import { rolPlatoMenu, listasPlatoMenu, elegirPlatoMenu, recomponerMenu } from "./cambioReceta"; // menús de 1º y 2º: cada plato se cambia por separado (12-oct-2026)
 import { CribadoRecetas, BarraMacros } from "./CribadoRecetas";          // 🎯 cribado por kcal y orden por macros en cada categoría (3-dic-2026)
 import { costeEnEuros, precioEstandar, yaPaga } from "./precioEstandar.js";                     // 7 € / 9,99 €: precio y enlace, juntos (MAESTRO-2026-1944)
-import { canjeCerrado, leerPendiente, normalizarCodigo, textoBienvenida, textoMotivo, textoMotivoSocio, guardarPendiente, filasRankingGimnasio } from "./gimnasios.js";
+import { canjeCerrado, leerPendiente, normalizarCodigo, textoBienvenida, textoMotivoPlaza, textoMotivo, textoMotivoSocio, guardarPendiente, filasRankingGimnasio } from "./gimnasios.js";
 import { AGE_LABELS, ACT_LABELS, ENTRENOS, entrenosACategoria, textoEntrenos, calcularKcal } from "./calculoKcal.js";
 import { AmbitoRanking, SinGimnasio, SinRedGimnasio, PocosEnGimnasio } from "./RankingGimnasio.jsx";
 import CodigoGimnasio from "./CodigoGimnasio.jsx"; // invitación del dueño de un gimnasio y sus socios
@@ -1100,6 +1101,21 @@ export const EnlaceAnual = ({perfil, lang}) => {
       {lang==="en"?`or ${an.en} a year`:`o ${an.es} al año`}
     </button>
   );
+};
+
+// Plazas de gimnasio (MAESTRO-2026-2157): comprar plazas, conectar el banco y pagar la plaza. Solo web:
+// en las apps de tienda no se ofrece ningún pago externo. Devuelve el JSON, o null si no hay red.
+const plazasApi = async (ruta, cuerpo) => {
+  if(ES_NATIVO) return null;
+  try{
+    const _s = getSesion();
+    const r = await fetch(`${STRIPE_API}${ruta}`, {
+      method:"POST",
+      headers:{ "Content-Type":"application/json", ...(_s?.token ? { "X-GBH-Sesion": _s.token } : {}) },
+      body: JSON.stringify(cuerpo||{}),
+    });
+    return await r.json().catch(()=>null);
+  }catch(e){ return null; }
 };
 
 // Portal de clientes de Stripe (cancelar suscripción / cambiar método de pago).
@@ -5019,7 +5035,7 @@ function ChestOpenModal({streak, bo, onClose, onCollect, onGoHome}){
 async function generarTarjetaProgreso({nombre, chartData, goalWeight, lang}){
   const W=1080, H=1350;
   const cv=document.createElement("canvas"); cv.width=W; cv.height=H;
-  const x=cv.getContext("2d");
+  const x=lienzoAmericano(cv.getContext("2d"));
   const es=lang!=="en";
   const rr=(px,py,pw,ph,r)=>{x.beginPath();x.moveTo(px+r,py);x.arcTo(px+pw,py,px+pw,py+ph,r);x.arcTo(px+pw,py+ph,px,py+ph,r);x.arcTo(px,py+ph,px,py,r);x.arcTo(px,py,px+pw,py,r);x.closePath();};
   const F=(w,s)=>`${w} ${s}px 'Nunito','Segoe UI Emoji',sans-serif`;
@@ -5149,7 +5165,7 @@ async function generarTarjetaProgreso({nombre, chartData, goalWeight, lang}){
 async function generarTarjetaHito({icono, cifra, etiqueta, sub, nombre, dorada, lang}){
   const W=1080, H=1920;
   const cv=document.createElement("canvas"); cv.width=W; cv.height=H;
-  const x=cv.getContext("2d");
+  const x=lienzoAmericano(cv.getContext("2d"));
   const F=(w,s)=>`${w} ${s}px 'Nunito','Segoe UI Emoji',sans-serif`;
 
   // Fondo verde GBH + halos
@@ -6497,6 +6513,19 @@ export function GBHApp(){
         if(vivo&&r?.ok) showT&&showT({icon:"🏋\uFE0F", title:r.gimnasio||(lang==="en"?"Your gym":"Tu gimnasio"),
           sub: lang==="en"?"You\u2019re signed up through your gym.":"Te has dado de alta con tu gimnasio."});
       }
+      // Plaza pagada en /p/SOC-…: se activa sola al entrar con la cuenta.
+      const plaza=lsGet("gbh:plaza",null);
+      if(plaza?.plaza){
+        const r=await rpcGym("gbh_plaza_canjear",{p_profile:id,p_plaza:plaza.plaza},()=>vivo);
+        if(r&&r.motivo!=="pendiente"&&r.motivo!=="es_dueno") lsSet("gbh:plaza",null);
+        if(r?.ok){
+          const q=(await sbReq("GET",`profiles?id=eq.${id}&select=plan,trial_ends_at,plan_until&limit=1`).catch(()=>null))?.[0];
+          if(q) setProfile(p=>{ if(!p||p.id!==id) return p; const u={...p,plan:q.plan,trial_ends_at:q.trial_ends_at||null,plan_until:q.plan_until||null}; try{lsSet(`gbh:p:${u.id}`,u);}catch{} return u; });
+        }
+        if(vivo&&r) showT&&showT(r.ok
+          ? {icon:"🏋\uFE0F", title:r.gimnasio||(lang==="en"?"Your gym":"Tu gimnasio"), sub: lang==="en"?"Your plan is on.":"Tu plan ya está activo."}
+          : {icon:"🎟\uFE0F", title: lang==="en"?"Place not applied":"Plaza sin aplicar", sub:textoMotivoPlaza(r,lang==="en")});
+      }
       const guardado=lsGet("gbh:gimnasio",null), g=ES_NATIVO?null:leerPendiente(guardado);
       if(g&&g.avisado!==id){
         const r=await rpcGym("gbh_gimnasio_canjear",{p_profile:id,p_codigo:g.codigo},()=>vivo);
@@ -6516,6 +6545,11 @@ export function GBHApp(){
   },[profile?.id]);
   // El panel también sale en las apps de tienda: solo informa. La invitación del dueño se canjea en la web.
   const esDuenoGym=!!(panelGym&&panelGym.id===profile?.id);
+  // Vuelta de Stripe del dueño (?plazas=…): se abre «Afiliados» en cuanto se sabe que lo es.
+  const [vueltaPlazas]=useState(()=>{ try{ const u=new URL(window.location.href), v=u.searchParams.get("plazas");
+    if(v){ u.searchParams.delete("plazas"); window.history.replaceState(window.history.state,"",u.pathname+u.search+u.hash); } return v||""; }catch{ return ""; } });
+  const vueltaHecha=useRef(false);
+  useEffect(()=>{ if(vueltaPlazas&&esDuenoGym&&!vueltaHecha.current){ vueltaHecha.current=true; setTab("afiliados"); } },[vueltaPlazas,esDuenoGym]);
   useEffect(()=>{
     if(tab!=="afiliados") return;
     if(esDuenoGym) cargarPanelGym(profile.id); else setTab("home");
@@ -12947,7 +12981,8 @@ export function GBHApp(){
           onPerfil={()=>setShowPhotoPicker(true)} avisosOn={avisosOn} onAvisos={()=>setShowAvisos(true)}
           muted={muted} onMute={()=>{ const nm=!muted; setMuted(nm); lsSet("gbh:mute",nm); if(!nm) SFX.tap(); }} globoBo={globoBo} onGlobo={()=>ponGlobo(!globoBo)} switchLang={switchLang}
           haltero={conHaltero} onHaltero={ponHaltero}/>}
-        {tab==="afiliados"&&esDuenoGym&&<React.Suspense fallback={<div style={{minHeight:240}}/>}><Afiliados panel={panelGym} lang={lang} T={T} sfx={sfx}/></React.Suspense>}
+        {tab==="afiliados"&&esDuenoGym&&<React.Suspense fallback={<div style={{minHeight:240}}/>}><Afiliados panel={panelGym} lang={lang} T={T} sfx={sfx} api={plazasApi} nativo={ES_NATIVO} vuelta={vueltaPlazas}
+          ponPrecio={(x)=>sbPinRpc("gbh_plaza_precio",{p_profile:profile.id,p_precio:x})} recargar={()=>cargarPanelGym(profile.id)}/></React.Suspense>}
       </LimiteSeccion>
       </div>
 
@@ -14998,8 +15033,13 @@ function RecetasPublicas(){
 const RUTA_GIMNASIOS = typeof window!=='undefined' && !ES_NATIVO && /^\/gimnasios\/?$/.test(window.location.pathname);
 // /g/SOC-… → enlace que el dueño comparte con sus socios.
 const RUTA_SOCIO = typeof window!=='undefined' && !ES_NATIVO && window.location.pathname.match(/^\/g\/([^/]+)\/?$/);
+// /p/SOC-… → el socio paga su plaza al gimnasio (QR del cartel).
+const RUTA_PLAZA = typeof window!=='undefined' && !ES_NATIVO && window.location.pathname.match(/^\/p\/([^/]+)\/?$/);
 
 export default function App(){
+  if(RUTA_PLAZA) return <ErrorBoundary><React.Suspense fallback={null}><PlazaGimnasio codigo={normalizarCodigo(RUTA_PLAZA[1],"SOC")}
+    ver={(c)=>sbPinRpc("gbh_plaza_ver",{p_codigo:c})} pagar={(d)=>plazasApi("/plazas/pagar",d)}
+    confirmar={(d)=>plazasApi("/plazas/confirmar",d)} guardar={(v)=>lsSet("gbh:plaza",v)}/></React.Suspense></ErrorBoundary>;
   if(RUTA_SOCIO) return <ErrorBoundary><React.Suspense fallback={null}><SocioGimnasio codigo={normalizarCodigo(RUTA_SOCIO[1],"SOC")}
     verificar={(c)=>sbPinRpc("gbh_gimnasio_socio_ver",{p_codigo:c})} guardar={(v)=>lsSet("gbh:socio",v)}/></React.Suspense></ErrorBoundary>;
   if(RUTA_GIMNASIOS) return <ErrorBoundary><React.Suspense fallback={null}><Gimnasios
