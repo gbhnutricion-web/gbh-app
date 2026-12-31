@@ -27,8 +27,9 @@ export const enLibras = (libras = LIBRAS, huso = husoLocal()) => !!(libras && li
 export const PESOS = { activo: true, mes: '$149 MXN', anual: '$1,199 MXN' };
 const HUSOS_MX = ['Mexico_City', 'Cancun', 'Merida', 'Monterrey', 'Matamoros', 'Chihuahua', 'Ciudad_Juarez', 'Ojinaga', 'Mazatlan',
   'Bahia_Banderas', 'Hermosillo', 'Tijuana', 'Ensenada', 'Santa_Isabel'].map((c) => `America/${c}`);
-// Dólares (30-dic-2026): PROPUESTA, apagada. Se enciende cuando Alejandro apruebe el precio y los dos enlaces tengan importe en USD en Stripe.
-export const DOLARES = { activo: false, mes: '$9.99', anual: '$79.99' };
+// Dólares en EE. UU. (31-dic-2026, aprobados por Alejandro): los mismos dos enlaces, con importe fijo de 9,99 y 79,99 USD en Stripe.
+// Vuelta atrás: activo: false (y si se quita en Stripe, aquí a la vez).
+export const DOLARES = { activo: true, mes: '$9.99', anual: '$79.99' };
 export const monedaLocal = (huso = husoLocal(), libras = LIBRAS, dolares = DOLARES) => enLibras(libras, huso) ? 'GBP' : HUSOS_MX.includes(huso) ? 'MXN'
   : dolares.activo && husoAmericano(huso) ? 'USD' : 'EUR';
 
