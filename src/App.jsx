@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { LEMA_EN, marca } from "./marca.js";
-import { buscarIngles, cadena, encima, enMx, idiomaApp, inicialesDias, recetasEncima, regional, rotuloMarca } from "./i18n/capa.js"; // alemán y francés encima del inglés (27-dic-2026)
+import { buscarIngles, cadena, encima, enMx, idiomaApp, inicialesDias, recetasEncima, regional, rotuloMarca, verHora, verSupl } from "./i18n/capa.js"; // alemán y francés encima del inglés (27-dic-2026)
 import { elegirUnidades, enCocina, esAmericano, estatura, leerPeso, lienzoAmericano, uPeso, verEstatura, verPeso } from "./unidades.js"; // libras y pies (30-dic-2026)
 import { CampoMedida } from "./CampoMedida.jsx";
 import { Bandera, SelectorIdioma } from "./Desplegable.jsx";
@@ -9122,7 +9122,7 @@ export function GBHApp(){
         const lista=planificarAvisos({
           ahora:new Date(), lang, prefs:avisosPrefs, horario:avisosCfg?.horario,
           planTomas, planNombres:planNombresVis, marcadasHoy:mealsHoy, dietaHoy:!!tLog.diet, racha:streak,
-          supl:suplPlan||[], suplHechosHoy:lsGet(suplHechosKey(profile.id,toKey()),{}),
+          supl:suplPlan||[], verHora, verSupl, suplHechosHoy:lsGet(suplHechosKey(profile.id,toKey()),{}),
           pesadoVentanaActual:!!pesajeEnVentana(weights),
           semana:{activa:profile?.plan==="standard" && !trialDiasRest, fechaGen:planFechaGen},
         });
@@ -12784,11 +12784,11 @@ export function GBHApp(){
               </div>
               <div style={{fontSize:13.5,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.6,marginBottom:6}}>
                 {lang==='en'
-                  ?`It's past ${avisoSupl.hora} and you haven't logged:`
+                  ?`It's past ${verHora(avisoSupl.hora)} and you haven't logged:`
                   :`Ya son más de las ${avisoSupl.hora} y todavía no has completado:`}
               </div>
               <div style={{fontSize:15,fontWeight:900,color:T.au1,fontFamily:"'Nunito',sans-serif",lineHeight:1.5,marginBottom:18}}>
-                {avisoSupl.nombre}{avisoSupl.dosis?` · ${avisoSupl.dosis}`:''}
+                {verSupl(avisoSupl.nombre)}{avisoSupl.dosis?` · ${avisoSupl.dosis}`:''}
               </div>
               <button onClick={()=>{marcarSuplHome(avisoSupl);setAvisoSupl(null);}} style={{
                 width:"100%",padding:"15px",borderRadius:16,border:"none",cursor:"pointer",

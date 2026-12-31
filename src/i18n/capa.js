@@ -5,6 +5,7 @@
 //   · Diccionarios desde el inglés: src/i18n/de.js, fr.js, pt.js, sv.js, fi.js e it.js. Lo que no esté en él se queda en inglés.
 // En español o inglés no se descarga nada ni se toca nada. Otro idioma = sus dos ficheros y una línea en IDIOMAS, AJUSTES y BANDERAS.
 import { esAmericano, aAmericano, hijosAmericanos, decimalConComa } from "../unidades.js";
+import { nombreSupl, hora12 } from "../nombreSupl.js";
 const CLAVE = "gbh:idioma";
 const IDIOMAS = {
   de: () => Promise.all([import("./de.js"), import("./recetasDe.js")]),
@@ -159,6 +160,10 @@ const macros = (s) => {
   const l = LETRAS[idiomaApp0];
   return l && s.includes(" · C") ? s.replace(RE_MACROS, (_, p, c, f) => l[0] + p + " · " + l[1] + c + " · " + l[2] + f) : s;
 };
+/** Una hora «15:00» como se escribe donde está el usuario: en Estados Unidos, «3:00 PM». */
+export const verHora = (h) => (us ? hora12(h) : h);
+/** El nombre de un suplemento en el idioma de la app. Solo para pintarlo: por dentro sigue siendo la clave. */
+export const verSupl = (n) => nombreSupl(n, idiomaApp0 || (idiomaApp() === "en" ? "en" : ""));
 /** Un texto suelto: traducido si lo hay; si no, tal cual (con los números a la manera del idioma). */
 export const cadena = (s) => {
   if (typeof s !== "string" || !/[A-Za-z\d]/.test(s)) return s;

@@ -3,7 +3,7 @@
 // tras pintar. Única diferencia: _perfilActualId se escribe con setPerfilActualId(), porque una
 // importación es de solo lectura.
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { cadena, regional } from "./i18n/capa.js";
+import { cadena, regional, verHora, verSupl } from "./i18n/capa.js";
 import { enCocina } from "./unidades.js";
 import { BannerSemanaNueva } from "./PlanArcade";
 import { BoMomento, PreguntaBo } from "./PreguntaBo";
@@ -1833,10 +1833,10 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
                 <div style={{fontSize:22,width:38,height:38,display:'flex',alignItems:'center',justifyContent:'center',borderRadius:12,background:'rgba(201,168,76,0.15)',flexShrink:0}}>{SUPL_IC[it.tipo]||'💊'}</div>
                 <div style={{flex:1,minWidth:0}}>
                   <div style={{fontSize:10,color:T.au1,fontWeight:800,textTransform:'uppercase',letterSpacing:'0.08em',marginBottom:2,fontFamily:"'DM Sans',sans-serif"}}>
-                    ⏰ {it.hora} · {lang==='en'?(it.tipo==='Medicación'?'Medication':'Supplement'):it.tipo}
+                    ⏰ {verHora(it.hora)} · {lang==='en'?(it.tipo==='Medicación'?'Medication':'Supplement'):it.tipo}
                   </div>
                   <div style={{fontSize:13.5,fontWeight:800,color:T.t1,fontFamily:"'Nunito',sans-serif",whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>
-                    {it.nombre}{it.dosis?` · ${it.dosis}`:''}
+                    {verSupl(it.nombre)}{it.dosis?` · ${it.dosis}`:''}
                   </div>
                 </div>
                 <div style={{fontSize:12,fontWeight:900,color:T.au1,flexShrink:0,fontFamily:"'Nunito',sans-serif"}}>+5 💎</div>

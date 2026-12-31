@@ -7,6 +7,9 @@
  * se respeta. Solo se aplica con la app en inglés y unidades americanas (capa.js).
  */
 const REGLAS = [
+  // Las dos únicas horas escritas dentro de una frase: allí se cuenta de doce en doce.
+  [/\bat 20:00\b/gi, "at 8:00 PM"],
+  [/\bbefore 6:00(?! AM)/gi, "before 6:00 AM"],
   // Una cucharada de postre (10 ml) no existe allí: son dos cucharaditas.
   [/\bhalf a dessertspoon(ful)?\b/gi, "1 teaspoon"],
   [/\b(a|one) (level |heaped |generous |small )?dessertspoon(ful)?s?\b/gi, "2 $2teaspoons"],
@@ -139,7 +142,7 @@ const REGLAS = [
 ];
 
 // Una sola pasada para saber si hay algo que cambiar: casi ningún texto entra.
-const RAPIDO = /dessertspoon|per 100 mL|minced?\b|coriander|courgette|aubergine|rocket|spring onion|broad bean|butter bean|french bean|sweetcorn|beetroot|gherkin|pak choi|mangetout|cos lettuce|chilli|prawn|black pudding|fillet|wholemeal|whole(?:wheat|grain)|flour|self-raising|(?:icing|caster) sugar|bicarbonate|porridge|biscuit|crisps|desiccated|flaked almonds|treacle|skimmed|(?:double|single) cream|natural yog|yoghurt|\btin|grill|cling ?film|kitchen (?:paper|roll)|(?:baking|greaseproof|oven) (?:paper|tray)|chopping board|hand blender|\bhob\b|mould|heaped|aluminium|[ao]v?our|colour|savoury|fibre|lit?re|metre|centre|programme|oestrogen|soya|\bgrey|licence|surname|sulph|coeliac|glycaem|anaem|haem|oedema|diarrhoea|\bmaths|ll(?:ed|ing)\b|fulfil|enrol|defence|practis|whilst|autumn|cancell|is(?:e|ed|es|er|ers|ing|ations?|able)\b|yse/i;
+const RAPIDO = /at 20:00|before 6:00|dessertspoon|per 100 mL|minced?\b|coriander|courgette|aubergine|rocket|spring onion|broad bean|butter bean|french bean|sweetcorn|beetroot|gherkin|pak choi|mangetout|cos lettuce|chilli|prawn|black pudding|fillet|wholemeal|whole(?:wheat|grain)|flour|self-raising|(?:icing|caster) sugar|bicarbonate|porridge|biscuit|crisps|desiccated|flaked almonds|treacle|skimmed|(?:double|single) cream|natural yog|yoghurt|\btin|grill|cling ?film|kitchen (?:paper|roll)|(?:baking|greaseproof|oven) (?:paper|tray)|chopping board|hand blender|\bhob\b|mould|heaped|aluminium|[ao]v?our|colour|savoury|fibre|lit?re|metre|centre|programme|oestrogen|soya|\bgrey|licence|surname|sulph|coeliac|glycaem|anaem|haem|oedema|diarrhoea|\bmaths|ll(?:ed|ing)\b|fulfil|enrol|defence|practis|whilst|autumn|cancell|is(?:e|ed|es|er|ers|ing|ations?|able)\b|yse/i;
 
 const alzar = (viejo, nuevo) => {
   const a = viejo[0];
