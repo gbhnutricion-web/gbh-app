@@ -53,9 +53,48 @@ function Archivo({ titulo, blob, nombre, en, T, boton }) {
   );
 }
 
+// Seguimiento del dueño: qué cobra al mes y quién le paga. Se relee solo cada minuto con la pantalla a la vista.
+function Seguimiento({ p, dn, en, T, recargar, caja, nota }) {
+  const t = (es, ing) => (en ? ing : es), [todos, setTodos] = useState(false), [hora, setHora] = useState(() => new Date());
+  const lee = useRef(recargar); lee.current = recargar;
+  useEffect(() => {
+    let vivo = true, ult = 0;
+    const mira = async () => { if (document.visibilityState !== "visible" || Date.now() - ult < 5000) return; ult = Date.now(); try { await lee.current(); if (vivo) setHora(new Date()); } catch { /* sin red: se queda lo último */ } };
+    mira(); const reloj = setInterval(mira, 60000);
+    document.addEventListener("visibilitychange", mira); window.addEventListener("focus", mira);
+    return () => { vivo = false; clearInterval(reloj); document.removeEventListener("visibilitychange", mira); window.removeEventListener("focus", mira); };
+  }, []);
+  const socios = p.socios || [], pagan = socios.filter((s) => !s.se_va && !s.impago), cobra = pagan.reduce((a, s) => a + Number(s.precio || 0), 0);
+  const coste = p.compradas * p.cuesta, tarjeta = pagan.length ? cobra * 0.036 + pagan.length * 0.3 : 0, gana = cobra - coste - tarjeta;
+  const loc = en ? undefined : "es-ES", dia = (d) => { const x = d && new Date(d); return x && !isNaN(x) ? x.toLocaleDateString(loc, { day: "numeric", month: "short" }) : ""; };
+  const estado = (s) => s.impago ? [t("Pago fallido", "Payment failed"), T.au1] : s.se_va ? [t("Se va", "Leaving") + (dia(s.cuota) ? ` · ${dia(s.cuota)}` : ""), T.au1] : [(s.activa ? "" : t("Sin entrar aún · ", "Not signed in yet · ")) + (dia(s.cuota) ? t(`Próxima cuota ${dia(s.cuota)}`, `Next payment ${dia(s.cuota)}`) : t("Al día", "Up to date")), T.t2];
+  const fila = (a, b, fuerte) => <div style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "7px 0", fontSize: 15, borderTop: fuerte ? `1px solid ${T.bG}` : 0, fontWeight: fuerte ? 900 : 500 }}><span>{a}</span><b style={{ color: fuerte ? T.cta1 : T.t1, whiteSpace: "nowrap" }}>{b}</b></div>;
+  return (
+    <div style={caja} data-seguimiento="1">
+      <b style={{ fontSize: 18 }}>{t("Lo que cobras al mes", "What you collect each month")}</b>
+      <div style={{ fontSize: 40, fontWeight: 900, color: T.cta1, lineHeight: 1.2, marginTop: 4 }}>{dn(cobra)}</div>
+      <p style={{ ...nota, marginTop: 0 }}>{pagan.length === 1 ? t("1 socio pagando", "1 member paying") : t(`${pagan.length} socios pagando`, `${pagan.length} members paying`)} · {t(`${Math.max(0, p.compradas - p.ocupadas)} plazas libres`, `${Math.max(0, p.compradas - p.ocupadas)} places free`)}</p>
+      {!socios.length ? <p style={nota}>{t("Tu primer socio aparecerá aquí en cuanto pague.", "Your first member will show up here as soon as they pay.")}</p> : <div style={{ marginTop: 8 }}>
+        {fila(t(`Tus ${p.compradas} plazas`, `Your ${p.compradas} places`), `− ${dn(coste)}`)}
+        {tarjeta > 0 && fila(t("Comisión de tarjeta, aprox.", "Card fees, approx."), `− ${dn(tarjeta)}`)}
+        {fila(t("Te queda al mes", "You keep each month"), `${gana < 0 ? "− " : ""}${dn(Math.abs(gana))}`, true)}
+      </div>}
+      {socios.length > 0 && <div style={{ marginTop: 10 }}>
+        {(todos ? socios : socios.slice(0, 6)).map((s) => { const [txt, col] = estado(s); return (
+          <div key={s.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "9px 0", borderTop: `1px solid ${T.bG}` }}>
+            <span style={{ minWidth: 0 }}><b style={{ display: "block", fontSize: 15, overflow: "hidden", textOverflow: "ellipsis" }}>{s.nombre || t("Socio", "Member")}</b><span style={{ fontSize: 13, color: col }}>{txt}</span></span>
+            <b style={{ whiteSpace: "nowrap", opacity: s.impago || s.se_va ? 0.5 : 1 }}>{dn(s.precio)}</b>
+          </div>); })}
+        {socios.length > 6 && <button type="button" onClick={() => setTodos(!todos)} style={{ background: "none", border: 0, color: T.cta1, fontWeight: 800, fontSize: 14, padding: "8px 0", cursor: "pointer", textDecoration: "underline" }}>{todos ? t("Ver menos", "Show fewer") : t(`Ver los ${socios.length}`, `Show all ${socios.length}`)}</button>}
+      </div>}
+      <p style={{ ...nota, fontSize: 12 }}>{t("Actualizado a las", "Updated at")} {hora.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" })}. {t("Los pagos nuevos entran al momento; las bajas pueden tardar una hora.", "New payments show right away; cancellations can take an hour.")}</p>
+    </div>
+  );
+}
+
 export default function Plazas({ panel, en, T, api, ponPrecio, recargar, nativo, vuelta, caja, nota, boton }) {
   const t = (es, ing) => (en ? ing : es), p = panel.plazas, mon = panel.moneda, dn = (x) => dinero(x, mon);
-  const [n, setN] = useState(MIN_PLAZAS), [pv, setPv] = useState(p.precio ? String(p.precio) : ""), [ver, setVer] = useState(true);
+  const [n, setN] = useState(MIN_PLAZAS), [pv, setPv] = useState(p.precio ? String(p.precio) : ""), [ver, setVer] = useState(false);
   const [oc, setOc] = useState(false), [msg, setMsg] = useState(""), [arch, setArch] = useState(null), [mas, setMas] = useState(false);
   const toco = useRef(false), url = enlacePlaza(panel.enlace);
   const activa = p.estado === "activa", hechos = [activa, !!p.cobra, !!p.precio && !!p.cobra];
@@ -77,7 +116,7 @@ export default function Plazas({ panel, en, T, api, ponPrecio, recargar, nativo,
 
   const falla = (r) => setMsg(r && r.motivo === "precio" ? t("Pon un precio entre 1 y 5.000.", "Set a price between 1 and 5,000.") : t("No se ha podido. Inténtalo otra vez en un minuto.", "That did not work. Try again in a minute."));
   const ir = async (ruta, cuerpo) => { if (oc) return; setOc(true); setMsg(""); const r = await api(ruta, cuerpo || {}); if (r && r.url) { window.location.href = r.url; return; } setOc(false); if (r && r.ok) { setMsg(t("Hecho.", "Done.")); recargar(); } else falla(r); };
-  const guarda = async () => { const x = num(pv); if (oc) return; if (!(x >= 1 && x <= 5000)) return falla({ motivo: "precio" }); setOc(true); setMsg(""); const r = await ponPrecio(x); setOc(false); if (r && r.ok) { toco.current = false; recargar(); } else falla(r); };
+  const guarda = async () => { const x = num(pv); if (oc) return; if (!(x >= 1 && x <= 5000)) return falla({ motivo: "precio" }); setOc(true); setMsg(""); const r = await ponPrecio(x); setOc(false); if (r && r.ok) { toco.current = false; if (r.socios > 0) setMsg(t("Precio cambiado. A quien ya paga se le aplica solo, desde una de sus próximas cuotas. Si sube, le avisamos antes por correo.", "Price changed. It reaches members who already pay on its own, from one of their next payments. If it goes up, we email them first.")); recargar(); } else falla(r); };
 
   const campo = { padding: "12px 14px", borderRadius: 12, border: `2px solid ${T.bG}`, background: "transparent", color: T.t1, fontWeight: 900, fontSize: 20, width: 110, textAlign: "center" };
   const paso = (i, tit, dentro) => (
@@ -90,9 +129,12 @@ export default function Plazas({ panel, en, T, api, ponPrecio, recargar, nativo,
     <span>{t("plazas", "places")} · <b>{dn(Math.max(MIN_PLAZAS, Math.floor(num(n))) * p.cuesta)}{t("/mes", "/month")}</b></span></div>;
   const pide = Math.min(5000, Math.max(MIN_PLAZAS, Math.floor(num(n))));
 
-  if (nativo) return <div style={caja}><b style={{ fontSize: 18 }}>{t("Tus plazas y tu cartel", "Your places and your poster")}</b><p style={nota}>{t("Se gestionan desde el navegador, con esta misma cuenta: app.gbhnutricion.es", "You manage them in your browser, with this same account: app.gbhnutricion.es")}</p>{activa && <p style={nota}>{p.ocupadas} / {p.compradas} {t("ocupadas", "taken")}</p>}</div>;
+  const sigue = activa && Array.isArray(p.socios) && <Seguimiento p={p} dn={dn} en={en} T={T} recargar={recargar} caja={caja} nota={nota} />;
+
+  if (nativo) return <>{sigue}<div style={caja}><b style={{ fontSize: 18 }}>{t("Tus plazas y tu cartel", "Your places and your poster")}</b><p style={nota}>{t("Se gestionan desde el navegador, con esta misma cuenta: app.gbhnutricion.es", "You manage them in your browser, with this same account: app.gbhnutricion.es")}</p>{activa && <p style={nota}>{p.ocupadas} / {p.compradas} {t("ocupadas", "taken")}</p>}</div></>;
 
   return (<>
+    {sigue}
     <div style={caja}>
       <b style={{ fontSize: 20 }}>{t("Vende la app a tu precio", "Sell the app at your price")}</b>
       <p style={nota}>{t(`Cada plaza te cuesta ${dn(p.cuesta)} al mes. Tú decides cuánto cobras y tus socios te pagan a ti, cada mes, sin que hagas nada.`, `Each place costs you ${dn(p.cuesta)} a month. You decide what to charge, and your members pay you, every month, automatically.`)}</p>
@@ -110,7 +152,7 @@ export default function Plazas({ panel, en, T, api, ponPrecio, recargar, nativo,
           <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "10px 0" }}><input inputMode="decimal" value={pv} placeholder="15" onChange={(e) => { toco.current = true; setPv(e.target.value); }} aria-label={t("Tu precio al mes", "Your monthly price")} style={campo} /><span>{mon} {t("al mes por socio", "a month per member")}</span></div>
           {num(pv) > 0 && <p style={nota}>{t(`Con ${p.compradas} socios ganas unos `, `With ${p.compradas} members you earn about `)}<b style={{ color: T.au1 }}>{dn(Math.round(cuentasVenta(p.compradas, num(pv), p.cuesta).gana))}{t(" al mes", " a month")}</b>.</p>}
           {(num(pv) !== Number(p.precio)) && <button type="button" disabled={oc} style={{ ...boton, marginTop: 10 }} onClick={guarda}>{p.precio ? t("Cambiar precio", "Change price") : t("Crear mi QR y mi cartel", "Create my QR and my poster")}</button>}
-          {!!p.precio && <p style={nota}>{t("Si lo cambias, el QR sigue sirviendo y quien ya paga mantiene su precio. Descarga el cartel nuevo.", "If you change it, the QR still works and current members keep their price. Download the new poster.")}</p>}
+          {!!p.precio && <p style={nota}>{t("Cámbialo cuando quieras: el QR es siempre el mismo y el precio nuevo llega también a quien ya paga, con aviso si sube.", "Change it any time: the QR stays the same, and the new price also reaches current members, with notice if it goes up.")}</p>}
         </>)}
       </div>
       {msg && <p role="alert" style={{ ...nota, color: T.au1 }}>{msg}</p>}

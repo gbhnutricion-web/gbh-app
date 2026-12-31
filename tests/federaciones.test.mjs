@@ -50,8 +50,8 @@ test("buscador de país: sin acentos ni mayúsculas, en tres idiomas y por el no
   assert.deepEqual(ids("  "), []); assert.deepEqual(ids("."), []); assert.deepEqual(ids("japon"), []);
   lista.forEach((f) => ["es", "en", "de", "fr", "pt", "sv", "fi", "it"].forEach((l) => assert.ok(ids(de(l)(f), l).includes(f.id), `${l} ${f.id}`)));
 });
-test("cambiar de federación: buscador primero y debajo la lista por orden alfabético, sin deslizable", () => {
-  assert.ok(src.indexOf("data-busca-federacion") < src.indexOf("halladas.map")); assert.match(src, /localeCompare\(nombre\(b\), idiomaApp\(\)\)/);
+test("cambiar de federación: tira de logos arriba y, debajo, el botón que abre buscador y lista en una ventana con ✕", () => {
+  const orden = ["data-tira-federaciones", "data-abrir-buscador", "data-cerrar-paises", "<form data-busca-federacion", "halladas.map"].map((t) => src.indexOf(t)); assert.ok(orden[0] > 0); assert.deepEqual(orden, orden.slice().sort((p, q) => p - q)); assert.match(src, /abierto && createPortal\(/); assert.match(src, /<Atras cerrar=\{cerrar\}/); assert.match(src, /data-cerrar-paises onClick=\{cerrar\}/); assert.match(src, /localeCompare\(nombre\(b\), idiomaApp\(\)\)/);
   assert.doesNotMatch(src, /scrollSnap|gbh-fed-tira/);
 });
 const huso = new Function(lee("src/federacionPorHuso.js").replace(/export /g, "") + ";return { HUSOS, paisDelHuso, federacionesDelHuso }")();

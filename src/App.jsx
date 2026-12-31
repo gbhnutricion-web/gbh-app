@@ -59,6 +59,7 @@ import { leerGuardado, guardar, recuentoPorCategoria } from './almacenRecetario.
 import { crearRegistro, instalarGlobales } from "./registroErrores";   // 🩹 fallos de la App a app_errores (4-dic-2026, PEND-2026-479)
 import { persistirCelda, fusionarPlanes } from "./celdaPlan";            // el plan se escribe por CELDAS: ya no pisa lo cambiado en otro dispositivo (15-oct-2026)
 import { refiereA } from "./guardadas";                                  // favoritas y descartadas: el ID solo cuenta si casa también el nombre (PEND-2026-393)
+import AvisoCuota from "./AvisoCuota.jsx";
 import { AvisoVersion } from "./BannerVersionNueva";                          // «hay una versión nueva» en las apps de tienda (PEND-2026-387)
 const Cafeina = React.lazy(() => import("./Cafeina.jsx").then(m => ({ default: m.Cafeina })));
 const Creatina = React.lazy(() => import("./Creatina.jsx").then(m => ({ default: m.Creatina })));
@@ -12990,6 +12991,7 @@ export function GBHApp(){
       {/* src/BarraPestanas.jsx (26-sep-2026): las 8 pestañas iguales, etiquetas en minúscula a 10 px,
           difuminado en el borde por el que quedan pestañas y la activa siempre entera a la vista. */}
       {/* src/BannerVersionNueva.jsx (PEND-2026-387): solo en las apps de tienda; en la web no lee nada ni sale. */}
+      {!ES_NATIVO&&<AvisoCuota id={profile?.id} lang={lang} T={T} rpc={sbPinRpc} leer={lsGet} guardar={lsSet}/>}
       <AvisoVersion plataforma={ES_IOS_NATIVO?"ios":ES_ANDROID_NATIVO?"android":"web"} sbReq={sbReq} lang={lang} T={T}/>
       <BarraPestanas tab={tab} setTab={irA} t={t} lang={lang} T={T} sfx={sfx} gimnasio={esDuenoGym}/>
     </div>
