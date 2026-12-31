@@ -4,7 +4,7 @@ import { LEMA_EN, marca } from "./marca.js";
 import { cadena, encima, enMx, idiomaApp, inicialesDias, recetasEncima, regional, rotuloMarca } from "./i18n/capa.js"; // alemán y francés encima del inglés (27-dic-2026)
 import { elegirUnidades, enCocina, esAmericano, estatura, leerPeso, lienzoAmericano, uPeso, verEstatura, verPeso } from "./unidades.js"; // libras y pies (30-dic-2026)
 import { CampoMedida } from "./CampoMedida.jsx";
-import { SelectorIdioma } from "./Desplegable.jsx";
+import { Bandera, SelectorIdioma } from "./Desplegable.jsx";
 import { urlBo, pngBo } from "./boImagen.js";                                  // Bo dibujado una vez: rankings y juegos
 // Medidas corporales (silueta por zonas, perímetros y pliegues): módulo aparte,
 // recibe sbReq/T/Card por props para que este fichero solo cambie en 3 sitios.
@@ -10411,7 +10411,7 @@ export function GBHApp(){
       justifyContent:"center",gap:20,color:T.t1}}>
       <style>{CSS}</style>
       <div style={{fontSize:40,animation:"spin 0.8s linear infinite",display:"inline-block"}}>
-        {lang==="en"?"🇬🇧":"🇪🇸"}
+        <Bandera code={lang==="en"?"en":"es"} w={54}/>
       </div>
       <div style={{fontSize:16,fontWeight:900,color:T.g1}}>
         {lang==="en"?"Switching to English…":"Cambiando a Español…"}

@@ -40,8 +40,8 @@ function pintaQr(k,m,x,y,lado,color){
   m.forEach((f,r)=>f.forEach((v,c)=>{if(v)k.fillRect(Math.round(x+d)+c*u,Math.round(y+d)+r*u,u,u);}));
 }
 
-export async function cartelPlazas({gimnasio,codigo,precio,moneda,conPrecio=true}){
-  const [fondo,atlas]=await Promise.all([imagen("/cartel/en.webp"),imagen("/cartel/letras.webp")]);
+export async function cartelPlazas({gimnasio,codigo,precio,moneda,conPrecio=true,url=enlacePlaza(codigo),fondo:cual="en"}){
+  const [fondo,atlas]=await Promise.all([imagen(`/cartel/${cual}.webp`),imagen("/cartel/letras.webp")]);
   const c=lienzo(fondo.width,fondo.height),k=c.getContext("2d"),nombre=partir(paraPintar(gimnasio)||"YOUR GYM");
   k.drawImage(fondo,0,0);
   k.shadowColor="rgba(0,0,0,.6)"; k.shadowBlur=14; k.shadowOffsetY=3;
@@ -50,16 +50,16 @@ export async function cartelPlazas({gimnasio,codigo,precio,moneda,conPrecio=true
   encaja(k,atlas,nombre,"#efc75e",190*E,3560*E,1900*E,390*E,false);
   if(conPrecio&&precio) encaja(k,atlas,[textoPrecio(precio,moneda)],"#fbf6ea",190*E,4165*E,1500*E,215*E,false);
   k.setTransform(1,0,0,1,0,0); k.shadowColor="transparent";
-  pintaQr(k,qr(enlacePlaza(codigo)),(2708-375)*E,(3895-375)*E,750*E,"#081a0f");
+  pintaQr(k,qr(url),(2708-375)*E,(3895-375)*E,750*E,"#081a0f");
   return fichero(c,"image/jpeg",.92);
 }
 
-export async function qrPlazas({gimnasio,codigo}){
-  const c=lienzo(1200,1420),k=c.getContext("2d"),url=enlacePlaza(codigo);
+export async function qrPlazas({gimnasio,codigo,url=enlacePlaza(codigo),rotulo=url}){
+  const c=lienzo(1200,1420),k=c.getContext("2d");
   k.fillStyle="#fff"; k.fillRect(0,0,1200,1420);
   pintaQr(k,qr(url),110,90,980,"#081a0f");
   k.textAlign="center"; k.fillStyle="#081a0f";
   const texto=(s,y,tam)=>{ do k.font=`800 ${tam}px Nunito,Arial,sans-serif`; while(k.measureText(s).width>1080&&--tam>18); k.fillText(s,600,y); };
-  texto(gimnasio||"",1210,64); texto(url.replace("https://",""),1300,44);
+  texto(gimnasio||"",1210,64); texto(rotulo.replace("https://",""),1300,44);
   return fichero(c,"image/png");
 }

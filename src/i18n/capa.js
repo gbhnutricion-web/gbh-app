@@ -31,9 +31,9 @@ try {
   const u = new URLSearchParams(window.location.search).get("lang");
   if (IDIOMAS[u]) { poner(CLAVE, u); poner("gbh:lang", "en"); }
   else if (u === "mx") { poner(CLAVE, "mx"); poner("gbh:lang", "es"); }
-    else if (u === "es" || u === "en") poner(CLAVE, null);
+    else if (u === "es" || u === "en") { poner(CLAVE, null); poner("gbh:lang", u); }
   // La página de gimnasios sigue al navegador si nunca se eligió idioma
-  else if (/^\/(gimnasios|g)(\/|$)/.test(window.location.pathname) && leer("gbh:lang") === null) {
+  else if (/^\/(gimnasios|g|p)(\/|$)/.test(window.location.pathname) && leer("gbh:lang") === null) {
     const n = (navigator.language || "").slice(0, 2).toLowerCase();
     if (IDIOMAS[n]) { poner(CLAVE, n); poner("gbh:lang", "en"); }
       else if (/^es-mx/i.test(navigator.language || "")) { poner(CLAVE, "mx"); poner("gbh:lang", "es"); }

@@ -14,7 +14,11 @@ const FRANJAS = {
   pl: ["h", ["#fff", "#dc143c"]], hu: ["h", ["#ce2939", "#fff", "#477050"]], ar: ["h", ["#74acdf", "#fff", "#74acdf"]], tr: ["h", ["#e30a17"]],
 };
 const CRUZ = { se: ["#006aa7", "#fecc00"], fi: ["#fff", "#003580"], dk: ["#c8102e", "#fff"], no: ["#ba0c2f", "#00205b", "#fff"], is: ["#02529c", "#dc1e35", "#fff"] };
-const IGUAL = { en: "gb", sv: "se" };
+const IGUAL = { sv: "se" };
+// El inglés lleva las dos: Estados Unidos arriba a la izquierda y Reino Unido abajo a la derecha, partidas en diagonal.
+// En las federaciones cada país conserva la suya (`gb`, `us`).
+const RU = <><rect width="30" height="20" fill="#012169" /><path d="M0 0l30 20M30 0L0 20" stroke="#fff" strokeWidth="4" /><path d="M0 0l30 20M30 0L0 20" stroke="#c8102e" strokeWidth="1.6" /><path d="M15 0v20M0 10h30" stroke="#fff" strokeWidth="6.6" /><path d="M15 0v20M0 10h30" stroke="#c8102e" strokeWidth="4" /></>;
+const EEUU = <><rect width="30" height="20" fill="#fff" />{[0, 2, 4, 6, 8, 10, 12].map((i) => <rect key={i} y={i * 20 / 13} width="30" height={20 / 13} fill="#b22234" />)}<rect width="13" height={140 / 13} fill="#3c3b6e" />{[2, 5.3, 8.6].flatMap((y) => [2.2, 5.1, 8, 10.9].map((x) => <circle key={x + "-" + y} cx={x} cy={y} r=".85" fill="#fff" />))}</>;
 
 export function Bandera({ code, w = 26 }) {
   const c = IGUAL[code] || code, h = Math.round(w * 2 / 3);
@@ -35,7 +39,9 @@ export function Bandera({ code, w = 26 }) {
   } else if (CRUZ[c]) {
     const [fondo, cruz, borde] = CRUZ[c];
     d = <><rect width="30" height="20" fill={fondo} />{borde && <path d="M10.5 0v20M0 10h30" stroke={borde} strokeWidth="5.4" />}<path d="M10.5 0v20M0 10h30" stroke={cruz} strokeWidth={borde ? 2.7 : 4} /></>;
-  } else if (c === "gb") d = <><rect width="30" height="20" fill="#012169" /><path d="M0 0l30 20M30 0L0 20" stroke="#fff" strokeWidth="4" /><path d="M0 0l30 20M30 0L0 20" stroke="#c8102e" strokeWidth="1.6" /><path d="M15 0v20M0 10h30" stroke="#fff" strokeWidth="6.6" /><path d="M15 0v20M0 10h30" stroke="#c8102e" strokeWidth="4" /></>;
+  } else if (c === "gb") d = RU;
+  else if (c === "us") d = EEUU;
+  else if (c === "en") d = <>{EEUU}<g style={{ clipPath: "polygon(30px 0, 30px 20px, 0 20px)" }}>{RU}</g><path d="M30 0L0 20" stroke="#fff" strokeWidth="1.2" /></>;
   else if (c === "ch") d = <><rect width="30" height="20" fill="#d52b1e" /><path d="M15 4v12M9 10h12" stroke="#fff" strokeWidth="3.8" /></>;
   return <svg viewBox="0 0 30 20" width={w} height={h} aria-hidden="true" focusable="false" style={{ display: "block", flexShrink: 0, borderRadius: 3, boxShadow: "0 0 0 1px rgba(255,255,255,0.28)" }}>{d}</svg>;
 }

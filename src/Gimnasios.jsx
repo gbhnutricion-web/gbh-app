@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { COMISIONES, MIN_PLAZAS, PRECIO_PLAZA, cuentasGimnasio, dinero, guardarPendiente, normalizarCodigo, textoMotivo } from "./gimnasios.js";
 import { monedaLocal, precioEstandar } from "./precioEstandar.js";
-import { urlBo } from "./boImagen.js";
 import { LEMA_EN, marca } from "./marca.js";
 import { cadena, encima, enMx } from "./i18n/capa.js";
 import { SelectorIdioma } from "./Desplegable.jsx";
 import { CalculadoraPlazas } from "./Plazas.jsx";
+import { EJEMPLO, EjemploGimnasio, EstiloMuestra, FlujoCuota, NoIncluye, PanelMuestra, QueRecibe, Recorrido, VeNoVe, enMuestra, precioMuestra } from "./MuestraGimnasio.jsx";
 
 // /gimnasios · landing para dueños de gimnasio (MAESTRO-2026-1944). Solo web.
 // Se llega con la invitación del correo (?c=GYM-…), que se comprueba sola y sin gastarse; se canjea al entrar
@@ -87,29 +87,6 @@ function useIdioma() {
 }
 const BotonIdioma = ({ en, setLang }) => <span className="idiomas"><SelectorIdioma en={en} setLang={setLang} /></span>;
 
-// El día de un socio, para tocarlo aquí mismo: se entiende la app en diez segundos y sin crear cuenta.
-// Es un ejemplo y lo dice; no guarda nada.
-const DIA = [["☀️", ["Desayuno", "Breakfast"], ["Tostadas con tomate y pavo", "Toast with tomato and turkey"]], ["🍽️", ["Comida", "Lunch"], ["Pollo al limón con arroz", "Lemon chicken with rice"]], ["🌙", ["Cena", "Dinner"], ["Salmón con brócoli", "Salmon with broccoli"]]];
-const LANA = { id: "blanca", W: "#FFFFFF", w: "#D8D8D8" };
-function DiaDeEjemplo({ en }) {
-  const t = (es, ing) => (en ? ing : es);
-  const [hechas, setHechas] = useState([]);
-  const n = hechas.length, fin = n === DIA.length;
-  const tocar = (i) => setHechas((h) => (h.includes(i) ? h.filter((x) => x !== i) : [...h, i]));
-  return (
-    <div className="movil" data-ejemplo>
-      <img key={n} className={n ? "salta" : ""} width="132" height="130" src={urlBo(LANA, [], n === DIA.length ? "salta" : "feliz")} alt={t("Bo, la oveja de la app", "Bo, the sheep in the app")} />
-      <div className="globo" role="status">{fin ? t("¡Día completo! Así de fácil 🎉", "Day complete! It’s that easy 🎉") : n ? t(`¡Bien! Te ${n === 2 ? "queda 1" : "quedan 2"}`, `Nice! ${3 - n} to go`) : t("Toca lo que ya has comido", "Tap what you’ve already eaten")}</div>
-      <div className="barra"><i style={{ width: `${(n / DIA.length) * 100}%` }} /></div>
-      {DIA.map(([e, toma, plato], i) => (
-        <button key={toma[0]} type="button" className="toma" aria-pressed={hechas.includes(i)} onClick={() => tocar(i)}>
-          <span aria-hidden="true">{e}</span><span><small>{t(...toma)}</small><b>{t(...plato)}</b></span><em aria-hidden="true">{hechas.includes(i) ? "✓" : ""}</em>
-        </button>
-      ))}
-    </div>
-  );
-}
-
 const queRecibe = (t) => (
   <ul>
     <li>{t("Programación semanal ajustada a sus calorías", "Weekly meal plan matched to their calories")}</li>
@@ -127,6 +104,7 @@ export default function Gimnasios({ verificar, guardar }) {
   const [txt, setTxt] = useState(() => {
     try { return (new URLSearchParams(window.location.search).get("c") || "").slice(0, 16).toUpperCase(); } catch { return ""; }
   });
+  const [conCodigo] = useState(() => !!txt.trim());
   const [estado, setEstado] = useState({ t: "inicio" });   // inicio · mirando · mal · bien
   const [plazas, setPlazas] = useState(20);
   const [socios, setSocios] = useState(20);
@@ -155,16 +133,8 @@ export default function Gimnasios({ verificar, guardar }) {
     mirar(txt);
   };
 
-  return (
-    <div className="gy">
-      <style>{CSS}</style>
-      <header><div className="w">
-        <div className="marca"><img src="/icons/icon-96x96.png?v=20260824" alt="" width="48" height="48" /><span>{marca(en)}{en && <small className="lema">{LEMA_EN}</small>}</span><BotonIdioma en={en} setLang={setLang} /></div>
-        <h1>{t("Nutrición para tus socios, sin trabajo para ti", "Nutrition for your members, no work for you")}</h1>
-        {plaza ? <p>{t(`Compra plazas a ${dinero(plaza, moneda)} y véndelas al precio que quieras. Tus socios te pagan a ti, cada mes.`, `Buy places at ${dinero(plaza, moneda)} and sell them at your own price. Your members pay you, every month.`)}</p>
-        : <p>{t(`Cada uno recibe su plan de comidas en el ${moneda === "MXN" ? "celular" : "móvil"}. Tú ganas ${comEs} al mes por cada socio suscrito.`, `Each one gets a meal plan on their phone. You earn ${comEn} a month for every subscribed member.`)}</p>}
-      </div></header>
-      <main className="w">
+  // Con el código del correo, la invitación va arriba; sin código no sirve de nada y manda el ejemplo.
+  const caja = <>
         <div className="caja">
           {estado.t === "bien" ? (
             <div role="status">
@@ -189,11 +159,26 @@ export default function Gimnasios({ verificar, guardar }) {
           )}
         </div>
         {estado.t !== "bien" && <p className="nota">{t("¿No tienes invitación?", "No invitation?")} <a href={"mailto:gbh.nutricion@gmail.com?subject=" + encodeURIComponent(t("Invitación para mi gimnasio", "Invitation for my gym"))}>{t("Pídela a", "Ask for one at")} gbh.nutricion@gmail.com</a> {t("con el nombre de tu gimnasio. Hay una por gimnasio.", "with the name of your gym. There is one per gym.")}</p>}
+  </>;
+  return (
+    <div className="gy">
+      <style>{CSS}</style><EstiloMuestra />
+      <header><div className="w">
+        <div className="marca"><img src="/icons/icon-96x96.png?v=20260824" alt="" width="48" height="48" /><span>{marca(en)}{en && <small className="lema">{LEMA_EN}</small>}</span><BotonIdioma en={en} setLang={setLang} /></div>
+        <h1>{t("Nutrición para tus socios, sin trabajo para ti", "Nutrition for your members, no work for you")}</h1>
+        {plaza ? <p>{t(`Compra plazas a ${dinero(plaza, moneda)} y véndelas al precio que quieras. Tus socios te pagan a ti, cada mes.`, `Buy places at ${dinero(plaza, moneda)} and sell them at your own price. Your members pay you, every month.`)}</p>
+        : <p>{t(`Cada uno recibe su plan de comidas en el ${moneda === "MXN" ? "celular" : "móvil"}. Tú ganas ${comEs} al mes por cada socio suscrito.`, `Each one gets a meal plan on their phone. You earn ${comEn} a month for every subscribed member.`)}</p>}
+      </div></header>
+      <main className="w">
+        {conCodigo && caja}
+        <h2>{t("Así queda en tu gimnasio", "How it looks in your gym")}</h2>
+        <p style={{ marginTop: 0 }}>{plaza ? t("Escribe tu gimnasio y tu precio: salen tu cartel, tu QR y tu enlace.", "Type your gym and your price: you get your poster, your QR code and your link.") : t("Escribe tu gimnasio: salen tu cartel, tu QR y tu enlace.", "Type your gym: you get your poster, your QR code and your link.")}</p>
+        <EjemploGimnasio en={en} plaza={plaza} moneda={moneda} comision={COMISION} nombre={estado.gimnasio} />
+        {!conCodigo && <details className="inv"><summary>{t("Tengo una invitación", "I have an invitation")}</summary><div>{caja}</div></details>}
 
-        <h2>{t("Pruébala aquí", "Try it here")}</h2>
-        <p style={{ marginTop: 0 }}>{t("Así ve tu socio su día. Toca una comida.", "This is how your members see their day. Tap a meal.")}</p>
-        <DiaDeEjemplo en={en} />
-        <p className="nota" style={{ textAlign: "center" }}>{t("Día de ejemplo. En la app, el plan sale con las calorías de cada uno.", "Sample day. In the app, the plan uses each person’s calories.")}</p>
+        <h2>{t("Mírala por dentro", "Look inside")}</h2>
+        <p style={{ marginTop: 0 }}>{t("Así es la app por dentro. Toca una pantalla.", "This is the app inside. Tap a screen.")}</p>
+        <Recorrido en={en} />
 
         <h2>{t("Cómo funciona", "How it works")}</h2>
         {plaza ? <ol className="pasos">
@@ -215,11 +200,11 @@ export default function Gimnasios({ verificar, guardar }) {
         </div>}
 
         <h2>{t("Más detalles", "More details")}</h2>
-        <details><summary>{t("Qué recibe cada socio", "What each member gets")}</summary><div>{queRecibe(t)}
+        <details><summary>{t("Qué recibe cada socio", "What each member gets")}</summary><div><QueRecibe en={en} />{queRecibe(t)}
           <p style={{ marginBottom: 0 }}>{t(`Por su cuenta, un socio paga ${pvp} al mes.`, `On their own, a member pays ${pvp} a month.`)}</p></div></details>
-        <details><summary>{t("Qué ves tú y qué no", "What you see and what you don’t")}</summary><div>{t("Cuántos socios se han dado de alta, cuántos están suscritos y tus ingresos. También el ranking de tu gimnasio: nombre de pila, racha y puntos de juego. Nunca su peso ni lo que registran.", "How many members have signed up, how many are subscribed, and your income. Also your gym’s ranking: first name, streak and game points. Never their weight or what they log.")}</div></details>
+        <details><summary>{t("Qué ves tú y qué no", "What you see and what you don’t")}</summary><div><VeNoVe en={en} /><PanelMuestra en={en} moneda={moneda} precio={plaza ? 15 : COMISION} />{t("Cuántos socios se han dado de alta, cuántos están suscritos y tus ingresos. También el ranking de tu gimnasio: nombre de pila, racha y puntos de juego. Nunca su peso ni lo que registran.", "How many members have signed up, how many are subscribed, and your income. Also your gym’s ranking: first name, streak and game points. Never their weight or what they log.")}</div></details>
         {/* En dólares las plazas ya van arriba; aquí, solo en euros. En libras y pesos no hay precio de plaza */}
-        {moneda === "EUR" && <details><summary>{t("Prefiero incluirlo en mi cuota", "I’d rather include it in my membership fee")}</summary><div>
+        {moneda === "EUR" && <details><summary>{t("Prefiero incluirlo en mi cuota", "I’d rather include it in my membership fee")}</summary><div><FlujoCuota en={en} />
           <p style={{ marginTop: 0 }}>{t("Puedes comprar plazas y ponerles tú el precio. En ese caso no hay comisión.", "You can buy places and set your own price. In that case there is no commission.")}</p>
           <div className="precio"><b>{t(`${PRECIO_PLAZA} €`, `€${PRECIO_PLAZA}`)}</b><span>{t(`por plaza al mes, más IVA. Mínimo ${MIN_PLAZAS} plazas.`, `per place a month, plus VAT. Minimum ${MIN_PLAZAS} places.`)}</span></div>
           <div className="calc">
@@ -229,11 +214,7 @@ export default function Gimnasios({ verificar, guardar }) {
               : <p>Pagas <b>{c.paga} €</b> al mes, más IVA.<br />Si lo cobras a 9,99 €, te quedan unos <b>{c.queda} €</b> al mes, ya sin IVA.</p>}
             <p className="nota">{t("Cálculo con todas las plazas ocupadas y un IVA del 21 %.", "Worked out with every place filled and VAT at 21%.")}</p>
           </div></div></details>}
-        <details><summary>{t("Lo que no incluye", "What it doesn’t include")}</summary><div><ul>
-          <li>{t("Consultas ni seguimiento personal", "Consultations or personal follow-up")}</li>
-          <li>{t("Dietas para enfermedades: eso va en consulta", "Diets for medical conditions: that needs a consultation")}</li>
-          <li>{t("Menores de edad", "Under-18s")}</li>
-        </ul></div></details>
+        <details><summary>{t("Lo que no incluye", "What it doesn’t include")}</summary><div><NoIncluye en={en} /></div></details>
 
         <footer><b>Alejandro Serrano</b> · {t("Dietista-nutricionista", "Nutritionist")}<br />
           <a href="mailto:gbh.nutricion@gmail.com">gbh.nutricion@gmail.com</a> · <a href="/legal/">{t("Privacidad", "Privacy")}</a></footer>
@@ -244,6 +225,12 @@ export default function Gimnasios({ verificar, guardar }) {
 
 const APP_STORE = "https://apps.apple.com/es/app/id6807161350";
 
+// Lo que ve un dueño que abre el ejemplo: la página de sus socios, con el botón apagado. No crea nada ni cobra.
+const EsEjemplo = ({ en }) => {
+  const t = (es, ing) => (en ? ing : es);
+  return <p className="ejem"><b>{t("Esto es un ejemplo.", "This is an example.")}</b> {t("Así verán tus socios la página. Aquí no se cobra nada.", "This is the page your members will see. Nothing is charged here.")} <a href="/gimnasios">{t("Volver", "Go back")}</a></p>;
+};
+
 // /g/SOC-… · el enlace que el dueño comparte con sus socios. Guarda el código y la cuenta nueva se suma al gimnasio.
 export function SocioGimnasio({ codigo, verificar, guardar }) {
   const [en, setLang] = useIdioma();
@@ -252,6 +239,7 @@ export function SocioGimnasio({ codigo, verificar, guardar }) {
   const pvp = precioEstandar({ created_at: new Date().toISOString() })[en ? "en" : "es"];
   const mirar = async () => {
     setR(undefined);
+    if (enMuestra()) { setR({ ok: true, gimnasio: EJEMPLO }); return; }
     const x = codigo ? await verificar(codigo) : { ok: false, motivo: "no_existe" };
     if (x && x.ok) guardar(guardarPendiente(codigo));
     setR(x);
@@ -261,35 +249,35 @@ export function SocioGimnasio({ codigo, verificar, guardar }) {
   const ok = !!(r && r.ok);
   return (
     <div className="gy">
-      <style>{CSS}</style>
+      <style>{CSS}</style><EstiloMuestra />
       <header><div className="w">
         <div className="marca"><img src="/icons/icon-96x96.png?v=20260824" alt="" width="48" height="48" /><span>{marca(en)}{en && <small className="lema">{LEMA_EN}</small>}</span><BotonIdioma en={en} setLang={setLang} /></div>
         <h1>{ok ? t(`${r.gimnasio} te invita a comer mejor`, `${r.gimnasio} invites you to eat better`) : t("Tu programación semanal de comidas", "Your weekly meal plan")}</h1>
         <p>{t("Tu plan de comidas de la semana, con tus calorías, en el móvil.", "Your meal plan for the week, with your calories, on your phone.")}</p>
       </div></header>
       <main className="w">
+        {enMuestra() && <EsEjemplo en={en} />}
         <div className="caja" role="status">
           {r === undefined && <span>{t("Comprobando el enlace…", "Checking the link…")}</span>}
           {ok && <>
-            <button className="btn gr" onClick={() => { window.location.href = "/?alta=1"; }}>{t("Empezar", "Get started")}</button>
+            <button className="btn gr" disabled={enMuestra()} onClick={() => { window.location.href = "/?alta=1"; }}>{t("Empezar", "Get started")}</button>
             <p className="nota">{t(`Empiezas con 7 días de prueba. Después cuesta ${pvp} al mes, si quieres seguir.`, `You start with a 7-day trial. After that it costs ${pvp} a month, if you want to carry on.`)}</p>
             <p className="nota">{t("¿Prefieres la app del iPhone?", "Prefer the iPhone app?")} <a href={APP_STORE}>{t("Descárgala en la App Store", "Download it from the App Store")}</a> {t("y escribe este código al crear tu cuenta:", "and enter this code when you create your account:")}</p>
-            <p className="codigo">{codigo}</p>
+            <p className="codigo">{codigo || EJEMPLO}</p>
           </>}
           {r === null && <><p className="nota mal" style={{ marginTop: 0 }}>{t("No hemos podido comprobar el enlace.", "We couldn’t check the link.")}</p><button className="btn" onClick={mirar}>{t("Reintentar", "Try again")}</button></>}
           {r && !r.ok && <span className="nota mal">{t("Este enlace no es válido. Pide a tu gimnasio que te lo mande otra vez.", "This link isn’t valid. Ask your gym to send it again.")}</span>}
         </div>
-        <h2>{t("Pruébala aquí", "Try it here")}</h2>
-        <p style={{ marginTop: 0 }}>{t("Así se ve tu día. Toca una comida.", "This is how your day looks. Tap a meal.")}</p>
-        <DiaDeEjemplo en={en} />
-        <p className="nota" style={{ textAlign: "center" }}>{t("Día de ejemplo. En la app, el plan sale con tus calorías.", "Sample day. In the app, the plan uses your calories.")}</p>
+        <h2>{t("Mírala por dentro", "Look inside")}</h2>
+        <p style={{ marginTop: 0 }}>{t("Así es la app por dentro. Toca una pantalla.", "This is the app inside. Tap a screen.")}</p>
+        <Recorrido en={en} />
         <h2>{t("Más detalles", "More details")}</h2>
-        <details><summary>{t("Qué recibes", "What you get")}</summary><div><ul>
+        <details><summary>{t("Qué recibes", "What you get")}</summary><div><QueRecibe en={en} /><ul>
           <li>{t("Programación semanal ajustada a tus calorías", "Weekly meal plan matched to your calories")}</li>
           <li>{t("Seis estilos: normal, vegetariano, vegano, sin gluten, cetogénica y descarga", "Six styles: regular, vegetarian, vegan, gluten-free, keto and weigh-in (pre-competition)")}</li>
           <li>{t("Recetario con ingredientes y pasos", "Recipe book with ingredients and steps")}</li>
         </ul></div></details>
-        <details open><summary>{t("Quién ve tus datos", "Who sees your data")}</summary><div>
+        <details open><summary>{t("Quién ve tus datos", "Who sees your data")}</summary><div><VeNoVe en={en} socio />
           <p style={{ marginTop: 0 }}><b>{t("Tu gimnasio:", "Your gym:")}</b> {t("cuántas personas se han apuntado, cuántas están suscritas y el ranking: tu nombre de pila, tu racha y tus puntos de juego. No ve tu peso ni lo que registras.", "how many people have signed up, how many are subscribed, and the ranking: your first name, streak and game points. It can’t see your weight or what you log.")}</p>
           <p style={{ marginBottom: 0 }}><b>{t("Tus compañeros:", "Other members:")}</b> {t("el mismo ranking y, además, cuánto ha cambiado tu peso desde que empezaste. Nunca cuánto pesas.", "the same ranking, plus how much your weight has changed since you started. Never how much you weigh.")}</p></div></details>
         <footer><b>Alejandro Serrano</b> · {t("Dietista-nutricionista", "Nutritionist")}<br />
@@ -310,7 +298,11 @@ export function PlazaGimnasio({ codigo, ver, pagar, confirmar, guardar }) {
   const [pago, setPago] = useState("mirando");  // al volver de pagar: mirando · pagada · espera · mal
   const [yendo, setYendo] = useState(false);
   const [fallo, setFallo] = useState("");
-  const mirar = async () => { setR(undefined); setR(codigo ? await ver(codigo) : { ok: false, motivo: "no_existe" }); };
+  const mirar = async () => {
+    setR(undefined);
+    if (enMuestra()) { setR({ ok: true, hay: true, gimnasio: EJEMPLO, precio: precioMuestra(), moneda: "USD" }); return; }
+    setR(codigo ? await ver(codigo) : { ok: false, motivo: "no_existe" });
+  };
   const comprobar = async () => {
     setPago("mirando");
     for (let i = 0; i < 6; i++) {
@@ -328,7 +320,7 @@ export function PlazaGimnasio({ codigo, ver, pagar, confirmar, guardar }) {
   useEffect(() => { try { document.title = cadena(marca(en)); } catch { /* sin título */ } }, [en]);
   useEffect(() => { mirar(); if (vuelta) comprobar(); }, []);
   const ir = async () => {
-    if (yendo) return;
+    if (yendo || enMuestra()) return;
     setYendo(true); setFallo("");
     let reserva = null; try { reserva = sessionStorage.getItem(PLAZA_RES); } catch { /* sin memoria */ }
     const x = await pagar(reserva ? { codigo, reserva } : { codigo });
@@ -344,13 +336,14 @@ export function PlazaGimnasio({ codigo, ver, pagar, confirmar, guardar }) {
   const hecho = vuelta && pago === "pagada";
   return (
     <div className="gy">
-      <style>{CSS}</style>
+      <style>{CSS}</style><EstiloMuestra />
       <header><div className="w">
         <div className="marca"><img src="/icons/icon-96x96.png?v=20260824" alt="" width="48" height="48" /><span>{marca(en)}{en && <small className="lema">{LEMA_EN}</small>}</span><BotonIdioma en={en} setLang={setLang} /></div>
         <h1>{hecho ? t("Pago hecho. Crea tu cuenta", "You’ve paid. Create your account") : gim ? t(`Tu plan de comidas con ${gim}`, `Your meal plan with ${gim}`) : t("Tu programación semanal de comidas", "Your weekly meal plan")}</h1>
         <p>{t("Tu plan de comidas de la semana, con tus calorías, en el móvil.", "Your meal plan for the week, with your calories, on your phone.")}</p>
       </div></header>
       <main className="w">
+        {enMuestra() && <EsEjemplo en={en} />}
         <div className="caja" role="status">
           {vuelta ? <>
             {pago === "mirando" && <span>{t("Comprobando tu pago…", "Checking your payment…")}</span>}
@@ -365,7 +358,7 @@ export function PlazaGimnasio({ codigo, ver, pagar, confirmar, guardar }) {
             {r === undefined && <span>{t("Comprobando el enlace…", "Checking the link…")}</span>}
             {r && r.ok && r.hay && <>
               <div className="precio" style={{ marginTop: 0 }}><b>{precio}</b><span>{t("al mes", "a month")}</span></div>
-              <button className="btn gr" disabled={yendo} onClick={ir}>{yendo ? t("Abriendo el pago…", "Opening payment…") : t("Pagar y empezar", "Pay and start")}</button>
+              <button className="btn gr" disabled={yendo || enMuestra()} onClick={ir}>{yendo ? t("Abriendo el pago…", "Opening payment…") : t("Pagar y empezar", "Pay and start")}</button>
               {fallo && <p className="nota mal">{fallo}</p>}
               <p className="nota">{t(`Pagas a ${gim}. Se renueva cada mes y puedes cancelar cuando quieras desde tu perfil.`, `You pay ${gim}. It renews every month and you can cancel any time from your profile.`)}</p>
             </>}
@@ -375,18 +368,17 @@ export function PlazaGimnasio({ codigo, ver, pagar, confirmar, guardar }) {
           </>}
         </div>
         {!hecho && <>
-          <h2>{t("Pruébala aquí", "Try it here")}</h2>
-          <p style={{ marginTop: 0 }}>{t("Así se ve tu día. Toca una comida.", "This is how your day looks. Tap a meal.")}</p>
-          <DiaDeEjemplo en={en} />
-          <p className="nota" style={{ textAlign: "center" }}>{t("Día de ejemplo. En la app, el plan sale con tus calorías.", "Sample day. In the app, the plan uses your calories.")}</p>
+          <h2>{t("Mírala por dentro", "Look inside")}</h2>
+          <p style={{ marginTop: 0 }}>{t("Así es la app por dentro. Toca una pantalla.", "This is the app inside. Tap a screen.")}</p>
+          <Recorrido en={en} />
         </>}
         <h2>{t("Más detalles", "More details")}</h2>
-        <details open={!hecho}><summary>{t("Qué recibes", "What you get")}</summary><div><ul>
+        <details open={!hecho}><summary>{t("Qué recibes", "What you get")}</summary><div><QueRecibe en={en} /><ul>
           <li>{t("Programación semanal ajustada a tus calorías", "Weekly meal plan matched to your calories")}</li>
           <li>{t("Seis estilos: normal, vegetariano, vegano, sin gluten, cetogénica y descarga", "Six styles: regular, vegetarian, vegan, gluten-free, keto and weigh-in (pre-competition)")}</li>
           <li>{t("Recetario con ingredientes y pasos", "Recipe book with ingredients and steps")}</li>
         </ul></div></details>
-        <details><summary>{t("Quién ve tus datos", "Who sees your data")}</summary><div>
+        <details><summary>{t("Quién ve tus datos", "Who sees your data")}</summary><div><VeNoVe en={en} socio />
           <p style={{ marginTop: 0 }}><b>{t("Tu gimnasio:", "Your gym:")}</b> {t("tu pago y el nombre que pongas al pagar, y el ranking: tu nombre de pila, tu racha y tus puntos de juego. No ve tu peso ni lo que registras.", "your payment and the name you enter when you pay, plus the ranking: your first name, your streak and your game points. They don’t see your weight or what you log.")}</p>
           <p style={{ marginBottom: 0 }}><b>{t("Tus compañeros:", "Other members:")}</b> {t("el mismo ranking y, además, cuánto ha cambiado tu peso desde que empezaste. Nunca cuánto pesas.", "the same ranking, plus how much your weight has changed since you started. Never how much you weigh.")}</p>
         </div></details>
