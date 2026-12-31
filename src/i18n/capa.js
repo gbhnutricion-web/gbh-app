@@ -72,6 +72,8 @@ export const inicialesDias = (l) => (dic ? AJUSTES[idiomaApp0].dias : l);
 /** Configuración regional para fechas y números. */
 export const regional = (en) => (en ? (dic ? AJUSTES[idiomaApp0].regional : "en-GB") : mex ? "es-MX" : "es-ES");
 
+/** «30 dic» en los idiomas de encima, desde un AAAA-MM-DD; null si no hay ninguno puesto. */
+export const diaCorto = (iso) => (dic && iso ? new Date(`${iso}T12:00:00`).toLocaleDateString(regional(true), { day: "numeric", month: "short" }) : null);
 /** El apellido de la marca, espaciado, para las tarjetas dibujadas en lienzo. */
 export const rotuloMarca = () => (dic ? AJUSTES[idiomaApp0].rotulo : "N U T R I C I Ó N");
 

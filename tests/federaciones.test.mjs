@@ -44,7 +44,7 @@ test("buscador de país: sin acentos ni mayúsculas, en tres idiomas y por el no
   const pais = (f) => f.id.slice(0, 2), de = (l) => (f) => new Intl.DisplayNames([l], { type: "region" }).of(pais(f).toUpperCase());
   const busca = new Function("pais", trozo + ";return buscarFederacion")(pais);
   const ids = (q, l = "es") => busca(lista, q, de(l)).map((f) => f.id);
-  assert.deepEqual(ids("TURQUIA"), ["tr"]); assert.deepEqual(ids(" hungria "), ["hu"]); assert.deepEqual(ids("belg"), ["be-fr", "be-vl"]);
+  assert.deepEqual(ids("TURQUIA"), ["tr"]); assert.deepEqual(ids(" hungria "), ["hu"]); assert.deepEqual(ids("belg"), ["be-vl"]);
   assert.deepEqual(ids("Schweiz", "de"), ["ch"]); assert.deepEqual(ids("Switzerland", "de"), ["ch"]); assert.deepEqual(ids("Suiza", "de"), ["ch"]);
   assert.deepEqual(ids("holanda"), ["nl"]); assert.deepEqual(ids("England"), ["gb"]); assert.deepEqual(ids("lyftinga"), ["is"]); assert.deepEqual(ids("lyftning"), []);
   assert.deepEqual(ids("  "), []); assert.deepEqual(ids("."), []); assert.deepEqual(ids("japon"), []);
@@ -58,7 +58,7 @@ const huso = new Function(lee("src/federacionPorHuso.js").replace(/export /g, ""
 const lista = ids.map((id) => ({ id })), deHuso = (z) => huso.federacionesDelHuso(lista, z).map((f) => f.id);
 test("federación según el huso: una, las dos belgas o ninguna", () => {
   assert.deepEqual(deHuso("Europe/Madrid"), ["es"]); assert.deepEqual(deHuso("Atlantic/Canary"), ["es"]); assert.deepEqual(deHuso("Europe/Dublin"), ["ie"]);
-  assert.deepEqual(deHuso("America/Argentina/Ushuaia"), ["ar"]); assert.deepEqual(deHuso("Europe/Brussels"), ["be-fr", "be-vl"]);
+  assert.deepEqual(deHuso("America/Argentina/Ushuaia"), ["ar"]); assert.deepEqual(deHuso("Europe/Brussels"), ["be-vl"]);
   for (const z of ["Asia/Tokyo", "UTC", "Etc/GMT-1", "Europe/Andorra", "", null]) assert.deepEqual(deHuso(z), [], String(z));
 });
 test("cada país de la lista tiene husos, sin repetir, y el navegador los devuelve con un nombre que conocemos", () => {

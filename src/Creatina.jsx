@@ -18,6 +18,7 @@ import React, { useState, useMemo } from "react";
 import { EnlaceFuentes } from "./FuentesCientificas";   // fuentes con enlace (Apple 1.4.1, 7-nov-2026)
 import { FUENTES, TOPES, perfilDesdeApp, cribado, recomendar, probarDosis, equivalencias } from "./motorCreatina";
 import { Atras } from "./atras.js";
+import { diaCorto } from "./i18n/capa.js";
 
 const CRIB = [["rinon", "creCribRinon"], ["embarazo", "creCribEmbarazo"], ["menor", "creCribMenor"], ["reaccion", "creCribReaccion"]];
 const MOTIVO = { rinon: "creMotRinon", embarazo: "creMotEmbarazo", menor: "creMotMenor", reaccion: "creMotReaccion", medicacion: "creMotMedicacion" };
@@ -88,7 +89,7 @@ export function Creatina({ profile, weights, medicacion, tipoDieta = null, sumaP
   const dosisTxt = (x) => (x.carga
     ? t("creDosisCarga", { g: x.carga.g, d: x.carga.dias, n: x.carga.tomas, x: nf(x.carga.g / x.carga.tomas, 1), m: x.mantenimiento.g })
     : t("creDosisMant", { m: x.mantenimiento.g }));
-  const fecha = (iso) => { const p = (iso || "").split("-"), M = t("creMeses"); return p.length === 3 && Array.isArray(M) ? (+p[2]) + "-" + M[+p[1] - 1] : iso; };
+  const fecha = (iso) => { if (diaCorto(iso)) return diaCorto(iso); const p = (iso || "").split("-"), M = t("creMeses"); return p.length === 3 && Array.isArray(M) ? (+p[2]) + "-" + M[+p[1] - 1] : iso; };
   const cacitos = (g) => { const c = equivalencias(g).cacitos; return c === 1 ? t("creCacito1") : t("creCacitos", { c: nf(c, c % 1 ? 1 : 0) }); };
 
   // ── Estilos (la paleta de la app; los de la maqueta, con prefijo cre-) ──

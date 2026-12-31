@@ -19,6 +19,7 @@
 // entero de una vez. Maqueta aprobada por Alejandro el 5-sep-2026
 // (07. App GBH/MAQUETA_medidas_corporales_2026-09-05.html).
 import { esAmericano, leerLargo, uLargo, verLargo } from "./unidades.js";
+import { diaCorto, idiomaApp } from "./i18n/capa.js";
 import React, { useState, useEffect, useMemo } from "react";
 import { EnlaceFuentes } from "./FuentesCientificas";   // fuentes con enlace (Apple 1.4.1, 7-nov-2026)
 import { esDiaDeMedicion, proximoDiaMedicion } from "./ventanaMedicion";   // miércoles + fin de semana, como el peso (15-sep-2026)
@@ -126,9 +127,12 @@ const grasaJP7 = (suma, edad, sexo) => {
   return 495 / d - 450;
 };
 const AGE_MID = { "18-25": 21, "26-35": 30, "36-45": 40, "46-55": 50, "56-65": 60, "65+": 70 };
-const fmt = (n, dec = 0) => (n == null || isNaN(n)) ? "—" : Number(n).toFixed(dec).replace(".", ",");
+// En inglés y en México el decimal va con punto (31-dic-2026)
+const DEC = ["en", "mx"].includes(idiomaApp()) ? "." : ",";
+const fmt = (n, dec = 0) => (n == null || isNaN(n)) ? "—" : Number(n).toFixed(dec).replace(".", DEC);
 const fechaCorta = (iso, lang) => {
   if (!iso) return "";
+  if (diaCorto(iso)) return diaCorto(iso);
   const [y, m, d] = iso.split("-").map(Number);
   const ms = lang === "en" ? ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"] : ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
   return d + " " + ms[(m || 1) - 1];

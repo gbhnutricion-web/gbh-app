@@ -17,7 +17,6 @@ export const FEDERACIONES = [
   { id: "de", pais: "Alemania", nombre: "Bundesverband Deutscher Gewichtheber", logo: w("de"), fondo: "#0a2e1a" },
   { id: "at", pais: "Austria", nombre: "Österreichischer Gewichtheberverband", logo: w("at") },
   { id: "ch", pais: "Suiza", nombre: "Swiss Weightlifting", logo: w("ch") },
-  { id: "be-fr", pais: "Bélgica", nombre: "Ligue Francophone des Poids & Haltères", logo: w("be-fr") },
   { id: "be-vl", pais: "Bélgica", nombre: "Vlaamse Gewichtheffers Federatie", logo: w("be-vl") },
   { id: "nl", pais: "Países Bajos", nombre: "Nederlandse Gewichthef Bond", logo: w("nl"), tambien: "Holanda Holland" },
   { id: "lu", pais: "Luxemburgo", nombre: "Powerlifting & Weightlifting Federation Luxembourg", logo: w("lu") },

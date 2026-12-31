@@ -100,6 +100,8 @@ export function montaDuelo(raiz, op = {}) {
   document.addEventListener("visibilitychange", oculta);
 
   const arte = op.arte || ((id) => `/duelo/${id}.webp`);   // retratos 3D del vídeo, 630×1120
+  // El rótulo del héroe en el idioma de la app: en español va dentro; los demás, en public/duelo/titulos (scripts/duelo/titulos_idiomas.py).
+  const ponTitulo = (img, h) => { img.onerror = () => { img.onerror = null; img.src = urlTitulo(h.id); }; img.src = op.idioma && op.idioma !== "es" && op.idioma !== "mx" ? `/duelo/titulos/${op.idioma}/${h.id}.svg` : urlTitulo(h.id); img.alt = op.traduce ? op.traduce(h.nombre) : h.nombre; };
   const icono = op.icono || ((k) => `/duelo/poder-${k}.webp`);   // 160×160
   // El héroe cuenta su poder: bocadillo que sale de su retrato. Se cierra con la X, el botón, tocando fuera, Escape o atrás().
   let cierra = null, pendiente = null;
@@ -127,7 +129,7 @@ export function montaDuelo(raiz, op = {}) {
       const h = heroe(mio), q = (k, tipo) => { const o = PODERES[h[k]]; return `<button data-k="${k}" aria-label="${t(o.nombre)} · ${t("Qué hace")}"><img alt="" src="${icono(h[k])}"><span>${t(o.nombre)}<small>${t(tipo)} ⓘ</small></span></button>`; };
       e.style.setProperty("--c", h.ui[0]); e.style.setProperty("--o", h.ui[1]); e.style.setProperty("--f", FICHA[h.id][0]);
       // nodos nuevos para que la entrada se repita con cada héroe
-      const r = nodo('<img class="dl-r" alt="">'), n = nodo('<img class="dl-n" width="720" height="316">'); r.src = arte(h.id); n.src = urlTitulo(h.id); n.alt = h.nombre;
+      const r = nodo('<img class="dl-r" alt="">'), n = nodo('<img class="dl-n" width="720" height="316">'); r.src = arte(h.id); ponTitulo(n, h);
       e.children[0].replaceWith(r); e.children[1].replaceWith(n);
       p.innerHTML = ["ataque", "defensa"].map(k => q(k, PODERES[h[k]].pasivo ? "Pasivo" : "Habilidad")).join("");
       p.querySelectorAll("button").forEach(x => { x.onclick = () => cuenta(x.dataset.k, e, x); });
@@ -153,7 +155,7 @@ export function montaDuelo(raiz, op = {}) {
     // Encaja el retrato con la cara en (x, y) de la pantalla sin dejar huecos en su mitad
     const encaja = (lado, h, x, y) => { const i = lado.firstChild, [, cx, cy] = FICHA[h.id], w = Math.max(W * 1.3, H * .74), a = w * 16 / 9, abajo = lado === ab;
       i.src = arte(h.id); i.style.width = w + "px"; i.style.left = Math.min(0, Math.max(W - w, x * W - cx * w)) + "px"; i.style.top = Math.max(H * (abajo ? 1 : .67) - a, Math.min(abajo ? H * .33 : 0, y * H - cy * a)) + "px"; };
-    const cartel = (lado, nombre, h) => { lado.querySelector("span").textContent = nombre; const t = lado.lastChild.querySelector("img"); if (h) { t.src = urlTitulo(h.id); t.alt = h.nombre; } };
+    const cartel = (lado, nombre, h) => { lado.querySelector("span").textContent = nombre; const t = lado.lastChild.querySelector("img"); if (h) { ponTitulo(t, h); } };
     encaja(ab, m, .4, .67); cartel(ab, op.nombre || t("Tú"), m); cartel(ar, t("Buscando rival en el rebaño…"));
     let k = 0, sigue = true; limpia = () => { sigue = false; };
     const gira = () => { const h = otros[k++ % otros.length]; encaja(ar, h, .6, .27); }; gira();

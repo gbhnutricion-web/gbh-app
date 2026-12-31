@@ -2,7 +2,7 @@
 // pantalla de elegir héroe. El juego vive en duelo.js + dueloLogica.js (sin React); aquí solo se
 // conecta con la app: quién juega, contra quién, cobro de la partida, puntos y avisos de reto.
 import { useEffect, useRef } from "react";
-import { cadena } from "./i18n/capa.js";
+import { cadena, idiomaApp } from "./i18n/capa.js";
 import { tx } from "./textosJuegoEn.js";
 import { pausaBos } from "./BoVivo.jsx";
 import { montaDuelo } from "./duelo.js";
@@ -35,7 +35,7 @@ export default function DueloOvejas(props) {
     let reto = null;
     const resuelve = async () => { const r = reto; reto = null; if (r) try { await sbReq("POST", "rpc/resolver_duelo", r); } catch (e) { console.warn("duelo", e); } };
     const j = montaDuelo(caja.current, {
-      nombre: P.current.nombre, sonido: jfx, traduce: t, coma: P.current.lang !== "en",
+      nombre: P.current.nombre, sonido: jfx, traduce: t, idioma: idiomaApp(), coma: P.current.lang !== "en",
       buscaRival: async () => { const l = await rivales; return l.length ? l[Math.floor(Math.random() * l.length)] : null; },
       estado: () => { const q = P.current;
         if (q.cargandoPartidas) return { texto: t("⏳ Leyendo tus partidas…"), puede: false };
