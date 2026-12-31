@@ -1,3 +1,4 @@
+/** @jsxImportSource gbh-i18n-kg */
 // 🏋️ Halterofilia, dentro de Progreso (29-dic-2026). Solo la ve quien la enciende en Tú → Ajustes.
 // Las marcas no se escriben: entran únicamente con el Excel que se descarga de la ficha en Tarima
 // (fedehalter.org). El servidor funde cada importación con lo guardado (gbh_haltero_importar) y no duplica.

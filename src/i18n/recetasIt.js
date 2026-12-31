@@ -1,7 +1,7 @@
 // Italiano de recetas y lista de la compra: las mismas tablas que recetasEn.js, desde el español.
 // Los nombres, ingredientes y preparaciones vienen de la base (recipes_i18n e ingredientes_i18n, lang='it').
 export default {
-  LS: "gbh:i18n:it:v1", p_lang: "it", comas: true,
+  LS: "gbh:i18n:it:v2", p_lang: "it", comas: true,
   cena: (a, b) => `Cena: ${a} · Al lavoro: ${b}`,
   TIPOS: { Carne: "Carne", Pescado: "Pesce", Vegetariana: "Vegetariana", Vegana: "Vegana", Postre: "Dolce", Ensalada: "Insalata", "Sopa/Crema": "Zuppa", Directo: "Senza ricetta" },
   TOMAS: { Desayuno: "Colazione", Almuerzo: "Spuntino del mattino", Comida: "Pranzo", Merienda: "Merenda", Cena: "Cena" },

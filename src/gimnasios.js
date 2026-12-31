@@ -5,7 +5,7 @@ import { monedaLocal } from './precioEstandar.js';
 export const PRECIO_PLAZA = 5;        // €/mes sin IVA
 export const MIN_PLAZAS = 10;
 // Al mes por socio suscrito; la que manda en el panel es la de la base (gbh_gimnasio_codigos.comision y .moneda).
-export const COMISIONES = { EUR: 2, GBP: 2, MXN: 30 };
+export const COMISIONES = { EUR: 2, GBP: 2, MXN: 30, USD: 2 };
 export const PVP_SUGERIDO = 9.99;     // €/mes, IVA incluido
 const IVA = 0.21;
 const VIGENCIA_MS = 48 * 3600 * 1000; // el código guardado en el navegador se olvida a las 48 h
@@ -72,7 +72,7 @@ export const euros = (n) => `${(Number(n) || 0).toFixed(Number(n) % 1 ? 2 : 0).r
 // En el Reino Unido la comisión son 2 £, no la conversión de 2 €: mismo número, otra moneda.
 export const dinero = (n, moneda = 'EUR') => {
   const x = (Number(n) || 0).toFixed(Number(n) % 1 ? 2 : 0);
-  return moneda === 'GBP' ? `£${x}` : moneda === 'MXN' ? `${x}\u00A0pesos` : euros(n);
+  return moneda === 'GBP' ? `£${x}` : moneda === 'USD' ? `$${x}` : moneda === 'MXN' ? `${x}\u00A0pesos` : euros(n);
 };
 // Sin moneda en la base: libras si el huso es británico; si no, euros. Nunca pesos: 2 pesos no es ningún acuerdo.
 export function cuentasPanel(p, local = monedaLocal()) {
@@ -104,4 +104,15 @@ export function filasRankingGimnasio(r) {
     return { ...p, streak: p.streak || 0, juegoPts: p.juego_pts || 0, weightDiff: d, weightAbs: d == null ? 0 : Math.abs(d),
       lastWeightDate: d == null ? null : p.last_weight_date || null, fechaConocida: true };
   });
+}
+
+// Motivos por los que no se activa una plaza ya pagada (gbh_plaza_canjear)
+export function textoMotivoPlaza(r, en) {
+  const m = (r && r.motivo) || '';
+  if (m === 'pendiente') return en ? 'Your payment is still being confirmed.' : 'Tu pago todavía se está confirmando.';
+  if (m === 'usada') return en ? 'This place is already in use on another account.' : 'Esta plaza ya se usa en otra cuenta.';
+  if (m === 'ya_tiene') return en ? 'You already have a place at a gym.' : 'Ya tienes una plaza en un gimnasio.';
+  if (m === 'premium') return en ? 'Your plan already includes everything.' : 'Tu plan ya lo incluye todo.';
+  if (m === 'es_dueno') return en ? 'This is the gym’s account. Sign in with the member’s account.' : 'Esta es la cuenta del gimnasio. Entra con la del socio.';
+  return en ? 'Ask at your gym.' : 'Pregunta en tu gimnasio.';
 }

@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { T, alpha, Sheep, BotonesEntrenos, calcularObjetivo } from "./App.jsx";
 import { AGE_LABELS, entrenosACategoria, textoEntrenos } from "./calculoKcal.js";
 import { metaNoVale, pasoSiguiente, pesoMinimoSano } from "./objetivoCaduco.js";
+import { esAmericano, leerPeso, uPeso } from "./unidades.js";
 import { Atras } from "./atras.js";
 import { EligePlazo } from "./EligePlazo.jsx";
 import { llegaEnPlazo, pidePlazo, plazoValido, textoPlazo, PLAZO_ANTIGUO } from "./plazoObjetivo.js";
@@ -80,15 +81,15 @@ export function RenovarObjetivo({ datos, perfil, entSabido, lang, bo, directo, o
   };
   const una = (f) => () => { if (hecho.current || Date.now() - nacido.current < 600) return; hecho.current = true; f(); };
   const guardarPeso = () => {
-    const w = aNum(caja);
-    if (!(w >= 30 && w <= 250)) { setError(en ? "Write your weight in kilos, for example 72.5" : "Escribe tu peso en kilos, por ejemplo 72,5"); return; }
+    const w = aNum(leerPeso(caja));
+    if (!(w >= 30 && w <= 250)) { setError(esAmericano() ? (en ? "Write your weight in pounds, for example 160" : "Escribe tu peso en libras, por ejemplo 160") : en ? "Write your weight in kilos, for example 72.5" : "Escribe tu peso en kilos, por ejemplo 72,5"); return; }
     const p = Math.round(w * 10) / 10; setPeso(p); avanzar({ peso: p });
   };
   const ponerMeta = (g) => { const m = Math.round(g * 10) / 10; setMeta(m); setMetaNueva(true); setPlazo(""); avanzar({ meta: m, plazo: "", nueva: true }); };
   const guardarMeta = () => {
-    const g = aNum(caja), no = metaNoVale(g, perfil, peso), min = pesoMinimoSano(perfil.height_cm);
+    const g = aNum(leerPeso(caja)), no = metaNoVale(g, perfil, peso), min = pesoMinimoSano(perfil.height_cm);
     if (no) { setError(no === "bajo" ? (en ? `For your height, a healthy weight starts at ${kg(min, en)} kg` : `Para tu altura, un peso sano empieza en ${kg(min, en)} kg`)
-      : (en ? "Write your goal in kilos, for example 70" : "Escribe tu meta en kilos, por ejemplo 70")); return; }
+      : (esAmericano() ? (en ? "Write your goal in pounds, for example 155" : "Escribe tu meta en libras, por ejemplo 155") : en ? "Write your goal in kilos, for example 70" : "Escribe tu meta en kilos, por ejemplo 70")); return; }
     ponerMeta(g);
   };
 
@@ -111,7 +112,7 @@ export function RenovarObjetivo({ datos, perfil, entSabido, lang, bo, directo, o
       <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, marginBottom: 14 }}>
         <input autoFocus inputMode="decimal" aria-label={etiqueta} aria-invalid={!!error} value={caja} maxLength={6} onChange={(e) => { setCaja(e.target.value.replace(/[^\d.,]/g, "")); setError(""); }}
           style={{ width: 130, boxSizing: "border-box", textAlign: "center", background: alpha(T.wh, 0.08), border: `2px solid ${error ? "#FFB4A8" : T.g1}`, borderRadius: 14, padding: "10px 8px", color: T.wh, fontSize: 28, fontWeight: 900, fontFamily: "'Nunito',sans-serif" }} />
-        <span style={{ fontSize: 18, fontWeight: 900, color: T.t2, fontFamily: "'Nunito',sans-serif" }}>kg</span>
+        <span style={{ fontSize: 18, fontWeight: 900, color: T.t2, fontFamily: "'Nunito',sans-serif" }}>{uPeso()}</span>
       </div>
       {error && <p role="alert" style={{ ...parrafo, fontSize: 14, margin: "0 0 14px", color: "#FFB4A8" }}>{error}</p>}
       <button type="submit" style={primario}>{en ? "Continue" : "Seguir"}</button>
@@ -137,13 +138,13 @@ export function RenovarObjetivo({ datos, perfil, entSabido, lang, bo, directo, o
   else if (paso === "peso") cuerpo = <>
     <h2 id="renovar-titulo" ref={tit} tabIndex={-1} style={{ ...h2, marginTop: 0 }}>{en ? "How much do you weigh now?" : "¿Cuánto pesas ahora?"}</h2>
     <p style={parrafo}>{en ? "If you have no scale nearby, your best guess will do." : "Si no tienes báscula a mano, vale lo que creas que pesas."}</p>
-    {cajaKg(guardarPeso, en ? "Your weight now, in kilos" : "Tu peso ahora, en kilos")}
+    {cajaKg(guardarPeso, (en ? "Your weight now, in " : "Tu peso ahora, en ") + uPeso())}
     {salir}
   </>;
   else if (paso === "meta") cuerpo = <>
     <h2 id="renovar-titulo" ref={tit} tabIndex={-1} style={{ ...h2, marginTop: 0 }}>{en ? "What weight do you want to reach?" : "¿A qué peso quieres llegar?"}</h2>
     <p style={parrafo}>{en ? `You're ${kg(peso, en)} kg now.` : `Ahora pesas ${kg(peso, en)} kg.`}</p>
-    {cajaKg(guardarMeta, en ? "Your goal weight, in kilos" : "Tu peso objetivo, en kilos")}
+    {cajaKg(guardarMeta, (en ? "Your goal weight, in " : "Tu peso objetivo, en ") + uPeso())}
     <button type="button" onClick={() => ponerMeta(peso)} style={secundario}>{en ? "Stay at this weight" : "Mantener este peso"}</button>
     {salir}
   </>;

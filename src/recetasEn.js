@@ -4,8 +4,9 @@
 //   Tablas: recipes_i18n e ingredientes_i18n (RPC recetario_i18n). Las genera y las sube
 //   «04. Recetario/ingles/sube.py» en el Drive de GBH. La clave de un ingrediente es su texto con cada
 //   número cambiado por «#», así que vale para cualquier ración.
-import { buscarEspana, cadena, recetasEncima } from "./i18n/capa.js";   // alemán y francés: las mismas tablas en i18n/recetasDe.js y recetasFr.js
-let LS = "gbh:i18n:en:v1", X = null;
+import { concuerda } from "./concordancia.js";
+import { buscarEspana, cadena, idiomaApp, recetasEncima } from "./i18n/capa.js";   // alemán y francés: las mismas tablas en i18n/recetasDe.js y recetasFr.js
+let LS = "gbh:i18n:en:v2", X = null;
 const DIAS = 14, TOPE = 600000;
 let activo = false, rpc = null, medidas = null, tabla = null, temporizador = null, enCurso = false, pausaHasta = 0;
 let mem = { t: 0, n: {}, p: {}, i: {} };
@@ -41,6 +42,7 @@ const guardar = () => {
       for (const k of ["n", "p", "i"]) { const e = Object.entries(m[k]); m[k] = Object.fromEntries(e.slice(Math.ceil(e.length / 2))); }
       txt = JSON.stringify(m);
     }
+    localStorage.removeItem(LS.replace(":v2", ":v1")); // la copia anterior ocupa sitio y ya no se lee
     localStorage.setItem(LS, txt);
   } catch { /* sin sitio: se vuelve a pedir */ }
 };
@@ -92,6 +94,11 @@ export const idiomaRecetas = (lang, llamarRpc) => {
   return activo;
 };
 export const alLlegarIngles = (f) => { oyentes.add(f); return () => oyentes.delete(f); };
+/** Espera a que no quede ninguna traducción por llegar (o a que pase el límite). Para el PDF. */
+export const esperarIngles = async (ms = 6000) => {
+  const fin = Date.now() + ms;
+  while (activo && Date.now() < fin && (temporizador || enCurso || !tabla)) await new Promise((ok) => setTimeout(ok, 60));
+};
 
 // ── Lo que se pinta ──────────────────────────────────────────────────────────
 const nomSimple = (n) => buscar("n", claveNombre(n));
@@ -117,7 +124,7 @@ export const ingEn = (ing) => {
   if (!plant.includes("#")) return plant;
   let k = 0, falta = false;
   const res = plant.replace(/#/g, () => { const x = nums[k++]; if (x === undefined) falta = true; return X ? String(x) : String(x).replace(/,/g, "."); });
-  return falta ? ing : res;
+  return falta ? ing : concuerda(X ? idiomaApp() : "en", res, valor);
 };
 const insSimple = (nombre, ins) => {
   const v = buscar("p", claveNombre(nombre));
@@ -157,7 +164,7 @@ const PAL = { "bandeja": "tray", "cuña": "wedge", "paquete": "packet", "paquete
   "o": "or", "y": "and", "de": "of", "para": "for", "veces": "times", "vez": "time" };
 export const compraEn = (c) => {
   if (!activo || !c) return c;
-  if (X) return String(c).replace(/al gusto/gi, X.alGusto).replace(/manojo o bote seco/g, X.manojoOBote).replace(/(\d)\.(\d)/g, "$1,$2").replace(/\b1 ud\b/g, X.ud1)
+  if (X) return String(c).replace(/al gusto/gi, X.alGusto).replace(/manojo o bote seco/g, X.manojoOBote).replace(/(\d)\.(\d)/g, "$1,$2").replace(/\b1 ud\b/g, X.ud1).replace(/\bud\b/g, "uds")
     .replace(/[a-záéíóúñ]+/gi, (w) => X.PAL[w.toLowerCase()] ?? w).replace(/ {2,}/g, " ");
   return String(c).replace(/al gusto/gi, "to taste").replace(/manojo o bote seco/g, "bunch or dried jar")
     .replace(/(\d),(\d)/g, "$1.$2").replace(/\b1 ud\b/g, "1 pc")

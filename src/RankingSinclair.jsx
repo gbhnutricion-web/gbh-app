@@ -1,3 +1,4 @@
+/** @jsxImportSource gbh-i18n-kg */
 // 🏋️ Sinclair, la cuarta tabla de Ranking (29-dic-2026): las mismas tarjetas que Racha, Peso y Juego.
 // Por defecto nadie sale: se entra y se sale con la casilla de encima, y el listado cambia al momento.
 import React, { useEffect, useRef, useState } from "react";

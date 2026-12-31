@@ -1,3 +1,4 @@
+/** @jsxImportSource gbh-i18n-kg */
 // Gráficas de la pestaña Halterofilia, en su trozo aparte (recharts). El Excel de la federación solo trae el año,
 // así que el eje es el orden de las competiciones. El peso va debajo, con su propia escala y el mismo eje.
 import React from "react";

@@ -1,10 +1,11 @@
 import React, { useState } from "react";
 import { CORREO_GBH, correoAmpliar, cuentasPanel, enlaceSocios } from "./gimnasios.js";
 import { cadena } from "./i18n/capa.js";
+import Plazas from "./Plazas.jsx";
 
 // 🏋️ Afiliados · panel del dueño de un gimnasio (MAESTRO-2026-1944). Solo para quien está en
 // gbh_gimnasio_duenos. Aquí solo recuentos; en el ranking del gimnasio sí sale el nombre de pila, nunca el peso.
-export default function Afiliados({ panel, lang, T, sfx }) {
+export default function Afiliados({ panel, lang, T, sfx, api, ponPrecio, recargar, nativo, vuelta }) {
   const en = lang === "en";
   const [copiado, setCopiado] = useState(false);
   const c = cuentasPanel(panel);
@@ -24,6 +25,8 @@ export default function Afiliados({ panel, lang, T, sfx }) {
   return (
     <div style={{ color: T.t1, fontFamily: "'Nunito',sans-serif", padding: "4px 0 24px" }}>
       <h2 style={{ fontSize: 24, fontWeight: 900, margin: "0 0 14px" }}>{"🏋\uFE0F"} {panel.gimnasio}</h2>
+
+      {panel.plazas && <Plazas panel={panel} en={en} T={T} api={api} ponPrecio={ponPrecio} recargar={recargar} nativo={nativo} vuelta={vuelta} caja={caja} nota={nota} boton={boton} />}
 
       <div style={caja}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
@@ -51,7 +54,7 @@ export default function Afiliados({ panel, lang, T, sfx }) {
       </div>
 
       <div style={caja}>
-        <div style={{ fontWeight: 800 }}>{en ? "Invite your members" : "Invita a tus socios"}</div>
+        <div style={{ fontWeight: 800 }}>{panel.plazas ? (en ? "Or invite without buying places" : "O invita sin comprar plazas") : (en ? "Invite your members" : "Invita a tus socios")}</div>
         <p style={{ ...nota, color: T.t1, fontSize: 13, wordBreak: "break-all", userSelect: "all" }}>{url}</p>
         <p style={nota}>{en ? "Code to enter in the app" : "Código para escribir en la app"}</p>
         <p style={{ fontSize: 22, fontWeight: 900, letterSpacing: "0.04em", margin: "2px 0 0", userSelect: "all" }}>{panel.enlace}</p>

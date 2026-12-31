@@ -2,7 +2,9 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import { createPortal } from "react-dom";
 import { LEMA_EN, marca } from "./marca.js";
 import { cadena, encima, enMx, idiomaApp, inicialesDias, recetasEncima, regional, rotuloMarca } from "./i18n/capa.js"; // alemán y francés encima del inglés (27-dic-2026)
-import { SelectorIdioma } from "./Desplegable.jsx";
+import { elegirUnidades, enCocina, esAmericano, estatura, leerPeso, lienzoAmericano, uPeso, verEstatura, verPeso } from "./unidades.js"; // libras y pies (30-dic-2026)
+import { CampoMedida } from "./CampoMedida.jsx";
+import { Bandera, SelectorIdioma } from "./Desplegable.jsx";
 import { urlBo, pngBo } from "./boImagen.js";                                  // Bo dibujado una vez: rankings y juegos
 // Medidas corporales (silueta por zonas, perímetros y pliegues): módulo aparte,
 // recibe sbReq/T/Card por props para que este fichero solo cambie en 3 sitios.
@@ -20,6 +22,7 @@ const FotoPlatoInicio = React.lazy(() => import("./FotoPlato.jsx").then(m => ({ 
 const PlanTab = React.lazy(() => import("./PlanTab.jsx"));
 const Gimnasios = React.lazy(() => import("./Gimnasios.jsx"));   // landing /gimnasios
 const SocioGimnasio = React.lazy(() => import("./Gimnasios.jsx").then(m => ({ default: m.SocioGimnasio })));   // /g/SOC-…
+const PlazaGimnasio = React.lazy(() => import("./Gimnasios.jsx").then(m => ({ default: m.PlazaGimnasio })));   // /p/SOC-…
 const Afiliados = React.lazy(() => import("./Afiliados.jsx"));   // 🏋️ panel del dueño de un gimnasio
 const QuizModal = React.lazy(() => import("./QuizModal.jsx"));
 // Inglés bajo demanda (MAESTRO-2026-1238): TRANS.en llega de transEn.js; mientras, t() usa el español.
@@ -45,8 +48,8 @@ import { racionesDeLaLista, costePorRacion, textosCajaRacion } from "./raciones"
 import { elegirRecetaCambio, permitidasDePlanes, normNombreCambio, claveMemoriaCambio, leerMemoriaCambio, guardarMemoriaCambio, permitidasTodas, puedeComer, recetaDelDiaAlAzar, recetaDelDiaFija, estacionDe, CATEGORIAS_GENERALES } from "./cambioReceta"; // cambio de receta con gemas y receta del día: lista del servidor, sin repetir (28-sep-2026)
 import { rolPlatoMenu, listasPlatoMenu, elegirPlatoMenu, recomponerMenu } from "./cambioReceta"; // menús de 1º y 2º: cada plato se cambia por separado (12-oct-2026)
 import { CribadoRecetas, BarraMacros } from "./CribadoRecetas";          // 🎯 cribado por kcal y orden por macros en cada categoría (3-dic-2026)
-import { precioEstandar, yaPaga } from "./precioEstandar.js";                     // 7 € / 9,99 €: precio y enlace, juntos (MAESTRO-2026-1944)
-import { canjeCerrado, leerPendiente, normalizarCodigo, textoBienvenida, textoMotivo, textoMotivoSocio, guardarPendiente, filasRankingGimnasio } from "./gimnasios.js";
+import { costeEnEuros, precioEstandar, yaPaga } from "./precioEstandar.js";                     // 7 € / 9,99 €: precio y enlace, juntos (MAESTRO-2026-1944)
+import { canjeCerrado, leerPendiente, normalizarCodigo, textoBienvenida, textoMotivoPlaza, textoMotivo, textoMotivoSocio, guardarPendiente, filasRankingGimnasio } from "./gimnasios.js";
 import { AGE_LABELS, ACT_LABELS, ENTRENOS, entrenosACategoria, textoEntrenos, calcularKcal } from "./calculoKcal.js";
 import { AmbitoRanking, SinGimnasio, SinRedGimnasio, PocosEnGimnasio } from "./RankingGimnasio.jsx";
 import CodigoGimnasio from "./CodigoGimnasio.jsx"; // invitación del dueño de un gimnasio y sus socios
@@ -56,6 +59,7 @@ import { leerGuardado, guardar, recuentoPorCategoria } from './almacenRecetario.
 import { crearRegistro, instalarGlobales } from "./registroErrores";   // 🩹 fallos de la App a app_errores (4-dic-2026, PEND-2026-479)
 import { persistirCelda, fusionarPlanes } from "./celdaPlan";            // el plan se escribe por CELDAS: ya no pisa lo cambiado en otro dispositivo (15-oct-2026)
 import { refiereA } from "./guardadas";                                  // favoritas y descartadas: el ID solo cuenta si casa también el nombre (PEND-2026-393)
+import AvisoCuota from "./AvisoCuota.jsx";
 import { AvisoVersion } from "./BannerVersionNueva";                          // «hay una versión nueva» en las apps de tienda (PEND-2026-387)
 const Cafeina = React.lazy(() => import("./Cafeina.jsx").then(m => ({ default: m.Cafeina })));
 const Creatina = React.lazy(() => import("./Creatina.jsx").then(m => ({ default: m.Creatina })));
@@ -1098,6 +1102,21 @@ export const EnlaceAnual = ({perfil, lang}) => {
       {lang==="en"?`or ${an.en} a year`:`o ${an.es} al año`}
     </button>
   );
+};
+
+// Plazas de gimnasio (MAESTRO-2026-2157): comprar plazas, conectar el banco y pagar la plaza. Solo web:
+// en las apps de tienda no se ofrece ningún pago externo. Devuelve el JSON, o null si no hay red.
+const plazasApi = async (ruta, cuerpo) => {
+  if(ES_NATIVO) return null;
+  try{
+    const _s = getSesion();
+    const r = await fetch(`${STRIPE_API}${ruta}`, {
+      method:"POST",
+      headers:{ "Content-Type":"application/json", ...(_s?.token ? { "X-GBH-Sesion": _s.token } : {}) },
+      body: JSON.stringify(cuerpo||{}),
+    });
+    return await r.json().catch(()=>null);
+  }catch(e){ return null; }
 };
 
 // Portal de clientes de Stripe (cancelar suscripción / cambiar método de pago).
@@ -2703,13 +2722,13 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
       avanza(em,{email:em}); return;
     }
     if(p==='medidas'){
-      const w=parseFloat(v.replace(',','.'));
-      if(isNaN(w)||w<20||w>300){ setErr(EN?'Enter your weight in kg (e.g. 75.5)':'Pon tu peso en kg (p. ej. 75,5)'); return; }
-      avanza(`${dato.altura} cm · ${String(w).replace('.',EN?'.':',')} kg`,{peso:String(w)}); return;
+      const w=parseFloat(leerPeso(v.replace(',','.')));
+      if(isNaN(w)||w<20||w>300){ setErr(EN?`Enter your weight in ${uPeso()} (e.g. ${esAmericano()?'165':'75.5'})`:esAmericano()?'Pon tu peso en libras (p. ej. 165)':'Pon tu peso en kg (p. ej. 75,5)'); return; }
+      avanza(`${estatura(dato.altura)} · ${String(w).replace('.',EN?'.':',')} kg`,{peso:String(w)}); return;
     }
     if(p==='objetivo'){
-      const g=parseFloat(v.replace(',','.'));
-      if(isNaN(g)||g<20||g>300){ setErr(EN?'A weight in kg, or skip it':'Un peso en kg, o sáltalo'); return; }
+      const g=parseFloat(leerPeso(v.replace(',','.')));
+      if(isNaN(g)||g<20||g>300){ setErr(EN?`A weight in ${uPeso()}, or skip it`:esAmericano()?'Un peso en libras, o sáltalo':'Un peso en kg, o sáltalo'); return; }
       if(metaNoVale(g,{height_cm:dato.altura},parseFloat(dato.peso))==='bajo'){ const min=String(pesoMinimoSano(dato.altura)); setErr(EN?`For your height, a healthy weight starts at ${min} kg`:`Para tu altura, un peso sano empieza en ${min.replace('.',',')} kg`); return; }
       avanza(`${String(g).replace('.',EN?'.':',')} kg`,{objetivo:String(g),plazo:''}); return;
     }
@@ -2846,8 +2865,8 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
           <div style={{display:'flex',justifyContent:'space-between',alignItems:'baseline',marginBottom:4}}>
             <span style={{fontSize:13,color:T.t2,fontFamily:"'DM Sans',sans-serif"}}>{EN?'Height':'Estatura'}</span>
             <div style={{display:'flex',alignItems:'baseline',gap:4}}>
-              <span style={{fontSize:34,fontWeight:900,color:T.g2,lineHeight:1}}>{dato.altura}</span>
-              <span style={{fontSize:15,color:T.t2,fontWeight:700}}>cm</span>
+              <span style={{fontSize:34,fontWeight:900,color:T.g2,lineHeight:1}}>{verEstatura(dato.altura)}</span>
+              <span style={{fontSize:15,color:T.t2,fontWeight:700}}>{esAmericano()?'':'cm'}</span>
             </div>
           </div>
           <input type="range" className="gbh-slider" min={140} max={220} step={1} value={dato.altura}
@@ -2857,9 +2876,9 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
         {(p==='medidas'||p==='objetivo')&&(<>
           <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:10}}>
             <input type="number" inputMode="decimal" value={inputVal} onChange={e=>setInputVal(e.target.value)}
-              onKeyDown={e=>e.key==='Enter'&&enviarTexto()} autoFocus={p==='objetivo'} key={p} aria-label={p==='medidas'?(EN?'Current weight in kg':'Peso actual en kg'):(EN?'Target weight in kg':'Peso objetivo en kg')} placeholder={p==='medidas'?(EN?'Your weight':'Tu peso'):(EN?'Target weight':'Peso objetivo')} step="0.1" min="20" max="300"
+              onKeyDown={e=>e.key==='Enter'&&enviarTexto()} autoFocus={p==='objetivo'} key={p} aria-label={p==='medidas'?(EN?`Current weight in ${uPeso()}`:`Peso actual en ${uPeso()}`):(EN?`Target weight in ${uPeso()}`:`Peso objetivo en ${uPeso()}`)} placeholder={p==='medidas'?(EN?'Your weight':'Tu peso'):(EN?'Target weight':'Peso objetivo')} step="0.1" min="20" max={esAmericano()?660:300}
               style={{...inp2,flex:1}}/>
-            <span style={{color:T.t2,fontSize:15,fontWeight:700,flexShrink:0}}>kg</span>
+            <span style={{color:T.t2,fontSize:15,fontWeight:700,flexShrink:0}}>{uPeso()}</span>
           </div>
           <div style={{display:'flex',gap:8}}>
             {p==='objetivo'&&<button onClick={()=>avanza(EN?'I\u2019ll decide later':'Lo decido luego',{objetivo:'',plazo:''})} style={btnSec}>{EN?'Later':'Para luego'}</button>}
@@ -4537,7 +4556,7 @@ function CalcTab({weights,profile,setProfile,lang}){
         {/* Resumen de datos de entrada */}
         <div style={{paddingTop:10,display:"flex",flexWrap:"wrap",gap:6}}>
           {[
-            {icon:"📏", val:`${saved.inputs?.height} cm`},
+            {icon:"📏", val:estatura(saved.inputs?.height)},
             {icon:saved.inputs?.sex==="M"?"♂":"♀", val:saved.inputs?.sex==="M"?(lang==="en"?"Male":"Hombre"):(lang==="en"?"Female":"Mujer")},
             {icon:"🎂", val:ageOpts[parseInt(saved.inputs?.age||0,10)]},
             {icon:"🏃", val:textoEntrenos(saved.inputs||{},lang)},
@@ -4582,10 +4601,10 @@ function CalcTab({weights,profile,setProfile,lang}){
         </div>
       </Card>
       <Card style={{marginBottom:12}}>
-        <div style={{fontSize:10,color:T.au1,textTransform:"uppercase",letterSpacing:"0.1em",fontWeight:900,marginBottom:12}}>{t("calcHeight")}</div>
+        <div style={{fontSize:10,color:T.au1,textTransform:"uppercase",letterSpacing:"0.1em",fontWeight:900,marginBottom:12}}>{esAmericano()?<>{t("profileHeight")} (ft, in)</>:t("calcHeight")}</div>
         <div style={{display:"flex",alignItems:"center",gap:10}}>
-          <input type="number" value={cHeight} onChange={e=>setCheight(e.target.value)} placeholder={t("calcHeightPH")} min={100} max={250} style={{flex:1,background:"rgba(255,255,255,0.07)",border:`2px solid ${T.bW}`,borderRadius:14,padding:"15px 16px",color:T.cr,fontSize:24,fontWeight:900,fontFamily:"'DM Sans',sans-serif",textAlign:"center",outline:"none"}}/>
-          <span style={{fontSize:17,color:T.t2,fontWeight:700,flexShrink:0}}>cm</span>
+          <CampoMedida de="estatura" valor={cHeight} alCambiar={setCheight} placeholder={esAmericano()?"5'7\"":t("calcHeightPH")} min={100} max={250} style={{flex:1,background:"rgba(255,255,255,0.07)",border:`2px solid ${T.bW}`,borderRadius:14,padding:"15px 16px",color:T.cr,fontSize:24,fontWeight:900,fontFamily:"'DM Sans',sans-serif",textAlign:"center",outline:"none"}}/>
+          <span style={{fontSize:17,color:T.t2,fontWeight:700,flexShrink:0}}>{esAmericano()?'':'cm'}</span>
         </div>
       </Card>
       <Card style={{marginBottom:12}}>
@@ -4602,8 +4621,8 @@ function CalcTab({weights,profile,setProfile,lang}){
       <Card style={{marginBottom:12}}>
         <div style={{fontSize:10,color:T.au1,textTransform:"uppercase",letterSpacing:"0.1em",fontWeight:900,marginBottom:12}}>{t("goalWeight")}</div>
         <div style={{display:"flex",alignItems:"center",gap:10}}>
-          <input type="number" value={cGoal} onChange={e=>setCgoal(e.target.value)} placeholder="70.0" step="0.1" min={20} max={300} style={{flex:1,background:"rgba(255,255,255,0.07)",border:`2px solid ${T.bW}`,borderRadius:14,padding:"15px 16px",color:T.cr,fontSize:24,fontWeight:900,fontFamily:"'DM Sans',sans-serif",textAlign:"center",outline:"none"}}/>
-          <span style={{fontSize:17,color:T.t2,fontWeight:700,flexShrink:0}}>kg</span>
+          <CampoMedida de="peso" valor={cGoal} alCambiar={setCgoal} placeholder={esAmericano()?"155":"70.0"} step="0.1" min={20} max={300} style={{flex:1,background:"rgba(255,255,255,0.07)",border:`2px solid ${T.bW}`,borderRadius:14,padding:"15px 16px",color:T.cr,fontSize:24,fontWeight:900,fontFamily:"'DM Sans',sans-serif",textAlign:"center",outline:"none"}}/>
+          <span style={{fontSize:17,color:T.t2,fontWeight:700,flexShrink:0}}>{uPeso()}</span>
         </div>
         <div style={{fontSize:11,color:T.t2,fontFamily:"'DM Sans',sans-serif",marginTop:8,lineHeight:1.5}}>
           {lang==='en'
@@ -5017,7 +5036,7 @@ function ChestOpenModal({streak, bo, onClose, onCollect, onGoHome}){
 async function generarTarjetaProgreso({nombre, chartData, goalWeight, lang}){
   const W=1080, H=1350;
   const cv=document.createElement("canvas"); cv.width=W; cv.height=H;
-  const x=cv.getContext("2d");
+  const x=lienzoAmericano(cv.getContext("2d"));
   const es=lang!=="en";
   const rr=(px,py,pw,ph,r)=>{x.beginPath();x.moveTo(px+r,py);x.arcTo(px+pw,py,px+pw,py+ph,r);x.arcTo(px+pw,py+ph,px,py+ph,r);x.arcTo(px,py+ph,px,py,r);x.arcTo(px,py,px+pw,py,r);x.closePath();};
   const F=(w,s)=>`${w} ${s}px 'Nunito','Segoe UI Emoji',sans-serif`;
@@ -5147,7 +5166,7 @@ async function generarTarjetaProgreso({nombre, chartData, goalWeight, lang}){
 async function generarTarjetaHito({icono, cifra, etiqueta, sub, nombre, dorada, lang}){
   const W=1080, H=1920;
   const cv=document.createElement("canvas"); cv.width=W; cv.height=H;
-  const x=cv.getContext("2d");
+  const x=lienzoAmericano(cv.getContext("2d"));
   const F=(w,s)=>`${w} ${s}px 'Nunito','Segoe UI Emoji',sans-serif`;
 
   // Fondo verde GBH + halos
@@ -5317,7 +5336,7 @@ function WeightChart({chartData,setWeightMode,goalWeight,shareName,lang}){
             </div>
             <div style={{marginTop:14,padding:"20px 18px",background:"rgba(255,255,255,0.05)",borderRadius:18,border:`2px solid rgba(255,255,255,0.1)`,textAlign:"center"}}>
               <div style={{fontSize:11,color:T.t2,fontFamily:"'DM Sans',sans-serif",textTransform:"uppercase",letterSpacing:"0.1em",marginBottom:8}}>
-                {t("chartInitialWeight",{d:initialEntry.date.slice(5).replace("-","/")})}
+                {t("chartInitialWeight",{d:fechaDM(initialEntry.date)})}
               </div>
               <div style={{fontSize:42,fontWeight:900,lineHeight:1,color:T.t1}}>{lost?"🪶":"💪🏼"}</div>
               <div style={{fontSize:36,fontWeight:900,color:T.wh,marginTop:6,fontFamily:"'Nunito',sans-serif",lineHeight:1}}>
@@ -5533,8 +5552,8 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
     reader.readAsDataURL(file);
   };
 
-  const startEdit = (field, current) => { setEditField(field); setEditVal(String(current||"")); };
-  const saveEdit  = () => { if(editField) onSaveProfile(editField, editVal); setEditField(null); };
+  const startEdit = (field, current) => { setEditField(field); setEditVal(String((field==="weight"||field==="goal"?verPeso(current):current)||"")); };
+  const saveEdit  = () => { if(editField) onSaveProfile(editField, editField==="weight"?leerPeso(editVal,initW):editField==="goal"?leerPeso(editVal,profile?.goal_weight):editVal); setEditField(null); };
 
   const initW = weights.find(w=>w.isInitial)?.weight ?? profile?.initial_weight ?? "—";
   const lastW = weights.filter(w=>!w.isInitial).slice(-1)[0]?.weight ?? "—";
@@ -5637,7 +5656,7 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
               {!editingHeight&&(
                 <div style={{display:"flex",alignItems:"center",gap:10}}>
                   <span style={{fontSize:18,fontWeight:900,color:T.wh,fontFamily:"'DM Sans',sans-serif"}}>
-                    {profile?.height_cm?`${profile.height_cm} cm`:"— cm"}
+                    {profile?.height_cm?estatura(profile.height_cm):"—"}
                   </span>
                   <button onClick={()=>{setHeightEdit(profile?.height_cm||170);setEditingHeight(true);}} style={{background:"rgba(255,255,255,0.08)",border:"1.5px solid rgba(255,255,255,0.14)",borderRadius:10,padding:"7px 10px",color:T.t2,fontSize:16,cursor:"pointer",lineHeight:1}}>✏️</button>
                 </div>
@@ -5648,8 +5667,8 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
                 <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",marginBottom:2}}>
                   <span style={{fontSize:11,color:T.t2,fontFamily:"'DM Sans',sans-serif"}}>{lang==="en"?"Slide to adjust":"Desliza para ajustar"}</span>
                   <div style={{display:"flex",alignItems:"baseline",gap:3}}>
-                    <span style={{fontSize:30,fontWeight:900,color:T.g2,lineHeight:1}}>{heightEdit}</span>
-                    <span style={{fontSize:13,color:T.t2,fontWeight:700}}>cm</span>
+                    <span style={{fontSize:30,fontWeight:900,color:T.g2,lineHeight:1}}>{verEstatura(heightEdit)}</span>
+                    <span style={{fontSize:13,color:T.t2,fontWeight:700}}>{esAmericano()?'':'cm'}</span>
                   </div>
                 </div>
                 <input
@@ -5660,8 +5679,8 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
                   onChange={e=>setHeightEdit(Number(e.target.value))}
                 />
                 <div style={{display:"flex",justifyContent:"space-between",marginBottom:8}}>
-                  <span style={{fontSize:9,color:T.t3,fontFamily:"'DM Sans',sans-serif"}}>140cm</span>
-                  <span style={{fontSize:9,color:T.t3,fontFamily:"'DM Sans',sans-serif"}}>220cm</span>
+                  <span style={{fontSize:9,color:T.t3,fontFamily:"'DM Sans',sans-serif"}}>{estatura(140)}</span>
+                  <span style={{fontSize:9,color:T.t3,fontFamily:"'DM Sans',sans-serif"}}>{estatura(220)}</span>
                 </div>
                 <div style={{display:"flex",gap:8}}>
                   <button onClick={()=>{onSaveProfile("height",heightEdit);setEditingHeight(false);}} style={{flex:1,background:T.g1,border:"none",borderRadius:10,padding:"8px 0",color:T.t1,fontWeight:900,fontSize:13,cursor:"pointer",fontFamily:"'Nunito',sans-serif"}}>✓ {lang==="en"?"Save":"Guardar"}</button>
@@ -5679,6 +5698,14 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
               <SelectorIdioma setLang={setLang}/>
             </div>
           </div>
+              {/* Unidades (30-dic-2026): por defecto las del país; lo guardado va siempre en kg y cm. */}
+              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"12px 0",borderBottom:"1px solid rgba(255,255,255,0.07)"}}>
+                <div id="unidades-rot" style={{fontSize:10,color:T.t2,textTransform:"uppercase",letterSpacing:"0.08em",fontFamily:"'DM Sans',sans-serif"}}>{lang==="en"?"Units":"Unidades"}</div>
+                <div role="group" aria-labelledby="unidades-rot" style={{display:"flex",gap:6}}>
+                  {[["metrico","kg · cm"],["americano","lb · ft"]].map(([u,r])=>{ const on=(u==="americano")===esAmericano(); return(
+                    <button key={u} type="button" aria-pressed={on} onClick={()=>{ if(!on) elegirUnidades(u); }} style={{minHeight:44,padding:"0 14px",borderRadius:12,background:on?alpha(T.g1,0.18):"rgba(255,255,255,0.08)",border:`1.5px solid ${on?T.g1:"rgba(255,255,255,0.14)"}`,color:on?T.g1:T.t2,fontSize:14,fontWeight:900,cursor:"pointer",fontFamily:"'Nunito',sans-serif"}}>{r}</button>); })}
+                </div>
+              </div>
           {/* PIN de acceso (30-sep-2026, MAESTRO-2026-715): cambiarlo por uno que se recuerde.
               Solo con PIN ya puesto; crearlo es «Protege tu cuenta». */}
           {profile?.pin_set&&(
@@ -5971,13 +5998,13 @@ export function MiniListaCompra({nombre, ingredientes, idReceta, t, onClose, eti
                   color:"#0d2b12",fontSize:13,fontWeight:900,transition:"all 0.15s"}}>{on?"✓":""}</span>
                 <span style={{flex:1,fontSize:13,fontFamily:"'DM Sans',sans-serif",lineHeight:1.4,
                   color:on?T.t3:T.t1,textDecoration:on?"line-through":"none",textDecorationThickness:"2px",
-                  opacity:on?0.65:1,transition:"all 0.15s"}}>{ingEn(it)}</span>
+                  opacity:on?0.65:1,transition:"all 0.15s"}}>{enCocina(ingEn(it))}</span>
               </button>
             );
           })}
         </div>
         {/* 💶 Coste estimado + gasto real de esta receta */}
-        {costeMini.total>0&&(
+        {costeMini.total>0&&costeEnEuros()&&(
           <div style={{marginTop:12,background:alpha(T.g1,0.08),border:`1.5px solid ${alpha(T.g1,0.3)}`,borderRadius:14,padding:"11px 13px"}}>
             <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10}}>
               <div style={{fontSize:12.5,fontWeight:900,color:T.t1,fontFamily:"'Nunito',sans-serif"}}>
@@ -6077,7 +6104,7 @@ function SavedRecipeCard({rec, t, T, removeFromBook, lang, gems, isSaved, isDisc
           <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}>
             <div style={{background:`${tc}22`,border:`1px solid ${tc}55`,borderRadius:20,padding:"2px 10px",fontSize:10,fontWeight:900,color:tc,textTransform:"uppercase",letterSpacing:"0.08em"}}>{tipoEn(rec.tipo)}</div>
             <div style={{fontSize:11,color:T.au1,fontWeight:700}}>{rec.calorias} kcal</div>
-            {eurRacion>0&&<div style={{fontSize:11,color:T.g1,fontWeight:900}}>💶 ~{eurES(eurRacion)} €{racRec>1?(lang==='en'?'/serv':'/ración'):''}</div>}
+            {eurRacion>0&&costeEnEuros()&&<div style={{fontSize:11,color:T.g1,fontWeight:900}}>💶 ~{eurES(eurRacion)} €{racRec>1?(lang==='en'?'/serv':'/ración'):''}</div>}
             <div style={{fontSize:11,color:T.t3,fontFamily:"'DM Sans',sans-serif"}}>P:{rec.proteinas_g}g · {lang==='en'?'C':'H'}:{rec.hidratos_g}g · {lang==='en'?'F':'G'}:{rec.grasas_g}g</div>
             {destacado&&<div data-cr="destacado" style={{fontSize:10.5,fontWeight:900,color:destacado.color,background:alpha(destacado.color,0.14),
               border:`1px solid ${alpha(destacado.color,0.45)}`,borderRadius:20,padding:"1px 8px"}}>{destacado.texto}</div>}
@@ -6098,7 +6125,7 @@ function SavedRecipeCard({rec, t, T, removeFromBook, lang, gems, isSaved, isDisc
             {ing.map((item,i)=>(
               <div key={i} style={{display:"flex",alignItems:"flex-start",gap:8}}>
                 <div style={{width:5,height:5,borderRadius:"50%",background:tc,flexShrink:0,marginTop:6}}/>
-                <div style={{fontSize:12,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.4}}>{ingEn(item)}</div>
+                <div style={{fontSize:12,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.4}}>{enCocina(ingEn(item))}</div>
               </div>
             ))}
           </div>
@@ -6487,6 +6514,19 @@ export function GBHApp(){
         if(vivo&&r?.ok) showT&&showT({icon:"🏋\uFE0F", title:r.gimnasio||(lang==="en"?"Your gym":"Tu gimnasio"),
           sub: lang==="en"?"You\u2019re signed up through your gym.":"Te has dado de alta con tu gimnasio."});
       }
+      // Plaza pagada en /p/SOC-…: se activa sola al entrar con la cuenta.
+      const plaza=lsGet("gbh:plaza",null);
+      if(plaza?.plaza){
+        const r=await rpcGym("gbh_plaza_canjear",{p_profile:id,p_plaza:plaza.plaza},()=>vivo);
+        if(r&&r.motivo!=="pendiente"&&r.motivo!=="es_dueno") lsSet("gbh:plaza",null);
+        if(r?.ok){
+          const q=(await sbReq("GET",`profiles?id=eq.${id}&select=plan,trial_ends_at,plan_until&limit=1`).catch(()=>null))?.[0];
+          if(q) setProfile(p=>{ if(!p||p.id!==id) return p; const u={...p,plan:q.plan,trial_ends_at:q.trial_ends_at||null,plan_until:q.plan_until||null}; try{lsSet(`gbh:p:${u.id}`,u);}catch{} return u; });
+        }
+        if(vivo&&r) showT&&showT(r.ok
+          ? {icon:"🏋\uFE0F", title:r.gimnasio||(lang==="en"?"Your gym":"Tu gimnasio"), sub: lang==="en"?"Your plan is on.":"Tu plan ya está activo."}
+          : {icon:"🎟\uFE0F", title: lang==="en"?"Place not applied":"Plaza sin aplicar", sub:textoMotivoPlaza(r,lang==="en")});
+      }
       const guardado=lsGet("gbh:gimnasio",null), g=ES_NATIVO?null:leerPendiente(guardado);
       if(g&&g.avisado!==id){
         const r=await rpcGym("gbh_gimnasio_canjear",{p_profile:id,p_codigo:g.codigo},()=>vivo);
@@ -6506,6 +6546,11 @@ export function GBHApp(){
   },[profile?.id]);
   // El panel también sale en las apps de tienda: solo informa. La invitación del dueño se canjea en la web.
   const esDuenoGym=!!(panelGym&&panelGym.id===profile?.id);
+  // Vuelta de Stripe del dueño (?plazas=…): se abre «Afiliados» en cuanto se sabe que lo es.
+  const [vueltaPlazas]=useState(()=>{ try{ const u=new URL(window.location.href), v=u.searchParams.get("plazas");
+    if(v){ u.searchParams.delete("plazas"); window.history.replaceState(window.history.state,"",u.pathname+u.search+u.hash); } return v||""; }catch{ return ""; } });
+  const vueltaHecha=useRef(false);
+  useEffect(()=>{ if(vueltaPlazas&&esDuenoGym&&!vueltaHecha.current){ vueltaHecha.current=true; setTab("afiliados"); } },[vueltaPlazas,esDuenoGym]);
   useEffect(()=>{
     if(tab!=="afiliados") return;
     if(esDuenoGym) cargarPanelGym(profile.id); else setTab("home");
@@ -9600,7 +9645,7 @@ export function GBHApp(){
     return {ok:true};
   };
   const saveW=async(isEdit=false)=>{
-    const val=parseFloat(wInput);if(!puedePesarseHoy()||isNaN(val)||val<20||val>300)return;
+    const val=parseFloat(leerPeso(wInput,isEdit?pesajeEnVentana(weights)?.weight:null));if(!puedePesarseHoy()||isNaN(val)||val<20||val>300)return;
     setWInput("");
     await guardarPeso(val,isEdit);
     // Tras guardar: ir directamente a la gráfica (modo vista)
@@ -9633,12 +9678,13 @@ export function GBHApp(){
     if(field==="name")  updated.name  = val.trim();
     if(field==="email") updated.email = val.trim().toLowerCase();
     if(field==="goal"){
-      const g = Math.round(parseFloat(String(val).replace(",","."))*10)/10;
+      const paso = esAmericano() ? 100 : 10;   // en libras, dos decimales de kilo: con uno, 165.5 lb volvía como 165.6
+      const g = Math.round(parseFloat(String(val).replace(",","."))*paso)/paso;
       if(isNaN(g)) return;
       const no = metaNoVale(g,profile,weights.filter(x=>!x.isInitial).slice(-1)[0]?.weight ?? profile.initial_weight);
       if(no){ showT({icon:"⚖️",title:lang==="en"?"Goal not changed":"Meta sin cambiar",sub:no==="bajo"
         ?(lang==="en"?`For your height, a healthy weight starts at ${pesoMinimoSano(profile.height_cm)} kg.`:`Para tu altura, un peso sano empieza en ${String(pesoMinimoSano(profile.height_cm)).replace(".",",")} kg.`)
-        :(lang==="en"?"Write it in kilos, for example 70.":"Escríbela en kilos, por ejemplo 70.")}); return; }
+        :(esAmericano()?(lang==="en"?"Write it in pounds, for example 155.":"Escríbela en libras, por ejemplo 155."):lang==="en"?"Write it in kilos, for example 70.":"Escríbela en kilos, por ejemplo 70.")}); return; }
       updated.goal_weight=g;
     }
     if(field==="height"){
@@ -10365,7 +10411,7 @@ export function GBHApp(){
       justifyContent:"center",gap:20,color:T.t1}}>
       <style>{CSS}</style>
       <div style={{fontSize:40,animation:"spin 0.8s linear infinite",display:"inline-block"}}>
-        {lang==="en"?"🇬🇧":"🇪🇸"}
+        <Bandera code={lang==="en"?"en":"es"} w={54}/>
       </div>
       <div style={{fontSize:16,fontWeight:900,color:T.g1}}>
         {lang==="en"?"Switching to English…":"Cambiando a Español…"}
@@ -11020,6 +11066,11 @@ export function GBHApp(){
     setZonaJuego(false);
   };
   // ── MAIN ─────────────────────────────────────────────────────────────────────
+  // Una sola cosa arriba cada vez (30-dic-2026): al salir del tutorial coincidían el PIN,
+  // el quiz, la instalación y el pesaje. Manda lo que caduca hoy; luego instalar; luego el quiz.
+  const _ua=navigator.userAgent, _iosFuera=/iphone|ipad|ipod/i.test(_ua)&&!/^((?!chrome|android).)*safari/i.test(_ua);
+  const _pesoToca=puedePesarseHoy()&&!pesajeEnVentana(weights)&&!weights.some(w=>w.isInitial&&ventanaKeys().includes(w.date))&&!weightBannerDismissed;
+  const bannerArriba=(tutoPaso||pinPrompt)?null:_pesoToca?'peso':(!pwaInstalled&&!pwaDismissed&&!_iosFuera)?'instalar':(!quizDone&&!quizBannerDismissed)?'quiz':null;
   return(
     <LangCtx.Provider value={lang}>
     <div style={{fontFamily:"'Nunito',sans-serif",background:`radial-gradient(ellipse at top,#1A3A10,${T.bg})`,minHeight:"100vh",maxWidth:420,margin:"0 auto",color:T.t1,paddingBottom:90,overflowX:"hidden"}}>
@@ -11490,7 +11541,7 @@ export function GBHApp(){
           racha, trial…) no necesitan banner ni permiso. */}
       {/* Banner quiz diario — si no se ha hecho hoy. Ni este ni el de instalar salen
           durante el tutorial: allí solo se pide una cosa cada vez (24-dic-2026). */}
-      {!tutoPaso&&!quizDone&&!quizBannerDismissed&&(
+      {bannerArriba==='quiz'&&(
         <div style={{background:"linear-gradient(135deg,rgba(123,47,190,0.97),rgba(74,14,143,0.97))",padding:"10px 14px",display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,animation:"slideDown 0.35s ease"}}>
           <div role="button" tabIndex={0} onClick={()=>{setShowQuiz(true);setQuizBannerDismissed(true);}} style={{display:"flex",alignItems:"center",gap:10,flex:1,cursor:"pointer"}}>
             <div style={{width:38,height:38,borderRadius:11,background:"rgba(255,255,255,0.15)",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,fontSize:20}}>🧠</div>
@@ -11515,7 +11566,7 @@ export function GBHApp(){
         </div>
       )}
       {/* Banner instalación PWA — siempre visible hasta instalar o descartar */}
-      {!tutoPaso&&!pwaInstalled&&!pwaDismissed&&(()=>{
+      {bannerArriba==='instalar'&&(()=>{
         const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
         const isAndroid = /android/i.test(navigator.userAgent);
         const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
@@ -11563,7 +11614,7 @@ export function GBHApp(){
       )}
 
       {/* Banner de pesaje (miércoles y fin de semana) — con X para cerrar */}
-      {puedePesarseHoy()&&!pesajeEnVentana(weights)&&!weightBannerDismissed&&(
+      {bannerArriba==='peso'&&(
         <div style={{
           background:"linear-gradient(135deg,rgba(255,150,0,0.97),rgba(220,100,0,0.97))",
           padding:"11px 14px 11px 18px",
@@ -11933,11 +11984,11 @@ export function GBHApp(){
                   type="number" value={wInput}
                   onChange={e=>setWInput(e.target.value)}
                   onKeyDown={e=>e.key==="Enter"&&saveW(!!todayW)}
-                  placeholder={todayW?String(todayW.weight):"75.5"}
-                  step="0.1" autoFocus
+                  placeholder={todayW?String(verPeso(todayW.weight)):esAmericano()?"165":"75.5"}
+                  step="0.1"
                   style={{flex:1,background:"rgba(255,255,255,0.09)",border:`3px solid ${T.g1}`,borderRadius:20,padding:"16px 12px",color:T.cr,fontSize:28,fontWeight:900,fontFamily:"'DM Sans',sans-serif",textAlign:"center",boxShadow:`0 0 0 4px ${T.g1}22`,minWidth:0,maxWidth:"100%"}}
                 />
-                <span style={{fontSize:20,fontWeight:800,color:T.t2}}>kg</span>
+                <span style={{fontSize:20,fontWeight:800,color:T.t2}}>{uPeso()}</span>
               </div>
               {todayW&&<div style={{fontSize:11,color:T.t2,marginBottom:20,fontFamily:"'DM Sans',sans-serif"}}>{t("editNote")}</div>}
               {/* Botón guardar */}
@@ -11968,11 +12019,11 @@ export function GBHApp(){
                 <div style={{background:`linear-gradient(135deg,${alpha(T.g3,0.4)},${alpha(T.g1,0.18)})`,border:`2px solid ${T.g1}`,borderRadius:22,padding:"16px 20px",marginBottom:14,boxShadow:`0 6px 0 ${T.g3}`,display:"flex",alignItems:"center",justifyContent:"space-between"}}>
                   <div>
                     <div style={{fontSize:11,color:T.g2,fontWeight:900,textTransform:"uppercase",letterSpacing:"0.08em",marginBottom:4}}>{t(new Date().getDay()===3?"midweekWeighLabel":"weekendWeighLabel")}</div>
-                    <div style={{fontSize:38,fontWeight:900,color:T.wh,lineHeight:1}}>{todayW.weight} <span style={{fontSize:18,color:T.t2}}>kg</span></div>
+                    <div style={{fontSize:38,fontWeight:900,color:T.wh,lineHeight:1}}>{verPeso(todayW.weight)} <span style={{fontSize:18,color:T.t2}}>{uPeso()}</span></div>
                     <div style={{fontSize:11,color:T.t2,marginTop:4,fontFamily:"'DM Sans',sans-serif"}}>{todayW.date}</div>
                   </div>
                   {/* Botón editar (lápiz) */}
-                  <button onClick={()=>{setWInput(String(todayW.weight));setWeightMode("input");}} style={{width:48,height:48,borderRadius:16,background:"rgba(255,255,255,0.1)",border:`2px solid rgba(255,255,255,0.18)`,cursor:"pointer",fontSize:22,display:"flex",alignItems:"center",justifyContent:"center",boxShadow:"0 3px 0 rgba(0,0,0,0.4)"}}>
+                  <button onClick={()=>{setWInput(String(verPeso(todayW.weight)));setWeightMode("input");}} style={{width:48,height:48,borderRadius:16,background:"rgba(255,255,255,0.1)",border:`2px solid rgba(255,255,255,0.18)`,cursor:"pointer",fontSize:22,display:"flex",alignItems:"center",justifyContent:"center",boxShadow:"0 3px 0 rgba(0,0,0,0.4)"}}>
                     ✏️
                   </button>
                 </div>
@@ -12042,7 +12093,7 @@ export function GBHApp(){
 
           const tables=[
             {key:"streak", icon:"🔥", title:t("rankStreak"), subtitle:t("rankStreakSub"),  list:byStreak,  statFn:p=>`${p.streak||0}🔥`,  statLabel:t("rankDays")},
-            {key:"weight", icon:"⚖️", title:t("rankWeight"), subtitle:t("rankWeightSub"),   list:byWeight,  statFn:p=>p.weightDiff!==null?`${p.weightDiff>=0?"+":""}${p.weightDiff}kg`:"—", statLabel:"kg"},
+            {key:"weight", icon:"⚖️", title:t("rankWeight"), subtitle:t("rankWeightSub"),   list:byWeight,  statFn:p=>p.weightDiff!==null?`${p.weightDiff>=0?"+":""}${verPeso(p.weightDiff)}${uPeso()}`:"—", statLabel:uPeso()},
             {key:"juego",  icon:"🎮", title:tx("Juego"), subtitle:tx("Puntos de juego · se reinicia cada lunes"), list:byJuego, statFn:p=>`${p.juegoPts||0} pts`, statLabel:"pts"},
             {key:"sinclair", icon:"🏋️", title:"Sinclair", subtitle:lang==="en"?`Best Sinclair of ${new Date().getFullYear()}`:`Mejor Sinclair de ${new Date().getFullYear()}`, list:[], statFn:()=>"", statLabel:""},
           ];
@@ -12398,7 +12449,7 @@ export function GBHApp(){
                       const _c=costeRecetaJS(r.ingredientes||'');
                       const _rr=Math.max(1,parseInt(r.raciones)||1);
                       const _e=_c.total>0?_c.total/_rr:0;
-                      return _e>0?(
+                      return _e>0&&costeEnEuros()?(
                         <div style={{textAlign:'center',marginTop:-6,marginBottom:14,fontSize:12.5,fontWeight:900,
                           color:T.g1,fontFamily:"'Nunito',sans-serif"}}>
                           💶 {lang==='en'?'Estimated cost':'Coste estimado'}: ~{eurES(_e)} €{_rr>1?(lang==='en'?'/serv':'/ración'):''}
@@ -12439,7 +12490,7 @@ export function GBHApp(){
                       {ingList.map((ing,i)=>(
                         <div key={i} className="stagger-in" style={{animationDelay:escalon(i),display:"flex",alignItems:"flex-start",gap:10}}>
                           <div style={{width:6,height:6,borderRadius:"50%",background:tc,flexShrink:0,marginTop:6}}/>
-                          <div style={{fontSize:13,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.4}}>{ingEn(ing)}</div>
+                          <div style={{fontSize:13,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.4}}>{enCocina(ingEn(ing))}</div>
                         </div>
                       ))}
                     </div>
@@ -12448,7 +12499,7 @@ export function GBHApp(){
                   {/* Preparación */}
                   <Card style={{padding:"18px 18px"}}>
                     <div style={{fontSize:11,color:T.au1,fontWeight:900,textTransform:"uppercase",letterSpacing:"0.1em",marginBottom:12}}>{t("preparation")}</div>
-                    <div style={{fontSize:13,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.7,whiteSpace:"pre-wrap"}}>{insEn(r.nombre, r.instrucciones)}</div>
+                    <div style={{fontSize:13,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.7,whiteSpace:"pre-wrap"}}>{enCocina(insEn(r.nombre, r.instrucciones))}</div>
                   </Card>
                   <BotonCompartirReceta rec={r} lang={lang} sfx={sfx}/>
                 </>)}
@@ -12931,7 +12982,8 @@ export function GBHApp(){
           onPerfil={()=>setShowPhotoPicker(true)} avisosOn={avisosOn} onAvisos={()=>setShowAvisos(true)}
           muted={muted} onMute={()=>{ const nm=!muted; setMuted(nm); lsSet("gbh:mute",nm); if(!nm) SFX.tap(); }} globoBo={globoBo} onGlobo={()=>ponGlobo(!globoBo)} switchLang={switchLang}
           haltero={conHaltero} onHaltero={ponHaltero}/>}
-        {tab==="afiliados"&&esDuenoGym&&<React.Suspense fallback={<div style={{minHeight:240}}/>}><Afiliados panel={panelGym} lang={lang} T={T} sfx={sfx}/></React.Suspense>}
+        {tab==="afiliados"&&esDuenoGym&&<React.Suspense fallback={<div style={{minHeight:240}}/>}><Afiliados panel={panelGym} lang={lang} T={T} sfx={sfx} api={plazasApi} nativo={ES_NATIVO} vuelta={vueltaPlazas}
+          ponPrecio={(x)=>sbPinRpc("gbh_plaza_precio",{p_profile:profile.id,p_precio:x})} recargar={()=>cargarPanelGym(profile.id)}/></React.Suspense>}
       </LimiteSeccion>
       </div>
 
@@ -12939,6 +12991,7 @@ export function GBHApp(){
       {/* src/BarraPestanas.jsx (26-sep-2026): las 8 pestañas iguales, etiquetas en minúscula a 10 px,
           difuminado en el borde por el que quedan pestañas y la activa siempre entera a la vista. */}
       {/* src/BannerVersionNueva.jsx (PEND-2026-387): solo en las apps de tienda; en la web no lee nada ni sale. */}
+      {!ES_NATIVO&&<AvisoCuota id={profile?.id} lang={lang} T={T} rpc={sbPinRpc} leer={lsGet} guardar={lsSet}/>}
       <AvisoVersion plataforma={ES_IOS_NATIVO?"ios":ES_ANDROID_NATIVO?"android":"web"} sbReq={sbReq} lang={lang} T={T}/>
       <BarraPestanas tab={tab} setTab={irA} t={t} lang={lang} T={T} sfx={sfx} gimnasio={esDuenoGym}/>
     </div>
@@ -13696,7 +13749,7 @@ export function recetaRechazadaJS(rec, pref){
   }
   return false;
 }
-const _RX_AGUA=/^\s*[\d.,\u00bd\u00bc\u00be\u2153\u2154\u215b ]*\s*(vasos?|tazas?|ml|l|litros?)?\s*(de\s+)?(agua|hielo|cubitos\s+de\s+hielo)(\s+(fr[i\u00ed]a|caliente|tibia|mineral|con\s+gas|hirviendo|filtrada))?\s*(\([^)]*\))?\s*$/i;
+const _RX_AGUA=/^\s*[\d.,\u00bd\u00bc\u00be\u2153\u2154\u215b ]*\s*(vasos?|tazas?|ml|l|litros?|g|gramos?|(?:cda|cucharada|cucharadita)s?(?:\s+soperas?)?)?\s*(de\s+)?(agua|hielo|cubitos\s+de\s+hielo)(\s+(fr[i\u00ed]a|caliente|tibia|mineral|con\s+gas|sin\s+gas|del\s+grifo|hirviendo|filtrada))?\s*(\([^)]*\))?\s*$/i;
 const _KEY_STRIP=/\b(crud[oa]s?|fresc[oa]s?|tostad[oa]s?|pelad[oa]s?|picad[oa]s?|trocead[oa]s?|laminad[oa]s?|cortad[oa]s?(\s+en\s+\w+)?|en\s+dados|en\s+rodajas|en\s+tiras|en\s+juliana|en\s+trozos|sin\s+sal|sin\s+piel|sin\s+hueso|sin\s+espinas?|deshuesad[oa]s?|escurrid[oa]s?)\b/gi;
 // ── Parser de ingredientes · ÚNICO en la app ────────────────────────────────
 // Lo usan la lista de la compra y el modo "cocinar para los dos". Si algún día
@@ -14963,7 +15016,7 @@ function RecetasPublicas(){
               <div style={{fontSize:10,color:T.au1,textTransform:"uppercase",letterSpacing:"0.1em",fontWeight:900,marginBottom:10}}>
                 👨‍🍳 Preparación
               </div>
-              <div style={{fontSize:13.5,lineHeight:1.8,color:T.t1,whiteSpace:"pre-wrap"}}>{r.instrucciones}</div>
+              <div style={{fontSize:13.5,lineHeight:1.8,color:T.t1,whiteSpace:"pre-wrap"}}>{enCocina(r.instrucciones)}</div>
             </div>
             <button onClick={()=>compartir(r)} style={{width:"100%",marginTop:12,padding:"13px",borderRadius:14,
               border:`1.5px solid ${T.au1}`,background:alpha(T.au1,0.08),color:T.au1,fontWeight:900,
@@ -14982,8 +15035,13 @@ function RecetasPublicas(){
 const RUTA_GIMNASIOS = typeof window!=='undefined' && !ES_NATIVO && /^\/gimnasios\/?$/.test(window.location.pathname);
 // /g/SOC-… → enlace que el dueño comparte con sus socios.
 const RUTA_SOCIO = typeof window!=='undefined' && !ES_NATIVO && window.location.pathname.match(/^\/g\/([^/]+)\/?$/);
+// /p/SOC-… → el socio paga su plaza al gimnasio (QR del cartel).
+const RUTA_PLAZA = typeof window!=='undefined' && !ES_NATIVO && window.location.pathname.match(/^\/p\/([^/]+)\/?$/);
 
 export default function App(){
+  if(RUTA_PLAZA) return <ErrorBoundary><React.Suspense fallback={null}><PlazaGimnasio codigo={normalizarCodigo(RUTA_PLAZA[1],"SOC")}
+    ver={(c)=>sbPinRpc("gbh_plaza_ver",{p_codigo:c})} pagar={(d)=>plazasApi("/plazas/pagar",d)}
+    confirmar={(d)=>plazasApi("/plazas/confirmar",d)} guardar={(v)=>lsSet("gbh:plaza",v)}/></React.Suspense></ErrorBoundary>;
   if(RUTA_SOCIO) return <ErrorBoundary><React.Suspense fallback={null}><SocioGimnasio codigo={normalizarCodigo(RUTA_SOCIO[1],"SOC")}
     verificar={(c)=>sbPinRpc("gbh_gimnasio_socio_ver",{p_codigo:c})} guardar={(v)=>lsSet("gbh:socio",v)}/></React.Suspense></ErrorBoundary>;
   if(RUTA_GIMNASIOS) return <ErrorBoundary><React.Suspense fallback={null}><Gimnasios

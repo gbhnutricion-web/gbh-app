@@ -31,7 +31,7 @@ CASOS.push(
   ['pesos: mismos enlaces de pago', () => [precioEstandar({ created_at: '2030-01-01' }, CAMBIO_PRECIO, 'MXN').enlace, precioEstandar({ created_at: '2030-01-01' }, CAMBIO_PRECIO, 'MXN').anual.enlace], [CAMBIO_PRECIO.enlaceMes, CAMBIO_PRECIO.enlaceAnual]],
   ['pesos: apagados, euros', () => precioEstandar({ created_at: '2030-01-01' }, CAMBIO_PRECIO, 'MXN', { ...PESOS, activo: false }).es, '9,99 €'],
   ['pesos: la cuenta anterior sigue en 7 €', () => precioEstandar({ created_at: '2026-12-23T10:00:00Z' }, CAMBIO_PRECIO, 'MXN').es, '7 €'],
-  ['moneda por huso', () => ['America/Mexico_City', 'America/Tijuana', 'America/Cancun', 'Europe/London', 'Europe/Madrid', 'America/New_York', ''].map((h) => monedaLocal(h)), ['MXN', 'MXN', 'MXN', 'GBP', 'EUR', 'EUR', 'EUR']],
+  ['moneda por huso', () => ['America/Mexico_City', 'America/Tijuana', 'America/Cancun', 'Europe/London', 'Europe/Madrid', 'America/New_York', ''].map((h) => monedaLocal(h)), ['MXN', 'MXN', 'MXN', 'GBP', 'EUR', 'USD', 'EUR']],
   ['pesos: el panel lee la moneda de la base, esté donde esté el dueño', () => cuentasPanel({ altas: 8, de_pago: 3, objetivo: 20, comision: 30, moneda: 'MXN' }, 'EUR').ingresos, '90\u00A0pesos'],
   ['pesos: sin moneda en la base no se inventan', () => cuentasPanel({ altas: 8, de_pago: 3, objetivo: 20, comision: 2 }, 'MXN').ingresos, '6\u00A0€'],
   ['pesos: la base manda también en Londres', () => cuentasPanel({ altas: 8, de_pago: 3, objetivo: 20, comision: 30, moneda: 'MXN' }, 'GBP').comision, '30\u00A0pesos'],

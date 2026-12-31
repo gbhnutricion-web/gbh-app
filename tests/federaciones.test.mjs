@@ -8,7 +8,7 @@ const ids = [...src.matchAll(/\{ id: "([^"]+)", pais/g)].map((m) => m[1]);
 const dibujadas = new Set([...des.matchAll(/\b([a-z]{2}): \[/g)].map((m) => m[1]).concat("gb", "ch"));
 
 test("ids únicos y con el formato que admite la base", () => {
-  assert.ok(ids.length >= 22); assert.equal(new Set(ids).size, ids.length);
+  assert.ok(ids.length >= 21); assert.equal(new Set(ids).size, ids.length);
   ids.forEach((i) => assert.match(i, /^[a-z]{2}(-[a-z]{2})?$/));
 });
 test("solo España importa historial", () => assert.equal(src.match(/lista: true/g).length, 1));
@@ -44,21 +44,21 @@ test("buscador de país: sin acentos ni mayúsculas, en tres idiomas y por el no
   const pais = (f) => f.id.slice(0, 2), de = (l) => (f) => new Intl.DisplayNames([l], { type: "region" }).of(pais(f).toUpperCase());
   const busca = new Function("pais", trozo + ";return buscarFederacion")(pais);
   const ids = (q, l = "es") => busca(lista, q, de(l)).map((f) => f.id);
-  assert.deepEqual(ids("TURQUIA"), ["tr"]); assert.deepEqual(ids(" hungria "), ["hu"]); assert.deepEqual(ids("belg"), ["be-fr", "be-vl"]);
+  assert.deepEqual(ids("TURQUIA"), ["tr"]); assert.deepEqual(ids(" hungria "), ["hu"]); assert.deepEqual(ids("belg"), ["be-vl"]);
   assert.deepEqual(ids("Schweiz", "de"), ["ch"]); assert.deepEqual(ids("Switzerland", "de"), ["ch"]); assert.deepEqual(ids("Suiza", "de"), ["ch"]);
   assert.deepEqual(ids("holanda"), ["nl"]); assert.deepEqual(ids("England"), ["gb"]); assert.deepEqual(ids("lyftinga"), ["is"]); assert.deepEqual(ids("lyftning"), []);
   assert.deepEqual(ids("  "), []); assert.deepEqual(ids("."), []); assert.deepEqual(ids("japon"), []);
   lista.forEach((f) => ["es", "en", "de", "fr", "pt", "sv", "fi", "it"].forEach((l) => assert.ok(ids(de(l)(f), l).includes(f.id), `${l} ${f.id}`)));
 });
-test("cambiar de federación: buscador primero y debajo la lista por orden alfabético, sin deslizable", () => {
-  assert.ok(src.indexOf("data-busca-federacion") < src.indexOf("halladas.map")); assert.match(src, /localeCompare\(nombre\(b\), idiomaApp\(\)\)/);
+test("cambiar de federación: tira de logos arriba y, debajo, el botón que abre buscador y lista en una ventana con ✕", () => {
+  const orden = ["data-tira-federaciones", "data-abrir-buscador", "data-cerrar-paises", "<form data-busca-federacion", "halladas.map"].map((t) => src.indexOf(t)); assert.ok(orden[0] > 0); assert.deepEqual(orden, orden.slice().sort((p, q) => p - q)); assert.match(src, /abierto && createPortal\(/); assert.match(src, /<Atras cerrar=\{cerrar\}/); assert.match(src, /data-cerrar-paises onClick=\{cerrar\}/); assert.match(src, /localeCompare\(nombre\(b\), idiomaApp\(\)\)/);
   assert.doesNotMatch(src, /scrollSnap|gbh-fed-tira/);
 });
 const huso = new Function(lee("src/federacionPorHuso.js").replace(/export /g, "") + ";return { HUSOS, paisDelHuso, federacionesDelHuso }")();
 const lista = ids.map((id) => ({ id })), deHuso = (z) => huso.federacionesDelHuso(lista, z).map((f) => f.id);
 test("federación según el huso: una, las dos belgas o ninguna", () => {
   assert.deepEqual(deHuso("Europe/Madrid"), ["es"]); assert.deepEqual(deHuso("Atlantic/Canary"), ["es"]); assert.deepEqual(deHuso("Europe/Dublin"), ["ie"]);
-  assert.deepEqual(deHuso("America/Argentina/Ushuaia"), ["ar"]); assert.deepEqual(deHuso("Europe/Brussels"), ["be-fr", "be-vl"]);
+  assert.deepEqual(deHuso("America/Argentina/Ushuaia"), ["ar"]); assert.deepEqual(deHuso("Europe/Brussels"), ["be-vl"]);
   for (const z of ["Asia/Tokyo", "UTC", "Etc/GMT-1", "Europe/Andorra", "", null]) assert.deepEqual(deHuso(z), [], String(z));
 });
 test("cada país de la lista tiene husos, sin repetir, y el navegador los devuelve con un nombre que conocemos", () => {

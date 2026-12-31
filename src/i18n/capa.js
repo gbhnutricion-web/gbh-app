@@ -4,6 +4,7 @@
 //   · Lienzo, avisos del sistema, compartir y título: se parchean abajo, y solo con un idioma encima.
 //   · Diccionarios desde el inglés: src/i18n/de.js, fr.js, pt.js, sv.js, fi.js e it.js. Lo que no esté en él se queda en inglés.
 // En español o inglés no se descarga nada ni se toca nada. Otro idioma = sus dos ficheros y una línea en IDIOMAS, AJUSTES y BANDERAS.
+import { esAmericano, aAmericano, hijosAmericanos, decimalConComa } from "../unidades.js";
 const CLAVE = "gbh:idioma";
 const IDIOMAS = {
   de: () => Promise.all([import("./de.js"), import("./recetasDe.js")]),
@@ -30,12 +31,21 @@ try {
   const u = new URLSearchParams(window.location.search).get("lang");
   if (IDIOMAS[u]) { poner(CLAVE, u); poner("gbh:lang", "en"); }
   else if (u === "mx") { poner(CLAVE, "mx"); poner("gbh:lang", "es"); }
-    else if (u === "es" || u === "en") poner(CLAVE, null);
+    else if (u === "es" || u === "en") { poner(CLAVE, null); poner("gbh:lang", u); }
   // La página de gimnasios sigue al navegador si nunca se eligió idioma
-  else if (/^\/(gimnasios|g)(\/|$)/.test(window.location.pathname) && leer("gbh:lang") === null) {
+  else if (/^\/(gimnasios|g|p)(\/|$)/.test(window.location.pathname) && leer("gbh:lang") === null) {
     const n = (navigator.language || "").slice(0, 2).toLowerCase();
     if (IDIOMAS[n]) { poner(CLAVE, n); poner("gbh:lang", "en"); }
       else if (/^es-mx/i.test(navigator.language || "")) { poner(CLAVE, "mx"); poner("gbh:lang", "es"); }
+  }
+  // Primera vez en este aparato: la app se abre en el idioma del teléfono (31-dic-2026). Quien ya tenía cuenta o sesión
+  // aquí se queda como estaba. Sueco, finés e italiano se eligen a mano mientras sus recetas estén a medias.
+  else if (leer("gbh:lang") === null && !Object.keys(localStorage).some((k) => /^(gbh:(sesion|lastEmail|p:|em:)|sb-.*-auth-token)/.test(k))) {
+    const l = String((navigator.languages && navigator.languages[0]) || navigator.language || "es").toLowerCase();
+    const n = l.slice(0, 2);
+    if (l === "es-mx") { poner(CLAVE, "mx"); poner("gbh:lang", "es"); }
+    else if (["es", "ca", "eu", "gl"].includes(n)) poner("gbh:lang", "es");
+    else { poner(CLAVE, ["de", "fr", "pt"].includes(n) ? n : null); poner("gbh:lang", "en"); }
   }
 } catch { /* sin ventana */ }
 
@@ -60,8 +70,10 @@ export const recetasEncima = () => extra;
 /** Iniciales de lunes a domingo: una letra suelta no se puede traducir por diccionario. */
 export const inicialesDias = (l) => (dic ? AJUSTES[idiomaApp0].dias : l);
 /** Configuración regional para fechas y números. */
-export const regional = (en) => (en ? (dic ? AJUSTES[idiomaApp0].regional : "en-GB") : "es-ES");
+export const regional = (en) => (en ? (dic ? AJUSTES[idiomaApp0].regional : "en-GB") : mex ? "es-MX" : "es-ES");
 
+/** «30 dic» en los idiomas de encima, desde un AAAA-MM-DD; null si no hay ninguno puesto. */
+export const diaCorto = (iso) => (dic && iso ? new Date(`${iso}T12:00:00`).toLocaleDateString(regional(true), { day: "numeric", month: "short" }) : null);
 /** El apellido de la marca, espaciado, para las tarjetas dibujadas en lienzo. */
 export const rotuloMarca = () => (dic ? AJUSTES[idiomaApp0].rotulo : "N U T R I C I Ó N");
 
@@ -80,6 +92,7 @@ export const elegirIdioma = (code, sinRecargar) => {
 
 /** Antes de pintar: carga el diccionario. Con más de 6 s o sin red, la app arranca en inglés. */
 export const prepararIdioma = () => {
+  if (esAmericano()) parchear();
   const x = idiomaApp();
   if (x === "mx") return Promise.race([import("./mx.js").catch(() => null), new Promise((r) => setTimeout(r, 6000, null))]).then((m) => { if (m) { mex = m; parchear(); } });
   if (!IDIOMAS[x]) return null;
@@ -91,7 +104,7 @@ const MARCA = 0xE000, esMarca = (c) => c >= MARCA && c < 0xF8FF;
 const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const HUECO = /\{\w+\}|<\d+>|#/g;
 export const activar = (cod, d, e) => {
-  dic = d; extra = e; idiomaApp0 = cod; memo = new Map();
+  dic = d; extra = e; idiomaApp0 = cod; memo = new Map(); decimalConComa(true);
   patrones = Object.keys(d).filter((k) => k.search(HUECO) >= 0).map((k) => {
     const huecos = k.match(HUECO), trozos = k.split(HUECO);
     const re = new RegExp("^" + trozos.map((t, i) => reEsc(t) + (i < huecos.length
@@ -104,7 +117,7 @@ export const activar = (cod, d, e) => {
 // ── Cadenas ──────────────────────────────────────────────────────────────────
 const numeros = (s) => (/\d[.,]\d|€\d/.test(s) ? s
   .replace(/(^|[^\w.,:/])([1-9]\d{0,2}(?:,\d{3})+)(\.\d+)?(?![\w/]|[.,]\d)/g, (_, x, a, b) => x + a.replace(/,/g, AJUSTES[idiomaApp0].miles) + (b ? "," + b.slice(1) : ""))
-  .replace(/(^|[^\w.,:/])(\d+)\.(\d{1,2})(?![\d/]|\.\d)/g, "$1$2,$3")
+  .replace(/(^|[^\w.,:/])(\d+)\.(\d{1,2})(?![\d/]|\.\d)(\.?)/g, (t, x, a, b, p) => (p && +a > 0 && +a < 32 && +b > 0 && +b < 13 ? t : x + a + "," + b + p))   // \xc2\xab30.12.\xc2\xbb es una fecha
   .replace(/€\s?(\d[\d.,]*\d|\d)/g, "$1\u00a0€") : s);
 const exacta = (s) => (Object.prototype.hasOwnProperty.call(dic, s) ? dic[s] : undefined);
 const patron = (s) => {
@@ -168,7 +181,7 @@ export const hijos = (l) => {
   }
   if (!Array.isArray(l)) return suelto(l);
   const nText = l.reduce((a, h) => a + (typeof h === "string" && /[A-Za-z]/.test(h) ? 1 : 0), 0);
-  if (!nText) return l.some((h) => typeof h === "number" && !Number.isInteger(h)) ? l.map(suelto) : l;
+  if (!nText) return l.some((h) => (typeof h === "number" ? !Number.isInteger(h) : typeof h === "string" && /\d[.,]\d/.test(h))) ? l.map(suelto) : l;
   if (l.length === 1) return [suelto(l[0])];
   let s = "", nEl = 0;
   l.forEach((h, i) => { if (vacio(h)) return; if (esTexto(h)) s += h; else { s += String.fromCharCode(MARCA + i); nEl++; } });
@@ -210,15 +223,18 @@ const colocar = (l, s) => {
   return li;
 };
 const ATR = ["placeholder", "title", "aria-label", "alt", "label", "aria-valuetext", "aria-description"];
-export const propiedades = (tipo, p) => {
-  if ((!dic && !mex) || !p || tipo === "style" || tipo === "script" || p.translate === "no") return p;
+export const propiedades = (tipo, p, enKg) => {
+  const ame = !enKg && esAmericano();
+  if ((!dic && !mex && !ame) || !p || tipo === "style" || tipo === "script" || p.translate === "no") return p;
   let q = p;
   if (p.children !== undefined && p.children !== null) {
-    const h = hijos(p.children);
+    let h = hijos(p.children);
+    if (ame) h = hijosAmericanos(h);
     if (h !== p.children) q = { ...p, children: h };
   }
   if (typeof tipo === "string") for (const a of ATR) if (typeof p[a] === "string") {
-    const v = cadena(p[a]);
+    let v = cadena(p[a]);
+    if (ame) v = aAmericano(v);
     if (v !== p[a]) { if (q === p) q = { ...p }; q[a] = v; }
   }
   return q;
@@ -226,13 +242,14 @@ export const propiedades = (tipo, p) => {
 
 // ── Lo que no pasa por JSX ───────────────────────────────────────────────────
 let parcheado = false;
+const suelta = (t) => (esAmericano() ? aAmericano(cadena(t)) : cadena(t));
 const parchear = () => {
   if (parcheado || typeof window === "undefined") return;
   parcheado = true;
   try {
     const P = window.CanvasRenderingContext2D?.prototype;
-    for (const f of ["fillText", "strokeText", "measureText"]) { const o = P?.[f]; if (o) P[f] = function (t, ...r) { return o.call(this, typeof t === "string" ? cadena(t) : t, ...r); }; }
-    for (const f of ["alert", "confirm"]) { const o = window[f]; window[f] = (t) => o.call(window, cadena(String(t))); }
-    if (navigator.share) { const o = navigator.share; navigator.share = (d) => o.call(navigator, d && d.text ? { ...d, text: cadena(d.text) } : d); }
+    for (const f of ["fillText", "strokeText", "measureText"]) { const o = P?.[f]; if (o) P[f] = function (t, ...r) { return o.call(this, typeof t === "string" ? suelta(t) : t, ...r); }; }
+    for (const f of ["alert", "confirm"]) { const o = window[f]; window[f] = (t) => o.call(window, suelta(String(t))); }
+    if (navigator.share) { const o = navigator.share; navigator.share = (d) => o.call(navigator, d && d.text ? { ...d, text: suelta(d.text) } : d); }
   } catch { /* navegador que no deja: queda en inglés */ }
 };

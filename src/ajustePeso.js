@@ -7,6 +7,7 @@
 //   · quien pierde MÁS rápido de lo previsto: en premium lo mira Alejandro a mano; aquí se le propone subir.
 //   · el ajuste no dura una semana, sino hasta recuperar la línea; entonces se le propone volver a su base.
 // Siempre se parte de la BASE (las kcal que calculó su objetivo): los ajustes no se acumulan.
+import { esAmericano, kgALb } from "./unidades.js";
 import { diasEntre, semanaCiclo, sobre } from "./motorCiclo.js";
 
 export const UMBRAL_KG = 0.6;          // desvío mínimo para avisar…
@@ -150,6 +151,7 @@ export function avisoPeso({ perfil, calculo, pesajes, ajustes }, ahora = new Dat
 
 /** 800 → «800 g» · 1240 → «1,2 kg». Siempre en positivo. */
 export function textoDesvio(kg, lang = "es") {
+  if (esAmericano()) { const l = String(kgALb(Math.abs(kg))); return `${lang === "en" ? l : l.replace(".", ",")} lb`; }
   const g = Math.round(Math.abs(kg) * 10) * 100;
   if (g < 1000) return `${g} g`;
   const s = (g / 1000).toFixed(1).replace(/\.0$/, "");

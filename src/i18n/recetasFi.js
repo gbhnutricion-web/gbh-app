@@ -1,7 +1,7 @@
 // Finés de recetas y lista de la compra: las mismas tablas que recetasEn.js, desde el español.
 // Los nombres, ingredientes y preparaciones vienen de la base (recipes_i18n e ingredientes_i18n, lang='fi').
 export default {
-  LS: "gbh:i18n:fi:v1", p_lang: "fi", comas: true,
+  LS: "gbh:i18n:fi:v2", p_lang: "fi", comas: true,
   cena: (a, b) => `Päivällinen: ${a} · Työvuorossa: ${b}`,
   TIPOS: { Carne: "Liha", Pescado: "Kala", Vegetariana: "Kasvis", Vegana: "Vegaani", Postre: "Jälkiruoka", Ensalada: "Salaatti", "Sopa/Crema": "Keitto", Directo: "Ilman reseptiä" },
   TOMAS: { Desayuno: "Aamiainen", Almuerzo: "Aamupäivän välipala", Comida: "Lounas", Merienda: "Iltapäivän välipala", Cena: "Päivällinen" },

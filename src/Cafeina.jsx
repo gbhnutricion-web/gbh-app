@@ -17,6 +17,8 @@
 // fase 1: 0 llamadas con las respuestas de salud). Los textos viven en TRANS de App.jsx (claves caf*),
 // y llegan por la función t(). Pendiente de FASE 2 (PEND-2026-279, pregunta 2): la casilla
 // «anticonceptivo hormonal» en el alta o el perfil; hasta entonces se leen de la medicación.
+import { uPeso, verPeso } from "./unidades.js";
+import { diaCorto } from "./i18n/capa.js";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { EnlaceFuentes } from "./FuentesCientificas";   // fuentes con enlace (Apple 1.4.1, 7-nov-2026)
 import { Atras } from "./atras.js";
@@ -169,7 +171,7 @@ export function Cafeina({ profile, weights, medicacion, lang = "es", t, T, sfx, 
     return { cant: n, txt: Array.isArray(nombres) ? nombres[x.n <= 1 ? 0 : 1] : nombres };
   });
   const equivPlano = (mg) => { const e = equivPartes(mg); return e.length ? "≈ " + e.map((x) => x.cant + " " + x.txt).join(" · ") : ""; };
-  const fecha = (iso) => { const p = (iso || "").split("-"), M = t("cafMeses"); return p.length === 3 && Array.isArray(M) ? (+p[2]) + "-" + M[+p[1] - 1] : iso; };
+  const fecha = (iso) => { if (diaCorto(iso)) return diaCorto(iso); const p = (iso || "").split("-"), M = t("cafMeses"); return p.length === 3 && Array.isArray(M) ? (+p[2]) + "-" + M[+p[1] - 1] : iso; };
   const zona = (cc) => { const U = res.umbrales, u = U[res.objetivo]; return cc >= U.nervios ? ZONAS[3] : cc >= u * 1.5 ? ZONAS[2] : cc >= u ? ZONAS[1] : ZONAS[0]; };
   const corto = (f) => (en ? f.corto.replace(/ y cols\./, " et al.").replace(/ y /, " and ").replace("Consenso del COI", "IOC consensus") : f.corto);
 
@@ -292,7 +294,7 @@ export function Cafeina({ profile, weights, medicacion, lang = "es", t, T, sfx, 
           <span className="caf-ic">⚖️</span>
           <span className="caf-tx">{t("cafPeso")}<small>{pp.peso == null ? t("cafSinPeso")
             : (pp.origen === "pesaje" ? t("cafPesoPesaje", { f: fecha(pp.fecha) }) : t("cafPesoAlta")) + (pc.ajustado ? t("cafPesoAjustado", { p: nf(pc.peso, 0), imc: nf(pc.imc, 0) }) : "")}</small></span>
-          <span className="caf-val">{pp.peso == null ? "—" : nf(pp.peso, 1).replace(/[.,]0$/, "")} <small>kg</small></span>
+          <span className="caf-val">{pp.peso == null ? "—" : nf(verPeso(pp.peso), 1).replace(/[.,]0$/, "")} <small>{uPeso()}</small></span>
         </div>
         {ac.estado !== "no_aplica" && (
           <div className="caf-dato">
