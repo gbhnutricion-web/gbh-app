@@ -1,29 +1,20 @@
-// ═══ SELECTOR DE PROGRAMACIÓN · estilo «SELECT PLAYER» arcade ════════════════
-// Pantalla que abre «Configura tu plan» (paciente estándar) para elegir el tipo
-// de programación. Una ficha por programación, deslizables de izquierda a
-// derecha (scroll-snap), con la oveja del paciente (su color y sus accesorios,
-// pintada por el mismo `Sheep` de siempre) acompañada de un objeto en píxel art
-// que representa la dieta: plato (normal), huevo (vegetariano), brócoli (vegano),
-// bol de arroz (sin gluten), aguacate (cetogénica) y barra de pesas (descarga).
-// Debajo de cada ficha, qué es esa programación y para quién, y el botón
-// «¡Elijo esta!», que devuelve al organizador con la elección hecha (donde se
-// puede volver a abrir y cambiar).
+// ════════════════════════════════════════════════════════════════════════════
+// SelectorPrograma.jsx — «ELIGE TU PROGRAMACIÓN», con la Bo del paciente en 3D.
 //
-// Los valores `v` son EXACTAMENTE los que lee el generador
-// (gbh_automatizacion._norm_dieta): 'Celíaco' = Simple + restricción sin gluten,
-// 'Cetogénica' = pool cetogénico, 'Descarga' = pool de descarga precompetición.
+// Por orden de Alejandro (1-ene-2027) deja el píxel y la letra de máquina recreativa
+// que tenía desde el 6-sep-2026: la oveja es la misma Bo articulada del resto de la app,
+// con un gesto propio en cada ficha, y cada tipo lleva un objeto en volumen
+// (`public/programas/<objeto>.webp`, fondo transparente).
 //
-// Todo lo que necesita de App.jsx llega por props (T, Sheep, sfx, profile):
-// App.jsx cambia en unas pocas líneas y este fichero se lee entero de una vez.
-// Pedido por Alejandro el 6-sep-2026 («como si fuese una ficha de selector de
-// personajes arcade»).
+// · `v` es el valor EXACTO que lee el generador (D50 del Excel). No se toca.
+// · `Sheep`, `T` y `profile` llegan por props desde App.jsx: importarlos de allí sería
+//   un ciclo. `FICHAS` la usa también PresentacionApp.jsx.
+// ════════════════════════════════════════════════════════════════════════════
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { Atras } from "./atras.js";
 import { enIngles } from "./textosJuegoEn";
-
-const FUENTE = "'Press Start 2P', 'Courier New', monospace";
-const FUENTE_URL = "https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap";
+import { FONDO_ESCENA } from "./EscenaBo.jsx";
 
 // ── Fichas ────────────────────────────────────────────────────────────────────
 export const FICHAS = [
@@ -65,156 +56,70 @@ export const FICHAS = [
               en: "The two weeks before competing: no noticeable fibre, no added sodium, contained carbs. Single dish. Hydration is set by your nutritionist." } },
 ];
 
-// ── Objetos en píxel art (cada carácter = 1 px; «.» = transparente) ──────────
-const PROPS = {
-  plato: { pal: { P: "#C9C9C9", p: "#9C9C9C", W: "#FFFFFF", w: "#EDEDED", G: "#7ED957", g: "#2D9B5A" }, f: [
-    "...PPPPPPPP...",
-    "..PWWWWWWWWP..",
-    ".PWWWwwwwWWWP.",
-    "PWWwwGGGGwwWWP",
-    "PWWwGgggGgwWWP",
-    ".PWWwwgggwWWP.",
-    "..PWWWWWWWWP..",
-    "...pppppppp...",
-  ] },
-  huevo: { pal: { X: "#6B5A47", W: "#FFF8E7", H: "#FFFFFF", C: "#EAD9B5" }, f: [
-    "...XXXX...",
-    "..XWWWWX..",
-    ".XWWHHWWX.",
-    ".XWHHWWWX.",
-    "XWWHWWWWWX",
-    "XWWWWWWWWX",
-    "XWWWWWWCCX",
-    "XWWWWWCCCX",
-    ".XWWWCCCX.",
-    ".XWCCCCCX.",
-    "..XXXXXX..",
-  ] },
-  verdura: { pal: { O: "#1E4D24", G: "#3FA34D", D: "#2A7A35", L: "#C8E6A0", l: "#A9CF7E" }, f: [
-    "....OOOOO....",
-    "..OOGGGGGOO..",
-    ".OGGDGGGDGGO.",
-    "OGGDGGGGGDGGO",
-    "OGDGGGDGGGDGO",
-    "OGGGDGGGGDGGO",
-    ".OGGGGDGGGGO.",
-    "..OOOGGGOOO..",
-    ".....OLO.....",
-    ".....OLO.....",
-    "....OLLLO....",
-    "....OllLO....",
-    ".....OOO.....",
-  ] },
-  arroz: { pal: { W: "#FFFFFF", w: "#E8E8E8", B: "#3E7DBF", b: "#2C5C8F", R: "#E74C3C" }, f: [
-    "....WWWWWW....",
-    "...WWWwWWWW...",
-    "..WWwWWWWwWW..",
-    ".WWWWWWwWWWWW.",
-    "bbbbbbbbbbbbbb",
-    ".BBBBBRRBBBBB.",
-    ".BBBBBBBBBBBB.",
-    "..BBBBBBBBBB..",
-    "...BBBBBBBB...",
-    "....bbbbbb....",
-  ] },
-  aguacate: { pal: { K: "#2F5D2A", G: "#6BBF59", L: "#C8E86B", B: "#7A4E2D", b: "#5C3A20" }, f: [
-    "....KKKK....",
-    "...KGGGGK...",
-    "..KGLLLLGK..",
-    ".KGLLLLLLGK.",
-    ".KGLLLLLLGK.",
-    "KGLLLBBLLLGK",
-    "KGLLBbbBLLGK",
-    "KGLLBbbBLLGK",
-    "KGLLLBBLLLGK",
-    ".KGLLLLLLGK.",
-    ".KGLLLLLLGK.",
-    "..KGLLLLGK..",
-    "...KGGGGK...",
-    "....KKKK....",
-  ] },
-  // Variante compacta para el botón-ficha del organizador: la barra larga (20×7)
-  // se veía como un guion dentro de la caja de 54 px (7-sep-2026, demo de Alejandro).
-  pesas_mini: { pal: { D: "#2E2E2E", d: "#111111", S: "#C6CBD1", s: "#8E949A" }, f: [
-    "dDd......dDd",
-    "DDD......DDD",
-    "DDDsSSSSsDDD",
-    "DDDsssssSDDD",
-    "DDD......DDD",
-    "dDd......dDd",
-  ] },
-  pesas: { pal: { D: "#2E2E2E", d: "#111111", S: "#C6CBD1", s: "#8E949A" }, f: [
-    ".DD..............DD.",
-    ".DD..............DD.",
-    "dDDd............dDDd",
-    "dDDdSSSSSSSSSSSSdDDd",
-    "dDDdssssssssssssdDDd",
-    ".DD..............DD.",
-    ".DD..............DD.",
-  ] },
-};
+const LETRA = "'Nunito','DM Sans',sans-serif";
 
-function Prop({ id, px = 4 }) {
-  const p = PROPS[id];
-  if (!p) return null;
-  const h = p.f.length, w = Math.max(...p.f.map(r => r.length));
-  const rects = [];
-  p.f.forEach((fila, y) => [...fila].forEach((ch, x) => {
-    if (ch !== "." && p.pal[ch]) rects.push(<rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} fill={p.pal[ch]} />);
-  }));
-  return (
-    <svg viewBox={`0 0 ${w} ${h}`} width={w * px} height={h * px}
-      style={{ imageRendering: "pixelated", shapeRendering: "crispEdges", display: "block" }}>
-      {rects}
-    </svg>
-  );
-}
+// Gesto de Bo en la ficha que está delante. Las demás la tienen quieta: seis ovejas
+// moviéndose a la vez cuestan batería y no se ve ninguna.
+const GESTO = { Simple: "come", Vegetariana: "guino", Vegana: "baila", "Celíaco": "aplaude", "Cetogénica": "flexiona", Descarga: "saluda" };
 
-// Dónde va cada objeto respecto a la oveja: «al lado» (abajo a la derecha) o
-// «levantado» (la barra por encima de la cabeza, como un levantador).
+// Dónde se apoya cada objeto: siempre en el suelo y por delante de Bo.
 const SITIO = {
-  plato:    { right: "4%",  bottom: "6%" },
-  huevo:    { right: "6%",  bottom: "8%" },
-  verdura:  { right: "4%",  bottom: "6%" },
-  arroz:    { right: "3%",  bottom: "6%" },
-  aguacate: { right: "4%",  bottom: "6%" },
-  pesas:    { left: "50%",  top: "3%", transform: "translateX(-50%)" },
+  plato:    { right: "2%", bottom: "4%", width: "47%" },
+  huevo:    { right: "4%", bottom: "5%", width: "40%" },
+  verdura:  { right: "3%", bottom: "4%", width: "43%" },
+  arroz:    { right: "2%", bottom: "4%", width: "46%" },
+  aguacate: { right: "4%", bottom: "5%", width: "42%" },
+  pesas:    { left: "6%", bottom: "3%", width: "88%" },
 };
+
+const Objeto = ({ id, style }) => (
+  <img src={`/programas/${id}.webp`} alt="" aria-hidden="true" draggable={false}
+    style={{ display: "block", height: "auto", filter: "drop-shadow(0 5px 6px rgba(0,0,0,0.38))", ...style }} />
+);
 
 const TXT = {
   es: { titulo: "ELIGE TU PROGRAMACIÓN", sub: "Desliza las fichas y elige la tuya", estilo: "Estilo:", para: "Para:",
-        elegir: "¡Elijo esta!", elegida: "✓ Elegida", volver: "Volver", tuya: "1P", ayuda: "Podrás cambiarla cuando quieras desde el organizador." },
+        elegir: "¡Elijo esta!", elegida: "✓ Elegida", volver: "Volver", tuya: "La tuya", ayuda: "Podrás cambiarla cuando quieras desde el organizador." },
   en: { titulo: "SELECT YOUR PROGRAM", sub: "Swipe the cards and pick yours", estilo: "Style:", para: "For:",
-        elegir: "I choose this!", elegida: "✓ Chosen", volver: "Back", tuya: "1P", ayuda: "You can change it any time from the organiser." },
+        elegir: "I choose this!", elegida: "✓ Chosen", volver: "Back", tuya: "Yours", ayuda: "You can change it any time from the organiser." },
 };
 
-// ── El selector ───────────────────────────────────────────────────────────────
+const Punta = ({ haciaAtras }) => (
+  <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" style={{ display: "block", transform: haciaAtras ? "scaleX(-1)" : "none" }}>
+    <path d="M6.2 3.2 L12 9 L6.2 14.8" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+// Alto de la escena: que la ficha entera, con su botón, quepa sin recortar a Bo.
+function medidas() {
+  const w = typeof window !== "undefined" ? window.innerWidth : 390;
+  const h = typeof window !== "undefined" ? window.innerHeight : 844;
+  const ficha = Math.min(w * 0.82, 360);
+  return { ficha, escena: Math.round(Math.min(ficha * 0.98, h * (h < 720 ? 0.29 : h < 800 ? 0.37 : 0.43))) };
+}
+
 export function SelectorPrograma({ lang = "es", T, Sheep, profile, valor, onElegir, onClose, sfx }) {
   const t = TXT[lang] || TXT.es;
   const L = lang === "en" ? "en" : "es";
   const tira = useRef(null);
   const inicial = Math.max(0, FICHAS.findIndex(f => f.v === valor));
   const [idx, setIdx] = useState(inicial);
+  const [med, setMed] = useState(medidas);
 
-  // Tipografía de píxel (una vez por página). Con `display=swap` el texto sale
-  // en monoespaciada mientras llega y no bloquea nada.
-  useEffect(() => {
-    if (!document.querySelector('link[data-gbh-font="press-start"]')) {
-      const l = document.createElement("link");
-      l.rel = "stylesheet"; l.href = FUENTE_URL; l.setAttribute("data-gbh-font", "press-start");
-      document.head.appendChild(l);
-    }
-  }, []);
-
-  // Al abrir, la ficha de la programación actual queda centrada.
+  // Al abrir, la ficha del paciente ya centrada.
   useEffect(() => {
     const el = tira.current;
     if (!el || !el.children[inicial]) return;
     const hijo = el.children[inicial];
     el.scrollLeft = hijo.offsetLeft - (el.clientWidth - hijo.clientWidth) / 2;
-  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Escape cierra; el scroll de la página de detrás se congela mientras está abierto.
+  useEffect(() => {
+    const alGirar = () => setMed(medidas());
+    window.addEventListener("resize", alGirar);
+    return () => window.removeEventListener("resize", alGirar);
+  }, []);
+
   useEffect(() => {
     const onKey = e => { if (e.key === "Escape") onClose && onClose(); };
     window.addEventListener("keydown", onKey);
@@ -225,135 +130,119 @@ export function SelectorPrograma({ lang = "es", T, Sheep, profile, valor, onEleg
 
   const alScroll = useCallback(() => {
     const el = tira.current;
-    if (!el || !el.children.length) return;
+    if (!el) return;
     const centro = el.scrollLeft + el.clientWidth / 2;
     let mejor = 0, dist = Infinity;
-    [...el.children].forEach((h, i) => {
-      const c = h.offsetLeft + h.clientWidth / 2;
-      const d = Math.abs(c - centro);
+    for (let i = 0; i < FICHAS.length; i++) {
+      const h = el.children[i];
+      if (!h) continue;
+      const d = Math.abs(h.offsetLeft + h.clientWidth / 2 - centro);
       if (d < dist) { dist = d; mejor = i; }
-    });
+    }
     if (mejor !== idx) { setIdx(mejor); sfx && sfx("step"); }
   }, [idx, sfx]);
 
   const ir = (i) => {
     const el = tira.current;
-    const j = Math.max(0, Math.min(FICHAS.length - 1, i));
-    const hijo = el && el.children[j];
-    if (!hijo) return;
-    el.scrollTo({ left: hijo.offsetLeft - (el.clientWidth - hijo.clientWidth) / 2, behavior: "smooth" });
+    const n = Math.max(0, Math.min(FICHAS.length - 1, i));
+    const hijo = el && el.children[n];
+    if (hijo) el.scrollTo({ left: hijo.offsetLeft - (el.clientWidth - hijo.clientWidth) / 2, behavior: "smooth" });
   };
-
-  const elegir = (v) => {
-    sfx && sfx("coin");
-    onElegir && onElegir(v);
-  };
+  const elegir = (v) => { sfx && sfx("coin"); onElegir && onElegir(v); };
 
   const colorBo = profile?.bo_color || "blanca";
   const equipados = Array.isArray(profile?.bo_equipados) ? profile.bo_equipados : [];
+  const lado = Math.round(med.escena * 0.94);
+  const flecha = { position: "absolute", top: med.escena / 2 - 16, zIndex: 3, width: 40, height: 40, borderRadius: 999,
+    border: "1.5px solid rgba(255,255,255,0.28)", background: "rgba(8,23,13,0.72)", color: "#fff", cursor: "pointer",
+    display: "flex", alignItems: "center", justifyContent: "center", padding: 0, boxShadow: "0 3px 10px rgba(0,0,0,0.35)" };
 
   const cuerpo = (
-    <div style={{ position: "fixed", inset: 0, zIndex: 9999, display: "flex", flexDirection: "column",
-                  background: "#050A07",
-                  backgroundImage: "repeating-linear-gradient(0deg, rgba(255,255,255,0.025) 0 1px, transparent 1px 3px)",
-                  color: "#FFFFFF", fontFamily: "'DM Sans', sans-serif" }}><Atras cerrar={onClose}/>
-      {/* Cabecera «SELECT PLAYER» */}
-      <div style={{ padding: "max(14px, env(safe-area-inset-top)) 14px 6px", textAlign: "center", position: "relative" }}>
+    <div style={{ position: "fixed", inset: 0, zIndex: 9999, background: FONDO_ESCENA, display: "flex", flexDirection: "column", fontFamily: LETRA, color: "#fff" }}>
+      <Atras cerrar={onClose} />
+      {/* ── Cabecera ── */}
+      <div style={{ padding: "max(14px, env(safe-area-inset-top)) 14px 6px", display: "flex", alignItems: "center", gap: 10 }}>
         <button onClick={() => { sfx && sfx("tap"); onClose && onClose(); }}
-          style={{ position: "absolute", left: 12, top: "max(12px, env(safe-area-inset-top))", background: "transparent",
-                   border: "2px solid rgba(255,255,255,0.25)", color: "#FFFFFF", borderRadius: 10, padding: "8px 10px",
-                   fontFamily: FUENTE, fontSize: 9, cursor: "pointer", letterSpacing: "0.04em" }}>
-          ◀ {t.volver}
+          style={{ background: "rgba(255,255,255,0.08)", border: "1.5px solid rgba(255,255,255,0.2)", borderRadius: 999, minHeight: 40, padding: "0 14px 0 10px",
+                   color: "#fff", fontSize: 14, fontWeight: 800, fontFamily: LETRA, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}>
+          <Punta haciaAtras />{t.volver}
         </button>
-        <div style={{ fontFamily: FUENTE, fontSize: "min(15px, 3.6vw)", color: "#FF4B4B", lineHeight: 1.5, marginTop: 34,
-                      textShadow: "3px 3px 0 #5A0C0C", letterSpacing: "0.04em", padding: "0 8px" }}>
-          {t.titulo}
-        </div>
-        <div style={{ fontSize: 12, color: "rgba(255,255,255,0.6)", marginTop: 6 }}>{t.sub}</div>
+      </div>
+      <div style={{ textAlign: "center", padding: "2px 16px 10px" }}>
+        <div style={{ fontSize: 23, fontWeight: 900, color: T?.au1 || "#F5B800", lineHeight: 1.15, letterSpacing: "0.01em", textWrap: "balance" }}>{t.titulo}</div>
+        <div style={{ fontSize: 14, fontWeight: 600, color: "rgba(255,255,255,0.78)", marginTop: 4 }}>{t.sub}</div>
       </div>
 
-      {/* Tira de fichas */}
-      <div style={{ position: "relative", flex: 1, minHeight: 0, display: "flex", alignItems: "center" }}>
-        <button onClick={() => ir(idx - 1)} aria-label={enIngles() ? "previous" : "anterior"} disabled={idx === 0}
-          style={{ position: "absolute", left: 4, top: "42%", zIndex: 2, background: "rgba(0,0,0,0.55)", color: idx === 0 ? "rgba(255,255,255,0.25)" : "#F5B800",
-                   border: "none", fontFamily: FUENTE, fontSize: 16, padding: "10px 6px", cursor: "pointer", borderRadius: 8 }}>◀</button>
-        <button onClick={() => ir(idx + 1)} aria-label={enIngles() ? "next" : "siguiente"} disabled={idx === FICHAS.length - 1}
-          style={{ position: "absolute", right: 4, top: "42%", zIndex: 2, background: "rgba(0,0,0,0.55)", color: idx === FICHAS.length - 1 ? "rgba(255,255,255,0.25)" : "#F5B800",
-                   border: "none", fontFamily: FUENTE, fontSize: 16, padding: "10px 6px", cursor: "pointer", borderRadius: 8 }}>▶</button>
-
-        {/* Anchuras en % del contenedor (no en vw): así la ficha se centra igual en
-            un móvil estrecho, en una ventana de escritorio y en el arnés de pruebas. */}
-        <div ref={tira} onScroll={alScroll} className="gbh-sel-tira"
-          style={{ display: "flex", gap: 14, overflowX: "auto", overflowY: "hidden", scrollSnapType: "x mandatory",
-                   padding: "6px max(9%, calc(50% - 180px)) 12px", width: "100%", height: "100%", alignItems: "center",
-                   boxSizing: "border-box", WebkitOverflowScrolling: "touch", scrollbarWidth: "none" }}>
+      {/* ── Fichas ── */}
+      <div style={{ position: "relative", flex: 1, minHeight: 0 }}>
+        {idx > 0 && (
+          <button onClick={() => ir(idx - 1)} aria-label={enIngles() ? "previous" : "anterior"} style={{ ...flecha, left: 6 }}><Punta haciaAtras /></button>
+        )}
+        {idx < FICHAS.length - 1 && (
+          <button onClick={() => ir(idx + 1)} aria-label={enIngles() ? "next" : "siguiente"} style={{ ...flecha, right: 6 }}><Punta /></button>
+        )}
+        <div ref={tira} className="gbh-sel-tira" onScroll={alScroll}
+          style={{ display: "flex", gap: 14, overflowX: "auto", overflowY: "auto", scrollSnapType: "x mandatory", height: "100%",
+                   padding: "4px max(9%, calc(50% - 180px)) 12px", scrollbarWidth: "none", WebkitOverflowScrolling: "touch", alignItems: "flex-start" }}>
           {FICHAS.map((f, i) => {
             const activa = i === idx;
             const esLaTuya = f.v === valor;
             return (
-              <div key={f.v} style={{ flex: "0 0 min(82%, 360px)", scrollSnapAlign: "center", display: "flex",
-                                      flexDirection: "column", alignItems: "center",
-                                      transform: activa ? "scale(1)" : "scale(0.94)", opacity: activa ? 1 : 0.6,
-                                      transition: "transform .25s, opacity .25s" }}>
-                {/* Marco del retrato */}
-                <div style={{ position: "relative", width: "100%", aspectRatio: "1 / 1", maxHeight: "44vh",
-                              background: "radial-gradient(circle at 50% 35%, #1C2A22 0%, #0B1A11 70%)",
-                              border: `4px solid ${activa ? "#EDE6D3" : "#5C5C5C"}`, outline: `3px solid ${activa ? f.acento : "#2E2E2E"}`,
-                              outlineOffset: -10, boxShadow: activa ? `0 0 24px ${f.acento}55` : "none", overflow: "hidden" }}>
-                  <div style={{ position: "absolute", inset: "10% 14% 10% 10%", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
-                    {Sheep
-                      ? <Sheep estado="normal" equipados={equipados} color={colorBo} size={192} mini={!activa} />
-                      : <div style={{ width: 192, height: 192, background: "#FDF6E3", borderRadius: "40% 40% 45% 45%" }} />}
+              <div key={f.v} style={{ flex: "0 0 min(82%, 360px)", scrollSnapAlign: "center", boxSizing: "border-box", borderRadius: 26, overflow: "hidden",
+                    background: "linear-gradient(180deg, rgba(255,255,255,0.10), rgba(255,255,255,0.04))",
+                    border: `2px solid ${activa ? f.acento : "rgba(255,255,255,0.14)"}`,
+                    boxShadow: activa ? `0 14px 34px rgba(0,0,0,0.42), 0 0 26px ${f.acento}3d` : "0 8px 20px rgba(0,0,0,0.3)",
+                    opacity: activa ? 1 : 0.62, transition: "opacity .25s, border-color .25s, box-shadow .25s" }}>
+                {/* Escena: Bo entera y el objeto apoyado delante */}
+                <div style={{ position: "relative", height: med.escena, overflow: "hidden",
+                      background: `radial-gradient(ellipse at 50% 30%, ${f.acento}59 0%, ${f.acento}1f 46%, rgba(0,0,0,0) 74%)` }}>
+                  <div aria-hidden="true" style={{ position: "absolute", left: "8%", right: "8%", bottom: "3%", height: "13%", borderRadius: "50%",
+                        background: "radial-gradient(ellipse, rgba(0,0,0,0.42) 0%, rgba(0,0,0,0) 70%)" }} />
+                  <div style={{ position: "absolute", bottom: f.prop === "pesas" ? "9%" : "4%", left: f.prop === "pesas" ? "50%" : "43%", transform: "translateX(-50%)", width: lado, height: lado }}>
+                    {Sheep && <Sheep estado="feliz" equipados={equipados} color={colorBo} size={lado} quieto={!activa} gesto={activa ? GESTO[f.v] : undefined} />}
                   </div>
-                  <div style={{ position: "absolute", ...SITIO[f.prop] }}>
-                    <Prop id={f.prop} px={f.prop === "pesas" ? 4 : 5} />
-                  </div>
+                  <Objeto id={f.prop} style={{ position: "absolute", ...SITIO[f.prop] }} />
                   {esLaTuya && (
-                    <div style={{ position: "absolute", left: 12, top: 10, fontFamily: FUENTE, fontSize: 14, color: "#FF4B4B",
-                                  textShadow: "2px 2px 0 #000" }}>{t.tuya}</div>
+                    <div style={{ position: "absolute", top: 10, left: 10, background: T?.au1 || "#F5B800", color: "#12261a", borderRadius: 999,
+                                  padding: "4px 12px", fontSize: 13, fontWeight: 900, boxShadow: "0 3px 8px rgba(0,0,0,0.3)" }}>{t.tuya}</div>
                   )}
                 </div>
-
-                {/* Nombre y «habilidades» */}
-                <div style={{ fontFamily: FUENTE, fontSize: 15, color: "#F5B800", marginTop: 14, textShadow: "2px 2px 0 #000", textAlign: "center" }}>
-                  {f.nombre[L]}
+                <div style={{ padding: "10px 16px 16px", textAlign: "center" }}>
+                  <div style={{ fontSize: 24, fontWeight: 900, color: f.acento, lineHeight: 1.1 }}>{f.nombre[L]}</div>
+                  <div style={{ fontSize: 13.5, lineHeight: 1.4, marginTop: 6, color: "rgba(255,255,255,0.9)" }}>
+                    <b style={{ color: "rgba(255,255,255,0.62)" }}>{t.estilo}</b> {f.estilo[L]}<br />
+                    <b style={{ color: "rgba(255,255,255,0.62)" }}>{t.para}</b> {f.para[L]}
+                  </div>
+                  <div style={{ fontSize: 13.5, lineHeight: 1.45, color: "rgba(255,255,255,0.78)", marginTop: 6, minHeight: 56 }}>{f.desc[L]}</div>
+                  <button onClick={() => elegir(f.v)}
+                    style={{ width: "100%", marginTop: 10, minHeight: 48, borderRadius: 16, border: "none", cursor: "pointer", fontFamily: LETRA,
+                             fontSize: 17, fontWeight: 900, color: esLaTuya ? "#fff" : "#12261a",
+                             background: esLaTuya ? "linear-gradient(180deg,#3bb36c,#2D9B5A)" : `linear-gradient(180deg, ${f.acento}, ${f.acento}d9)`,
+                             boxShadow: "inset 0 2px 0 rgba(255,255,255,0.35), inset 0 -3px 0 rgba(0,0,0,0.18), 0 5px 12px rgba(0,0,0,0.3)" }}>
+                    {esLaTuya ? t.elegida : t.elegir}
+                  </button>
                 </div>
-                <div style={{ fontFamily: FUENTE, fontSize: 8.5, color: "#7ED957", lineHeight: 1.9, marginTop: 8, textAlign: "center", width: "100%" }}>
-                  <div>{t.estilo} <span style={{ color: "#B8F0A0" }}>{f.estilo[L]}</span></div>
-                  <div>{t.para} <span style={{ color: "#B8F0A0" }}>{f.para[L]}</span></div>
-                </div>
-
-                {/* Descripción + botón */}
-                <div style={{ fontSize: 12.5, color: "rgba(255,255,255,0.78)", lineHeight: 1.5, marginTop: 10, textAlign: "center", minHeight: 56 }}>
-                  {f.desc[L]}
-                </div>
-                <button onClick={() => elegir(f.v)}
-                  style={{ marginTop: 12, fontFamily: FUENTE, fontSize: 10, color: esLaTuya ? "#0B1A11" : "#0B1A11",
-                           background: esLaTuya ? "#7ED957" : (T?.au1 || "#C9A227"), border: "none", borderRadius: 12,
-                           padding: "14px 18px", cursor: "pointer", boxShadow: "0 4px 0 #6B5400", letterSpacing: "0.02em", width: "88%" }}>
-                  {esLaTuya ? t.elegida : t.elegir}
-                </button>
               </div>
             );
           })}
         </div>
       </div>
 
-      {/* Puntos + ayuda */}
-      <div style={{ padding: "6px 12px max(12px, env(safe-area-inset-bottom))", textAlign: "center" }}>
-        <div style={{ display: "flex", justifyContent: "center", gap: 8, marginBottom: 6 }}>
+      {/* ── Puntos y ayuda ── */}
+      <div style={{ padding: "6px 16px max(12px, env(safe-area-inset-bottom))", textAlign: "center" }}>
+        <div style={{ display: "flex", justifyContent: "center", gap: 2 }}>
           {FICHAS.map((f, i) => (
             <button key={f.v} onClick={() => ir(i)} aria-label={f.nombre[L]}
-              style={{ width: i === idx ? 18 : 8, height: 8, borderRadius: 4, border: "none", padding: 0, cursor: "pointer",
-                       background: i === idx ? f.acento : "rgba(255,255,255,0.25)", transition: "width .2s" }} />
+              style={{ width: 28, height: 28, padding: 0, border: "none", background: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <span style={{ width: i === idx ? 20 : 9, height: 9, borderRadius: 999, background: i === idx ? f.acento : "rgba(255,255,255,0.3)", transition: "width .2s, background .2s" }} />
+            </button>
           ))}
         </div>
-        <div style={{ fontSize: 11, color: "rgba(255,255,255,0.4)" }}>{t.ayuda}</div>
+        <div style={{ fontSize: 12.5, color: "rgba(255,255,255,0.66)", marginTop: 2 }}>{t.ayuda}</div>
       </div>
       <style>{`.gbh-sel-tira::-webkit-scrollbar{display:none}`}</style>
     </div>
   );
-
   return typeof document !== "undefined" ? createPortal(cuerpo, document.body) : cuerpo;
 }
 
@@ -363,21 +252,19 @@ export function BotonPrograma({ lang = "es", T, valor, onAbrir }) {
   const f = FICHAS.find(x => x.v === valor) || FICHAS[0];
   return (
     <button onClick={onAbrir}
-      style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, textAlign: "left", cursor: "pointer",
-               background: "#050A07", border: `2px solid ${f.acento}`, borderRadius: 16, padding: "10px 12px",
-               boxShadow: `0 0 14px ${f.acento}33` }}>
-      <div style={{ width: 54, height: 54, flex: "0 0 54px", display: "flex", alignItems: "center", justifyContent: "center",
-                    background: "#0B1A11", border: "2px solid #EDE6D3", borderRadius: 6 }}>
-        <Prop id={f.prop === "pesas" ? "pesas_mini" : f.prop} px={3} />
+      style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, textAlign: "left", cursor: "pointer", fontFamily: LETRA,
+               background: `linear-gradient(100deg, ${f.acento}38, rgba(255,255,255,0.05) 62%)`, border: `1.5px solid ${f.acento}`, borderRadius: 20, padding: "10px 12px",
+               boxShadow: "0 6px 16px rgba(0,0,0,0.25)" }}>
+      <div style={{ width: 66, height: 60, flex: "0 0 66px", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <Objeto id={f.prop} style={{ width: f.prop === "pesas" ? 66 : 60 }} />
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontFamily: FUENTE, fontSize: 10, color: "#F5B800", textShadow: "1px 1px 0 #000", lineHeight: 1.6 }}>{f.nombre[L]}</div>
-        <div style={{ fontSize: 11, color: "rgba(255,255,255,0.6)", fontFamily: "'DM Sans', sans-serif", marginTop: 2,
-                      whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{f.estilo[L]} · {f.para[L]}</div>
+        <div style={{ fontSize: 18, fontWeight: 900, color: f.acento, lineHeight: 1.15 }}>{f.nombre[L]}</div>
+        <div style={{ fontSize: 12.5, color: "rgba(255,255,255,0.74)", marginTop: 3, lineHeight: 1.3, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{f.estilo[L]} · {f.para[L]}</div>
       </div>
-      <div style={{ fontFamily: FUENTE, fontSize: 8, color: "#0B1A11", background: T?.au1 || "#C9A227", borderRadius: 8,
-                    padding: "8px 8px", whiteSpace: "nowrap", boxShadow: "0 3px 0 #6B5400" }}>
-        {L === "en" ? "CHANGE ▶" : "CAMBIAR ▶"}
+      <div style={{ fontSize: 13, fontWeight: 900, color: "#12261a", background: T?.au1 || "#C9A227", borderRadius: 999,
+                    padding: "9px 13px", whiteSpace: "nowrap", boxShadow: "inset 0 2px 0 rgba(255,255,255,0.35), 0 3px 8px rgba(0,0,0,0.3)" }}>
+        {L === "en" ? "Change" : "Cambiar"}
       </div>
     </button>
   );

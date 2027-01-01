@@ -2,7 +2,7 @@
 // Pantalla que abre «Configura tu plan» (paciente estándar) para elegir la
 // densidad calórica de las recetas de su programación. Bo, vestido de policía
 // (accesorio `policia` de boBola.js, con el color del paciente), está junto a un
-// semáforo en píxel art con tres luces que son botones. Al tocar una, Bo
+// semáforo con volumen y tres luces que son botones. Al tocar una, Bo
 // explica qué platos tendrá la programación; el botón de abajo la confirma y
 // devuelve al organizador con la elección hecha.
 //
@@ -19,12 +19,11 @@
 //
 // Pedido por Alejandro el 1-nov-2026 («tu avatar vestido de policía al lado de
 // un semáforo interactivo con tres botones rojo amarillo y verde»).
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useId } from "react";
 import { createPortal } from "react-dom";
 import { Atras } from "./atras.js";
 
-const FUENTE = "'Press Start 2P', 'Courier New', monospace";
-const FUENTE_URL = "https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap";
+const FUENTE = "'Nunito','DM Sans',sans-serif";
 
 // ── La línea de notas ─────────────────────────────────────────────────────────
 const RE_DENS = /^\s*densidad\s+cal[oó]rica\s*:\s*(media-alta|baja-media)\s*$/i;
@@ -78,23 +77,23 @@ const TXT = {
         confirmar: (x) => `CONFIRM ${x}`, tocaUna: "TAP A LIGHT", actual: "CURRENT", saltar: "tap to read it all" },
 };
 
-// ── Píxel art ─────────────────────────────────────────────────────────────────
-// Una luz: círculo de píxeles (lado n) con un reflejo arriba a la izquierda.
-function Lampara({ color, brillo, encendida, n = 11 }) {
-  const c = (n - 1) / 2, r2 = (n / 2) * (n / 2) - 0.6;
-  const rects = [];
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    const d = (x - c) ** 2 + (y - c) ** 2;
-    if (d > r2) continue;
-    const borde = d > ((n / 2) - 1.2) ** 2;
-    const reflejo = encendida && x >= c - 3 && x <= c - 1 && y >= c - 3 && y <= c - 2;
-    rects.push(<rect key={`${x}-${y}`} x={x} y={y} width={1} height={1}
-      fill={borde ? "#0A0A0A" : reflejo ? brillo : color} />);
-  }
+// ── Luces con volumen ─────────────────────────────────────────────────────
+// Cristal redondo: aro, degradado, reflejo y, encendida, más brillo.
+function Lampara({ color, brillo, encendida }) {
+  const id = "lz" + useId().replace(/[^a-zA-Z0-9]/g, "");
   return (
-    <svg viewBox={`0 0 ${n} ${n}`} width="100%" height="100%"
-      style={{ imageRendering: "pixelated", shapeRendering: "crispEdges", display: "block" }}>
-      {rects}
+    <svg viewBox="0 0 48 48" width="100%" height="100%" style={{ display: "block" }} aria-hidden="true">
+      <defs>
+        <radialGradient id={id} cx="36%" cy="30%" r="80%">
+          <stop offset="0" stopColor={brillo} stopOpacity={encendida ? 1 : 0.45} />
+          <stop offset=".38" stopColor={color} />
+          <stop offset="1" stopColor={color} stopOpacity={encendida ? 0.82 : 1} />
+        </radialGradient>
+      </defs>
+      <circle cx="24" cy="24" r="23" fill="#15100C" />
+      <circle cx="24" cy="24" r="19.5" fill={color} />
+      <circle cx="24" cy="24" r="19.5" fill={`url(#${id})`} />
+      <ellipse cx="18" cy="15" rx="7" ry="4.2" fill="#FFFFFF" opacity={encendida ? 0.75 : 0.18} transform="rotate(-28 18 15)" />
     </svg>
   );
 }
@@ -102,11 +101,11 @@ function Lampara({ color, brillo, encendida, n = 11 }) {
 // Semáforo mini (sin botones) para el botón-ficha del organizador.
 function SemaforoMini({ valor }) {
   return (
-    <div style={{ width: 22, padding: "4px 3px", background: "#1E1E1E", border: "2px solid #0A0A0A", borderRadius: 4,
-                  display: "flex", flexDirection: "column", gap: 2, boxShadow: "inset 0 0 0 1px #3A3A3A" }}>
+    <div style={{ width: 24, padding: "4px 0", background: "linear-gradient(160deg,#4A4F55,#1F2327)", border: "2px solid #15100C", borderRadius: 9,
+                  display: "flex", flexDirection: "column", alignItems: "center", gap: 1, boxShadow: "inset 0 1px 0 rgba(255,255,255,.35), 0 3px 6px rgba(0,0,0,.35)" }}>
       {LUCES.map(l => (
-        <div key={l.v} style={{ width: 12, height: 12, margin: "0 auto" }}>
-          <Lampara color={l.v === valor ? l.on : l.off} brillo={l.brillo} encendida={l.v === valor} n={7} />
+        <div key={l.v} style={{ width: 13, height: 13, filter: l.v === valor ? `drop-shadow(0 0 4px ${l.on})` : "none" }}>
+          <Lampara color={l.v === valor ? l.on : l.off} brillo={l.brillo} encendida={l.v === valor} />
         </div>
       ))}
     </div>
@@ -121,13 +120,6 @@ export function SemaforoDensidad({ lang = "es", T, Sheep, profile, valor, onEleg
   const [letras, setLetras] = useState(0);        // efecto máquina de escribir del bocadillo
   const reloj = useRef(null);
 
-  useEffect(() => {
-    if (!document.querySelector('link[data-gbh-font="press-start"]')) {
-      const l = document.createElement("link");
-      l.rel = "stylesheet"; l.href = FUENTE_URL; l.setAttribute("data-gbh-font", "press-start");
-      document.head.appendChild(l);
-    }
-  }, []);
 
   // Escape cierra; el scroll de la página de detrás se congela mientras está abierto.
   useEffect(() => {
@@ -160,119 +152,72 @@ export function SemaforoDensidad({ lang = "es", T, Sheep, profile, valor, onEleg
 
   const colorBo = profile?.bo_color || "blanca";
 
+  const gesto = { "media-alta": "sorpresa", "todas": "piensa", "baja-media": "aplaude" }[sel] || "saluda";
+  const tono = luz ? luz.on : "#F5B800";
   const cuerpo = (
-    <div style={{ position: "fixed", inset: 0, zIndex: 9999, display: "flex", flexDirection: "column",
-                  background: "#050A07",
-                  backgroundImage: "repeating-linear-gradient(0deg, rgba(255,255,255,0.025) 0 1px, transparent 1px 3px)",
-                  color: "#FFFFFF", fontFamily: "'DM Sans', sans-serif" }}><Atras cerrar={onClose}/>
-      {/* Cabecera */}
-      <div style={{ padding: "max(14px, env(safe-area-inset-top)) 14px 4px", textAlign: "center", position: "relative" }}>
-        <button onClick={() => { sfx && sfx("tap"); onClose && onClose(); }}
-          style={{ position: "absolute", left: 12, top: "max(12px, env(safe-area-inset-top))", background: "transparent",
-                   border: "2px solid rgba(255,255,255,0.25)", color: "#FFFFFF", borderRadius: 10, padding: "8px 10px",
-                   fontFamily: FUENTE, fontSize: 9, cursor: "pointer", letterSpacing: "0.04em" }}>
-          ◀ {t.volver}
-        </button>
-        <div style={{ fontFamily: FUENTE, fontSize: "min(15px, 3.8vw)", color: "#FF4B4B", lineHeight: 1.5, marginTop: 34,
-                      textShadow: "3px 3px 0 #5A0C0C", letterSpacing: "0.04em" }}>
-          {t.titulo} 🚦
+    <div style={{ position: "fixed", inset: 0, zIndex: 9999, overflowY: "auto", WebkitOverflowScrolling: "touch", color: "#fff", fontFamily: FUENTE,
+                  background: "radial-gradient(120% 70% at 50% 18%, #17452A 0%, #0C2315 55%, #07150D 100%)" }}>
+      <Atras cerrar={onClose} />
+      <div style={{ maxWidth: 460, margin: "0 auto", padding: "calc(env(safe-area-inset-top, 0px) + 14px) 16px calc(env(safe-area-inset-bottom, 0px) + 28px)", boxSizing: "border-box" }}>
+        <div style={{ position: "relative", textAlign: "center", marginBottom: 14 }}>
+          <button type="button" onClick={() => { sfx && sfx("tap"); onClose && onClose(); }}
+            style={{ position: "absolute", left: 0, top: 0, minHeight: 40, display: "inline-flex", alignItems: "center", gap: 7, padding: "0 14px 0 11px", cursor: "pointer",
+                     background: "rgba(255,255,255,.08)", border: "1px solid rgba(255,255,255,.28)", borderRadius: 999, color: "#fff", fontFamily: FUENTE, fontWeight: 800, fontSize: 14 }}>
+            <svg width="9" height="14" viewBox="0 0 9 14" aria-hidden="true"><path d="M7.5 1.5 2 7l5.5 5.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            {t.volver}
+          </button>
+          <div style={{ paddingTop: 50, color: "#F5B800", fontWeight: 900, fontSize: "min(22px, 6vw)", lineHeight: 1.2 }}>{t.titulo}</div>
+          <div style={{ marginTop: 5, fontSize: 13, lineHeight: 1.4, color: "rgba(255,255,255,.78)" }}>{t.sub}</div>
         </div>
-        <div style={{ fontSize: 12, color: "rgba(255,255,255,0.6)", marginTop: 4 }}>{t.sub}</div>
-      </div>
 
-      <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "8px 14px 0", display: "flex", flexDirection: "column",
-                    alignItems: "center" }}>
-        {/* Escena: Bo de policía + semáforo sobre la acera */}
-        <div style={{ position: "relative", width: "100%", maxWidth: 380, height: 236, flex: "0 0 auto", boxSizing: "border-box",
-                      background: "radial-gradient(circle at 40% 35%, #1C2A22 0%, #0B1A11 72%)",
-                      border: "4px solid #EDE6D3", outline: `3px solid ${luz ? luz.on : "#F5B800"}`, outlineOffset: -10,
-                      boxShadow: `0 0 24px ${(luz ? luz.on : "#F5B800")}44`, overflow: "hidden", transition: "outline-color .2s, box-shadow .2s" }}>
-          {/* Acera */}
-          <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 30, background: "#3A3A3A",
-                        borderTop: "4px solid #6B6B6B",
-                        backgroundImage: "repeating-linear-gradient(90deg, transparent 0 46px, #2C2C2C 46px 50px)" }} />
-          {/* Bo */}
-          <div style={{ position: "absolute", left: "4%", bottom: 18, width: "58%", display: "flex", justifyContent: "center" }}>
-            {Sheep
-              ? <Sheep estado="normal" equipados={["policia"]} color={colorBo} size={176} />
-              : <div style={{ width: 176, height: 176, background: "#FDF6E3", borderRadius: "40% 40% 45% 45%" }} />}
+        <div style={{ position: "relative", height: 252, borderRadius: 24, overflow: "hidden", border: `2px solid ${tono}`,
+                      background: "linear-gradient(180deg,#2C6B46 0%,#1B4A2F 66%,#3B4A3F 66%,#26332B 100%)",
+                      boxShadow: `inset 0 2px 0 rgba(255,255,255,.18), inset 0 -18px 30px rgba(0,0,0,.28), 0 0 22px ${tono}44, 0 12px 26px rgba(0,0,0,.4)`, transition: "border-color .25s, box-shadow .25s" }}>
+          <div style={{ position: "absolute", left: "5%", bottom: 22, width: 168, height: 20, borderRadius: "50%", background: "radial-gradient(closest-side, rgba(0,0,0,.5), transparent)" }} />
+          <div style={{ position: "absolute", left: "1%", bottom: 22 }}>
+            <Sheep estado="normal" equipados={["policia"]} color={colorBo} size={200} gesto={gesto} />
           </div>
-          {/* Semáforo: tres luces que son botones */}
-          <div style={{ position: "absolute", right: "9%", bottom: 22, display: "flex", flexDirection: "column", alignItems: "center" }}>
-            <div style={{ background: "#1E1E1E", border: "4px solid #0A0A0A", borderRadius: 10, padding: "8px 8px",
-                          display: "flex", flexDirection: "column", gap: 8, boxShadow: "inset 0 0 0 2px #3A3A3A, 4px 4px 0 #000" }}>
+          <div style={{ position: "absolute", right: "7%", bottom: 26, width: 78, display: "flex", flexDirection: "column", alignItems: "center" }}>
+            <div style={{ width: 78, boxSizing: "border-box", padding: "9px 0", borderRadius: 20, border: "3px solid #15100C", background: "linear-gradient(160deg,#4A4F55,#1F2327)",
+                          boxShadow: "inset 0 2px 0 rgba(255,255,255,.35), 0 8px 16px rgba(0,0,0,.4)", display: "flex", flexDirection: "column", alignItems: "center", gap: 5 }}>
               {LUCES.map(l => {
-                const encendida = sel === l.v;
+                const on = l.v === sel;
                 return (
-                  <button key={l.v} onClick={() => tocar(l.v)} aria-label={l.nombre[L]} aria-pressed={encendida}
-                    style={{ position: "relative", width: 46, height: 46, padding: 0, border: "none", cursor: "pointer",
-                             background: "transparent", borderRadius: "50%",
-                             filter: encendida ? `drop-shadow(0 0 10px ${l.on}) drop-shadow(0 0 4px ${l.on})` : "none",
-                             transform: encendida ? "scale(1.06)" : "scale(1)", transition: "transform .15s, filter .15s" }}>
-                    {/* Visera */}
-                    <div style={{ position: "absolute", left: -4, right: -4, top: -5, height: 8, background: "#0A0A0A",
-                                  borderRadius: "6px 6px 0 0" }} />
-                    <Lampara color={encendida ? l.on : l.off} brillo={l.brillo} encendida={encendida} />
-                    {valor === l.v && (
-                      <div style={{ position: "absolute", left: -46, top: 16, fontFamily: FUENTE, fontSize: 6, color: l.on,
-                                    background: "#000", padding: "3px 3px", borderRadius: 3, textShadow: "none" }}>
-                        {t.actual}
-                      </div>
-                    )}
+                  <button key={l.v} type="button" onClick={() => tocar(l.v)} aria-label={l.nombre[L]} aria-pressed={on}
+                    style={{ position: "relative", width: 50, height: 50, padding: 0, border: "none", background: "transparent", cursor: "pointer", borderRadius: "50%",
+                             transform: on ? "scale(1.06)" : "none", transition: "transform .18s", filter: on ? `drop-shadow(0 0 10px ${l.on})` : "none" }}>
+                    <Lampara color={on ? l.on : l.off} brillo={l.brillo} encendida={on} />
+                    <span aria-hidden="true" style={{ position: "absolute", left: 3, right: 3, top: -2, height: 15, borderRadius: "26px 26px 0 0 / 15px 15px 0 0", background: "linear-gradient(180deg,#3A3F45,rgba(21,16,12,.0))" }} />
                   </button>
                 );
               })}
             </div>
-            {/* Poste */}
-            <div style={{ width: 12, height: 26, background: "#2E2E2E", borderLeft: "3px solid #4A4A4A", borderRight: "3px solid #111" }} />
+            <div style={{ width: 14, height: 16, background: "linear-gradient(90deg,#5A6068,#23272B)", border: "3px solid #15100C", borderTop: "none", boxSizing: "border-box" }} />
+            <div style={{ width: 46, height: 9, borderRadius: 6, background: "linear-gradient(180deg,#5A6068,#23272B)", border: "2px solid #15100C", boxSizing: "border-box" }} />
           </div>
         </div>
 
-        {/* Bocadillo de Bo */}
-        <div role="button" tabIndex={0} onClick={() => setLetras(texto.length)}
-          style={{ position: "relative", width: "100%", maxWidth: 380, marginTop: 16, background: "#FFFDF5", color: "#14110C", boxSizing: "border-box",
-                   border: "3px solid #000", boxShadow: "4px 4px 0 #000", borderRadius: 6, padding: "12px 14px 10px",
-                   cursor: letras < texto.length ? "pointer" : "default", flex: "0 0 auto" }}>
-          {/* Pico hacia Bo */}
-          <div style={{ position: "absolute", left: 54, top: -13, width: 0, height: 0, borderLeft: "11px solid transparent",
-                        borderRight: "11px solid transparent", borderBottom: "13px solid #000" }} />
-          <div style={{ position: "absolute", left: 57, top: -8, width: 0, height: 0, borderLeft: "8px solid transparent",
-                        borderRight: "8px solid transparent", borderBottom: "10px solid #FFFDF5" }} />
-          <div style={{ fontFamily: FUENTE, fontSize: 8, color: luz ? "#14110C" : "#8A6A00", marginBottom: 8, lineHeight: 1.6,
-                        display: "flex", justifyContent: "space-between", gap: 8 }}>
-            <span>👮 {nombreBo.toUpperCase()}</span>
-            {luz && <span style={{ color: luz.v === "todas" ? "#9A7A00" : luz.on }}>{luz.nombre[L]}</span>}
+        <div onClick={() => setLetras(9999)} style={{ position: "relative", marginTop: 20, padding: "14px 16px 15px", background: "#FFFDF5", color: "#1B2A20", border: "1px solid #E8DFC8", borderRadius: 20, minHeight: 128, boxShadow: "0 10px 24px rgba(0,0,0,.32)" }}>
+          <svg width="30" height="17" viewBox="0 0 30 17" aria-hidden="true" style={{ position: "absolute", left: 84, top: -15 }}><path d="M0 17C8 15 12 9 13 0c3 9 8 15 17 17Z" fill="#FFFDF5" /></svg>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, fontWeight: 900, fontSize: 13, color: "#1A6B3C" }}>
+            <span>{nombreBo}</span>
+            {luz && <span style={{ display: "inline-flex", alignItems: "center", gap: 5, color: "#4A4030" }}><i style={{ width: 11, height: 11, borderRadius: "50%", background: luz.on, boxShadow: "inset 0 0 0 1.5px rgba(0,0,0,.25)" }} />{luz.nombre[L]}</span>}
+            {luz && luz.v === valor && <span style={{ marginLeft: "auto", padding: "3px 9px", borderRadius: 999, background: "#1A6B3C", color: "#FFFDF5", fontSize: 11, whiteSpace: "nowrap" }}>{t.actual}</span>}
           </div>
-          {luz && (
-            <div style={{ fontFamily: FUENTE, fontSize: 9, lineHeight: 1.6, marginBottom: 6,
-                          color: luz.v === "todas" ? "#9A7A00" : luz.v === "media-alta" ? "#C62828" : "#1E8E3E" }}>
-              {luz.grito[L]}
-            </div>
-          )}
-          <div style={{ fontSize: 13.5, lineHeight: 1.5, minHeight: 82 }}>
-            {texto.slice(0, letras)}
-            {letras < texto.length && <span style={{ opacity: 0.35 }}>▌</span>}
-          </div>
-          {luz && letras >= texto.length && (
-            <div style={{ fontSize: 11.5, lineHeight: 1.45, color: "#5A5346", marginTop: 8, borderTop: "2px dashed #D9D2BF", paddingTop: 8 }}>
-              {t.nota}
-            </div>
-          )}
+          {luz && <div style={{ marginTop: 6, fontWeight: 900, fontSize: 16, lineHeight: 1.25 }}>{luz.grito[L]}</div>}
+          <div style={{ marginTop: 5, fontSize: 15, lineHeight: 1.5, fontWeight: 600 }}>{texto.slice(0, letras)}</div>
+          {luz && letras >= texto.length && <div style={{ marginTop: 9, paddingTop: 8, borderTop: "1px solid #E8DFC8", fontSize: 12.5, lineHeight: 1.45, color: "#5B5344" }}>{t.nota}</div>}
         </div>
-      </div>
 
-      {/* Confirmar */}
-      <div style={{ padding: "12px 16px max(14px, env(safe-area-inset-bottom))", display: "flex", justifyContent: "center" }}>
-        <button onClick={confirmar} disabled={!luz}
-          style={{ width: "100%", maxWidth: 380, fontFamily: FUENTE, fontSize: 10, color: "#0B1A11", letterSpacing: "0.02em",
-                   background: luz ? (T?.au1 || "#C9A227") : "#3A3A3A", border: "none", borderRadius: 12, padding: "15px 14px",
-                   cursor: luz ? "pointer" : "default", boxShadow: luz ? "0 4px 0 #6B5400" : "0 4px 0 #1E1E1E", lineHeight: 1.5 }}>
+        <button type="button" onClick={confirmar} disabled={!luz}
+          style={{ width: "100%", marginTop: 18, minHeight: 54, padding: "12px 14px", borderRadius: 16, border: "none", fontFamily: FUENTE, fontWeight: 900, fontSize: 16, lineHeight: 1.25, cursor: luz ? "pointer" : "default",
+                   background: luz ? "linear-gradient(180deg,#FFD95A,#F0B400)" : "rgba(255,255,255,.1)", color: luz ? "#2A1E00" : "rgba(255,255,255,.72)",
+                   boxShadow: luz ? "0 4px 0 #B07F00, 0 8px 16px rgba(0,0,0,.35)" : "none" }}>
           {luz ? t.confirmar(luz.nombre[L]) : t.tocaUna}
         </button>
       </div>
     </div>
   );
-
   return typeof document !== "undefined" ? createPortal(cuerpo, document.body) : cuerpo;
 }
 
@@ -282,25 +227,20 @@ export function BotonDensidad({ lang = "es", T, valor, onAbrir }) {
   const l = LUCES.find(x => x.v === valor) || LUCES[1];
   return (
     <button onClick={onAbrir}
-      style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, textAlign: "left", cursor: "pointer",
-               background: "#050A07", border: `2px solid ${l.on}`, borderRadius: 16, padding: "10px 12px",
-               boxShadow: `0 0 14px ${l.on}33` }}>
-      <div style={{ width: 54, height: 54, flex: "0 0 54px", display: "flex", alignItems: "center", justifyContent: "center",
-                    background: "#0B1A11", border: "2px solid #EDE6D3", borderRadius: 6 }}>
+      style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, textAlign: "left", cursor: "pointer", fontFamily: FUENTE,
+               background: `linear-gradient(100deg, ${l.on}30, rgba(255,255,255,0.05) 62%)`, border: `1.5px solid ${l.on}`, borderRadius: 20, padding: "10px 12px",
+               boxShadow: "0 6px 16px rgba(0,0,0,0.25)" }}>
+      <div style={{ width: 52, height: 60, flex: "0 0 52px", display: "flex", alignItems: "center", justifyContent: "center" }}>
         <SemaforoMini valor={l.v} />
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontFamily: FUENTE, fontSize: 9, color: "#F5B800", textShadow: "1px 1px 0 #000", lineHeight: 1.6 }}>
-          {L === "en" ? "Calorie density 🚦" : "Densidad calórica 🚦"}
-        </div>
-        <div style={{ fontFamily: "'DM Sans', sans-serif", marginTop: 2, lineHeight: 1.3 }}>
-          <div style={{ fontSize: 12, color: l.on, fontWeight: 700 }}>{l.nombre[L]}</div>
-          <div style={{ fontSize: 10.5, color: "rgba(255,255,255,0.6)" }}>{l.corto[L]}</div>
-        </div>
+        <div style={{ fontSize: 12.5, fontWeight: 800, color: "rgba(255,255,255,0.74)", lineHeight: 1.3 }}>{L === "en" ? "Calorie density" : "Densidad calórica"}</div>
+        <div style={{ fontSize: l.nombre[L].length > 9 ? 14.5 : 18, fontWeight: 900, color: l.on, lineHeight: 1.15, marginTop: 1 }}>{l.nombre[L]}</div>
+        <div style={{ fontSize: 12.5, color: "rgba(255,255,255,0.74)", marginTop: 3, lineHeight: 1.3 }}>{l.corto[L]}</div>
       </div>
-      <div style={{ fontFamily: FUENTE, fontSize: 8, color: "#0B1A11", background: T?.au1 || "#C9A227", borderRadius: 8,
-                    padding: "8px 8px", whiteSpace: "nowrap", boxShadow: "0 3px 0 #6B5400" }}>
-        {L === "en" ? "CHANGE ▶" : "CAMBIAR ▶"}
+      <div style={{ fontSize: 13, fontWeight: 900, color: "#12261a", background: T?.au1 || "#C9A227", borderRadius: 999,
+                    padding: "9px 10px", whiteSpace: "nowrap", boxShadow: "inset 0 2px 0 rgba(255,255,255,0.35), 0 3px 8px rgba(0,0,0,0.3)" }}>
+        {L === "en" ? "Change" : "Cambiar"}
       </div>
     </button>
   );
