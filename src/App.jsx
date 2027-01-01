@@ -19,6 +19,7 @@ const Halterofilia = React.lazy(() => import("./Halterofilia.jsx"));
 const RankingSinclair = React.lazy(() => import("./RankingSinclair.jsx"));
 const DueloOvejas = React.lazy(() => import("./DueloOvejas.jsx"));
 const EditorBo = React.lazy(() => import("./EditorBo.jsx"));
+const IconoBo = React.lazy(() => import("./IconoBo.jsx"));
 const FotoPlatoInicio = React.lazy(() => import("./FotoPlato.jsx").then(m => ({ default: m.FotoPlato })));   // 📸 en Inicio
 const PlanTab = React.lazy(() => import("./PlanTab.jsx"));
 const Gimnasios = React.lazy(() => import("./Gimnasios.jsx"));   // landing /gimnasios
@@ -101,6 +102,7 @@ import { alLlegarIngles, claveNombre, idiomaRecetas, ingEn, insEn, nomEn, termin
 import { boActivo, planBo, filaMomento, textoTema, firmaTema, momentoVisto, marcarMomentoVisto, enPrimeraSemana, contieneIngrediente } from "./boLogica";
 import { tx, fechaDM, dec1, enIngles } from "./textosJuegoEn";                         // inglés del juego, la oveja, la ruleta y los avisos (25-dic-2026)
 import { pedirValoracion } from "./valoracion.js";                        // ventana de estrellas de la tienda (1-ene-2027)
+import { iconoAlSalir } from "./iconoApp.js";                               // icono de la app según el conjunto de Bo
 import { Atras, usarSitio, hayVentanaAbierta, NIVEL_PESTANA, NIVEL_VISTA, NIVEL_DETALLE } from "./atras.js";
 
 // ─── Servidor de generación de programaciones (Railway) ─────────────────────
@@ -7364,6 +7366,7 @@ export function GBHApp(){
         .catch(()=>{});
   };
   const [panelBo,setPanelBo]=useState(false);
+  const [iconoBo,setIconoBo]=useState(null); // icono de la app que se propone al salir del editor (src/iconoApp.js)
   const [partidasRestantes,setPartidasRestantes]=useState(3);
   const partidaEnCursoRef=useRef(false);  // hay partida pagada sin registrar (anti-exploit de la X)
   const scoreVivoRef=useRef(null);        // marcador de la partida en curso (null si no hay)
@@ -11342,7 +11345,10 @@ export function GBHApp(){
           equipados={boEquipados} setEquipados={setBoEquipados}
           personalidad={boPersonalidad} setPersonalidad={setBoPersonalidad}
           nivel={boNivel}
-          onCerrar={()=>{ setPanelBo(false); guardarBo(); }}/></React.Suspense>
+          onCerrar={(conjunto)=>{ setPanelBo(false); guardarBo(); iconoAlSalir(conjunto).then(setIconoBo); }}/></React.Suspense>
+      )}
+      {iconoBo&&(
+        <React.Suspense fallback={null}><IconoBo {...iconoBo} nombre={boNombre} onCerrar={()=>setIconoBo(null)}/></React.Suspense>
       )}
       {/* 12-sep-2026 (orden de Alejandro): el modal del PIN ESPERA a que termine
           el tutorial. Antes se pintaba encima del alta nueva a los 700 ms, con

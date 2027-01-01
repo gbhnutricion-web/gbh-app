@@ -3562,4 +3562,12 @@ export default {
 "GBH reminders": "Promemoria GBH",
 "Meals, supplements, weigh-in and streak": "Pasti, integratori, pesata e serie",
 "Create my account": "Crea il mio account",
+"Show {n} like this on the app icon too?": "Mettiamo {n} così anche sull'icona dell'app?",
+"Go back to the usual app icon?": "Torniamo all'icona di sempre?",
+"The icon will change as soon as you leave the app.": "L'icona cambierà appena esci dall'app.",
+"On some phones the shortcut disappears from the home screen. If that happens, add it again from your app list.": "Su alcuni telefoni il collegamento sparisce dalla schermata Home. Se ti succede, rimettilo dall'elenco delle app.",
+"All done!": "Fatto!",
+"It couldn't be changed. Your icon is still the same.": "Non è stato possibile cambiarla. La tua icona è rimasta la stessa.",
+"App icon": "Icona dell'app",
+"Yes, change the icon": "Sì, cambia l'icona",
 };

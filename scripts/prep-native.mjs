@@ -11,9 +11,10 @@
  * Env:  BUILD_NUMBER  (entero incremental; Codemagic lo pasa como
  *       PROJECT_BUILD_NUMBER — el codemagic.yaml lo reexporta)
  */
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { ICONOS_BO } from "../src/motorIcono.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
@@ -194,6 +195,49 @@ if (existsSync(ANDROID)) {
       `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <string name="app_name">${n}</string>\n    <string name="title_activity_main">${n}</string>\n</resources>\n`, "utf8");
   }
   log(`Android: nombre de la app en ${Object.keys(NOMBRES).length + 1} idiomas`);
+
+  // 9. El icono con el conjunto de Bo (1-ene-2027). Android no deja cambiar el icono de una app: lo
+  //    que deja es tener varias «puertas de entrada» (activity-alias), cada una con su icono, y
+  //    encender una sola. La puerta deja de ser MainActivity, que se queda siempre encendida por
+  //    detrás, y pasa a ser Icono_base. Quién enciende cuál: AppPlugin.java, más abajo.
+  const GOOGLE = join(ROOT, "resources", "iconos", "google");
+  const PUERTA = `            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+`;
+  const puerta = (id, icono, redondo, encendida) => `        <activity-alias
+            android:name=".Icono_${id}"
+            android:enabled="${encendida}"
+            android:exported="true"
+            android:icon="@mipmap/${icono}"
+            android:label="@string/title_activity_main"
+            android:roundIcon="@mipmap/${redondo}"
+            android:targetActivity=".MainActivity">
+${PUERTA}        </activity-alias>
+
+`;
+  editar(join(ANDROID, "app", "src", "main", "AndroidManifest.xml"), (crudo) => {
+    if (crudo.includes(".Icono_base")) return crudo;
+    const t = crudo.replace(/\r\n/g, "\n");
+    for (const ancla of [PUERTA, "        <provider\n"]) if (t.split(ancla).length !== 2) {
+      console.error(`[prep-native] ERROR: los iconos de Bo no encajan en el manifiesto:\n${ancla}`);
+      process.exit(1);
+    }
+    return t.replace(PUERTA, "").replace("        <provider\n", () =>
+      puerta("base", "ic_launcher", "ic_launcher_round", true)
+      + ICONOS_BO.map((id) => puerta(id, `ic_bo_${id}`, `ic_bo_${id}`, false)).join("") + "        <provider\n");
+  });
+  for (const d of ["mipmap-xxxhdpi", "mipmap-anydpi-v26"]) mkdirSync(join(RES, d), { recursive: true });
+  writeFileSync(join(RES, "values", "ic_bo.xml"),
+    `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_bo_fondo">#197742</color>\n</resources>\n`);
+  for (const id of ICONOS_BO) {
+    copyFileSync(join(GOOGLE, `${id}_antiguo.webp`), join(RES, "mipmap-xxxhdpi", `ic_bo_${id}.webp`));
+    copyFileSync(join(GOOGLE, `${id}.webp`), join(RES, "mipmap-xxxhdpi", `ic_bo_${id}_capa.webp`));
+    writeFileSync(join(RES, "mipmap-anydpi-v26", `ic_bo_${id}.xml`),
+      `<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n    <background android:drawable="@color/ic_bo_fondo" />\n    <foreground android:drawable="@mipmap/ic_bo_${id}_capa" />\n</adaptive-icon>\n`);
+  }
+  log(`Android: ${ICONOS_BO.length} iconos de Bo además del de siempre`);
 }
 
 /* ── iOS ──────────────────────────────────────────────────────────────── */
@@ -348,6 +392,30 @@ if (existsSync(PLIST)) {
     });
   });
   log(`iOS: permisos y nombre en ${LENGUAS.length} idiomas`);
+
+  // El icono con el conjunto de Bo (1-ene-2027): un juego de iconos por conjunto y su nombre en el
+  // ajuste que Apple pide para los alternativos; Xcode rellena solo el Info.plist.
+  const CAJA = join(ROOT, "ios", "App", "App", "Assets.xcassets");
+  for (const id of ICONOS_BO) {
+    const dir = join(CAJA, `AppIcon-${id}.appiconset`);
+    mkdirSync(dir, { recursive: true });
+    copyFileSync(join(ROOT, "resources", "iconos", "apple", `${id}.png`), join(dir, `AppIcon-${id}.png`));
+    writeFileSync(join(dir, "Contents.json"), JSON.stringify({
+      images: [{ filename: `AppIcon-${id}.png`, idiom: "universal", platform: "ios", size: "1024x1024" }],
+      info: { author: "xcode", version: 1 },
+    }, null, 2) + "\n");
+  }
+  editar(PBXPROJ, (t) => {
+    if (t.includes("ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES")) return t;
+    const de = /^(\s*)ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;$/gm;
+    if ((t.match(de) || []).length !== 2) {
+      console.error("[prep-native] ERROR: no encuentro dónde declarar los iconos alternativos de iOS");
+      process.exit(1);
+    }
+    return t.replace(de, (m, sangria) =>
+      `${sangria}ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "${ICONOS_BO.map((id) => `AppIcon-${id}`).join(" ")}";\n${m}`);
+  });
+  log(`iOS: ${ICONOS_BO.length} iconos de Bo además del de siempre`);
 }
 
 // ── Avatar del paciente en los avisos (26-dic-2026) ────────────────────────────
@@ -362,7 +430,7 @@ function parchear(ruta, marca, pares) {
   let t = crudo.replace(/\r\n/g, "\n");
   for (const [de, a] of pares) {
     if (t.split(de).length !== 2) {
-      console.error(`[prep-native] ERROR: el parche del avatar no encaja en ${ruta}:\n${de}`);
+      console.error(`[prep-native] ERROR: un parche ya no encaja en ${ruta}:\n${de}`);
       process.exit(1);
     }
     t = t.replace(de, () => a);
@@ -421,6 +489,172 @@ parchear(join(LN, "ios", "Sources", "LocalNotificationsPlugin", "LocalNotificati
     var avatarGbh: Data?
 `]]);
 log("avisos: el complemento guarda y pinta el avatar del paciente");
+
+// ── Cambiar el icono de la app (1-ene-2027) ─────────────────────────────────────
+// @capacitor/app ya está puesto en los dos móviles: se le añaden dos órdenes, `iconoActual` y
+// `cambiarIcono({icono})`, en vez de crear un complemento aparte. "" es el icono de siempre.
+const APP = join(ROOT, "node_modules", "@capacitor", "app");
+parchear(join(APP, "ios", "Sources", "AppPlugin", "AppPlugin.swift"), "cambiarIcono", [[
+`        CAPPluginMethod(name: "exitApp", returnType: CAPPluginReturnPromise),
+`,
+`        CAPPluginMethod(name: "exitApp", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "iconoActual", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "cambiarIcono", returnType: CAPPluginReturnPromise),
+`], [
+`    @objc func exitApp(_ call: CAPPluginCall) {
+`,
+`    @objc func iconoActual(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            let nombre = UIApplication.shared.alternateIconName ?? ""
+            call.resolve([
+                "disponible": UIApplication.shared.supportsAlternateIcons,
+                "icono": nombre.replacingOccurrences(of: "AppIcon-", with: "")
+            ])
+        }
+    }
+
+    @objc func cambiarIcono(_ call: CAPPluginCall) {
+        let id = call.getString("icono") ?? ""
+        DispatchQueue.main.async {
+            guard UIApplication.shared.supportsAlternateIcons else {
+                call.reject("sin iconos alternativos")
+                return
+            }
+            UIApplication.shared.setAlternateIconName(id.isEmpty ? nil : "AppIcon-" + id) { error in
+                if let error = error {
+                    call.reject(error.localizedDescription)
+                } else {
+                    call.resolve(["icono": id])
+                }
+            }
+        }
+    }
+
+    @objc func exitApp(_ call: CAPPluginCall) {
+`]]);
+// Android: el cambio se guarda y se hace al SALIR de la app, porque al apagar la puerta por la que
+// se entró el sistema puede cerrar lo que haya abierto. Y solo si encima no hay otra app (la cámara,
+// el selector de fotos): si la hay, se espera a la salida siguiente.
+parchear(join(APP, "android", "src", "main", "java", "com", "capacitorjs", "plugins", "app", "AppPlugin.java"), "cambiarIcono", [[
+`    @Override
+    protected void handleOnDestroy() {
+`,
+`    private String iconoPendiente = null;
+
+    private java.util.List<String> puertasDeIcono() throws Exception {
+        java.util.List<String> puertas = new java.util.ArrayList<>();
+        PackageInfo paquete = getContext()
+            .getPackageManager()
+            .getPackageInfo(
+                getContext().getPackageName(),
+                android.content.pm.PackageManager.GET_ACTIVITIES | android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS
+            );
+        for (android.content.pm.ActivityInfo actividad : paquete.activities) {
+            if (actividad.name.contains(".Icono_")) puertas.add(actividad.name);
+        }
+        return puertas;
+    }
+
+    private String iconoPuesto() throws Exception {
+        for (String puerta : puertasDeIcono()) {
+            int estado = getContext()
+                .getPackageManager()
+                .getComponentEnabledSetting(new android.content.ComponentName(getContext(), puerta));
+            if (estado == android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+                return puerta.substring(puerta.indexOf(".Icono_") + 7);
+            }
+        }
+        return "";
+    }
+
+    private void ponerPuerta(String puerta, int estado) {
+        getContext()
+            .getPackageManager()
+            .setComponentEnabledSetting(
+                new android.content.ComponentName(getContext(), puerta),
+                estado,
+                android.content.pm.PackageManager.DONT_KILL_APP
+            );
+    }
+
+    private void aplicarIcono(String id) throws Exception {
+        int normal = android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT;
+        int encendida = android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
+        int apagada = android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
+        String elegida = ".Icono_" + (id.isEmpty() ? "base" : id);
+        java.util.List<String> puertas = puertasDeIcono();
+        // Primero se enciende la nueva: nunca hay un momento sin ninguna puerta.
+        for (String puerta : puertas) {
+            if (puerta.endsWith(elegida)) ponerPuerta(puerta, id.isEmpty() ? normal : encendida);
+        }
+        for (String puerta : puertas) {
+            if (!puerta.endsWith(elegida)) ponerPuerta(puerta, puerta.endsWith(".Icono_base") ? apagada : normal);
+        }
+    }
+
+    @PluginMethod
+    public void iconoActual(PluginCall call) {
+        try {
+            JSObject datos = new JSObject();
+            datos.put("disponible", !puertasDeIcono().isEmpty());
+            datos.put("icono", iconoPendiente != null ? iconoPendiente : iconoPuesto());
+            call.resolve(datos);
+        } catch (Exception e) {
+            call.reject(e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void cambiarIcono(PluginCall call) {
+        String id = call.getString("icono", "");
+        try {
+            boolean existe = false;
+            for (String puerta : puertasDeIcono()) {
+                if (puerta.endsWith(".Icono_" + (id.isEmpty() ? "base" : id))) existe = true;
+            }
+            if (!existe) {
+                call.reject("no existe ese icono");
+                return;
+            }
+            iconoPendiente = id;
+            JSObject datos = new JSObject();
+            datos.put("icono", id);
+            call.resolve(datos);
+        } catch (Exception e) {
+            call.reject(e.getMessage());
+        }
+    }
+
+    private boolean hayOtraAppEncima() {
+        try {
+            android.app.ActivityManager gestor = (android.app.ActivityManager) getContext()
+                .getSystemService(android.content.Context.ACTIVITY_SERVICE);
+            for (android.app.ActivityManager.AppTask tarea : gestor.getAppTasks()) {
+                android.content.ComponentName arriba = tarea.getTaskInfo().topActivity;
+                if (arriba != null && !arriba.getPackageName().equals(getContext().getPackageName())) return true;
+            }
+        } catch (Exception e) {
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    protected void handleOnStop() {
+        super.handleOnStop();
+        if (iconoPendiente == null || hayOtraAppEncima()) return;
+        try {
+            aplicarIcono(iconoPendiente);
+            iconoPendiente = null;
+        } catch (Exception e) {
+            Logger.error("No se pudo cambiar el icono", e);
+        }
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+`]]);
+log("icono: los dos móviles saben cambiar el icono por el conjunto de Bo");
 
 if (!existsSync(ANDROID) && !existsSync(PLIST)) {
   console.error("[prep-native] ERROR: no hay ni android/ ni ios/. ¿Falta `npx cap add`?");

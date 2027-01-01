@@ -64,6 +64,13 @@ workflows:
           for l in en de fr it pt sv fi; do
             grep -q 'name="app_name">GBH ' "android/app/src/main/res/values-$l/strings.xml" || { echo "Falta el nombre en $l"; exit 1; }
           done
+      - name: Comprobar los iconos de Bo (una puerta por conjunto, y solo una con nombre de entrada)
+        script: |
+          M=android/app/src/main/AndroidManifest.xml
+          N=$(ls resources/iconos/google/*_antiguo.webp | wc -l)
+          [ "$(grep -c 'android:name=".Icono_' $M)" -eq "$((N + 1))" ] || { echo "Faltan puertas de icono en el manifiesto"; exit 1; }
+          [ "$(grep -c 'category.LAUNCHER' $M)" -eq "$((N + 1))" ] || { echo "MainActivity sigue siendo puerta de entrada"; exit 1; }
+          [ "$(ls android/app/src/main/res/mipmap-anydpi-v26/ic_bo_*.xml | wc -l)" -eq "$N" ] || { echo "Faltan iconos adaptables de Bo"; exit 1; }
       - name: Comprobar que el targetSdk es 36 (lo exige Play desde el 31-ago-2026)
         script: |
           grep -q 'targetSdkVersion = 36' android/variables.gradle \
@@ -225,6 +232,11 @@ workflows:
         # que la firma automatica (environment.ios_signing) acaba de preparar.
         # Fallo del build #5 en 'Construir el IPA'.
         script: xcode-project use-profiles
+      - name: Comprobar los iconos de Bo en el proyecto
+        script: |
+          N=$(ls resources/iconos/apple/*.png | wc -l)
+          [ "$(ls -d ios/App/App/Assets.xcassets/AppIcon-*.appiconset | wc -l)" -eq "$N" ] || { echo "Faltan iconos de Bo"; exit 1; }
+          [ "$(grep -c ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES ios/App/App.xcodeproj/project.pbxproj)" -eq 2 ] || { echo "Xcode no sabe que hay iconos alternativos"; exit 1; }
       - name: Construir el IPA
         script: |
           xcode-project build-ipa \
@@ -235,6 +247,13 @@ workflows:
           N=$(unzip -l build/ios/ipa/*.ipa | grep -c 'App.app/[a-z]*\.lproj/InfoPlist\.strings')
           [ "$N" = "8" ] || { echo "El IPA lleva $N InfoPlist.strings y tienen que ser 8"; exit 1; }
           echo "OK: permisos y nombre en ocho idiomas dentro del IPA"
+      - name: Comprobar que el IPA lleva los iconos de Bo
+        script: |
+          N=$(ls resources/iconos/apple/*.png | wc -l)
+          unzip -p build/ios/ipa/*.ipa 'Payload/App.app/Info.plist' > /tmp/app.plist
+          I=$(plutil -convert xml1 -o - /tmp/app.plist | grep -o '<key>AppIcon-[a-z]*</key>' | sort -u | wc -l)
+          [ "$I" -eq "$N" ] || { echo "El IPA lleva $I iconos de Bo y tienen que ser $N"; exit 1; }
+          echo "OK: $I iconos de Bo dentro del IPA ($(du -h build/ios/ipa/*.ipa | cut -f1))"
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log

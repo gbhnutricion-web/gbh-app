@@ -3562,4 +3562,12 @@ export default {
 "GBH reminders": "GBH-påminnelser",
 "Meals, supplements, weigh-in and streak": "Måltider, tillskott, vägning och svit",
 "Create my account": "Skapa mitt konto",
+"Show {n} like this on the app icon too?": "Ska {n} se ut så här även på appikonen?",
+"Go back to the usual app icon?": "Gå tillbaka till den vanliga appikonen?",
+"The icon will change as soon as you leave the app.": "Ikonen ändras så fort du lämnar appen.",
+"On some phones the shortcut disappears from the home screen. If that happens, add it again from your app list.": "På vissa mobiler försvinner genvägen från hemskärmen. Om det händer lägger du till den igen från applistan.",
+"All done!": "Klart!",
+"It couldn't be changed. Your icon is still the same.": "Det gick inte att byta. Din ikon är fortfarande densamma.",
+"App icon": "Appikon",
+"Yes, change the icon": "Ja, byt ikon",
 };

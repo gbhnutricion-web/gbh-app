@@ -3563,4 +3563,12 @@ export default {
 "GBH reminders": "GBH-Erinnerungen",
 "Meals, supplements, weigh-in and streak": "Mahlzeiten, Ergänzungen, Wiegen und Serie",
 "Create my account": "Mein Konto erstellen",
+"Show {n} like this on the app icon too?": "{n} so auch auf dem App-Symbol zeigen?",
+"Go back to the usual app icon?": "Zurück zum gewohnten App-Symbol?",
+"The icon will change as soon as you leave the app.": "Das Symbol ändert sich, sobald du die App verlässt.",
+"On some phones the shortcut disappears from the home screen. If that happens, add it again from your app list.": "Auf manchen Handys verschwindet die Verknüpfung vom Startbildschirm. Falls das passiert, füge sie über deine App-Liste wieder hinzu.",
+"All done!": "Fertig!",
+"It couldn't be changed. Your icon is still the same.": "Das Ändern hat nicht geklappt. Dein Symbol ist noch dasselbe.",
+"App icon": "App-Symbol",
+"Yes, change the icon": "Ja, Symbol ändern",
 };

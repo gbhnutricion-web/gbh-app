@@ -5,6 +5,9 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { T, alpha, Sheep, COLORES, ACCESORIOS, ZONAS, CONJUNTOS, PERSONALIDADES, swatchBg } from "./App.jsx";
 import { urlBo } from "./boImagen.js";
 import { Atras } from "./atras.js";
+import { conjuntoPuesto } from "./motorIcono.js";
+import { dibujoIcono, iconoActual } from "./iconoApp.js";
+import IconoBo from "./IconoBo.jsx";
 import { tx } from "./textosJuegoEn";
 
 const pieza = (id) => ACCESORIOS.find(a => a.id === id);
@@ -73,6 +76,7 @@ export default function EditorBo({ nombre, setNombre, color, setColor, equipados
   const [toque, setToque] = useState(0);
   const [m, setM] = useState(medida);
   const tira = useRef(null), partes = useRef(null), alEntrar = useRef(nombre);
+  const conjuntoAlEntrar = useRef(conjuntoPuesto(equipados, CONJUNTOS, ACCESORIOS));
 
   // Solo si cambia el ancho: al abrirse el teclado, Bo no encoge.
   useEffect(() => {
@@ -103,7 +107,8 @@ export default function EditorBo({ nombre, setNombre, color, setColor, equipados
     setEquipados([]); setColor("blanca"); setPersonalidad("normal");
   };
   const girar = (v) => setGiro(g => ({ n: (g ? g.n : 0) + 1, v }));
-  const salir = () => { if (!nombre.trim()) setNombre(alEntrar.current); onCerrar(); };
+  const salir = () => { if (!nombre.trim()) setNombre(alEntrar.current);
+    onCerrar({ antes: conjuntoAlEntrar.current, despues: conjuntoPuesto(equipados, CONJUNTOS, ACCESORIOS) }); };
 
   const verColor = prueba && prueba.c ? prueba.c.id : color;
   const verRopa = prueba && prueba.a ? alternar(equipados.filter(x => x !== prueba.a.id), prueba.a) : equipados;
@@ -246,7 +251,12 @@ export default function EditorBo({ nombre, setNombre, color, setColor, equipados
 // ── Conjuntos: una ficha por personaje, agrupados por temática ───────────────
 function Galeria({ nombre, color, equipados, nivel, m, onPoner, onCerrar }) {
   // Puesto = todas sus piezas y ninguna de otro conjunto (los cuernos sueltos valen con cualquiera).
-  const lleva = (c) => c.piezas.every(id => equipados.includes(id)) && !equipados.some(id => pieza(id)?.set && !c.piezas.includes(id));
+  const entero = conjuntoPuesto(equipados, CONJUNTOS, ACCESORIOS);
+  const lleva = (c) => c.id === entero;
+  // El icono que lleva hoy la app en el móvil: solo se enseña si no es el de siempre, y sirve para volver a él.
+  const [icono, setIcono] = useState("");
+  const [volver, setVolver] = useState(false);
+  useEffect(() => { let vivo = true; iconoActual().then(i => { if (vivo) setIcono(i || ""); }); return () => { vivo = false; }; }, []);
   const inicial = useMemo(() => Math.max(0, GALERIA.findIndex(lleva)), []);
   const [i, setI] = useState(inicial);
   const [toque, setToque] = useState(0);
@@ -287,7 +297,10 @@ function Galeria({ nombre, color, equipados, nivel, m, onPoner, onCerrar }) {
         paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "calc(16px + env(safe-area-inset-bottom, 0px))" }}>
         <div style={{ display: "flex", alignItems: "center", padding: "10px 12px 8px" }}>
           <button aria-label={tx("Volver")} onClick={onCerrar} style={{ ...redondo(40), fontSize: 24, lineHeight: 1 }}>‹</button>
-          <div style={{ flex: 1, textAlign: "center", fontWeight: 900, fontSize: 18, paddingRight: 40 }}>{tx("Conjuntos")}</div>
+          <div style={{ flex: 1, textAlign: "center", fontWeight: 900, fontSize: 18, paddingRight: icono ? 0 : 40 }}>{tx("Conjuntos")}</div>
+        {icono && <button aria-label={tx("Icono de la app")} onClick={() => setVolver(true)} style={{ width: 40, height: 40, padding: 0, border: "none", borderRadius: 10, background: "none", cursor: "pointer", lineHeight: 0 }}>
+          <img src={dibujoIcono(icono)} alt="" width="40" height="40" style={{ borderRadius: 10 }}/></button>}
+        {volver && <IconoBo icono="" actual={icono} nombre={nombre} onCerrar={(hecho) => { setVolver(false); if (hecho) setIcono(""); }}/>}
         </div>
         <div ref={chips} className="tira" style={{ gap: 7, padding: "2px 12px 8px", flexShrink: 0, position: "relative" }}>
           {TEMAS.map(x => { const on = x.id === c.tema; return (

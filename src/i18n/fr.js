@@ -3563,4 +3563,12 @@ export default {
 "GBH reminders": "Rappels GBH",
 "Meals, supplements, weigh-in and streak": "Repas, compléments, pesée et série",
 "Create my account": "Créer mon compte",
+"Show {n} like this on the app icon too?": "Mettre aussi {n} comme ça sur l'icône de l'appli ?",
+"Go back to the usual app icon?": "Revenir à l'icône habituelle ?",
+"The icon will change as soon as you leave the app.": "L'icône changera dès que tu quitteras l'appli.",
+"On some phones the shortcut disappears from the home screen. If that happens, add it again from your app list.": "Sur certains téléphones, le raccourci disparaît de l'écran d'accueil. Si ça t'arrive, remets-le depuis la liste des applications.",
+"All done!": "C'est fait !",
+"It couldn't be changed. Your icon is still the same.": "Le changement n'a pas fonctionné. Ton icône est toujours la même.",
+"App icon": "Icône de l'appli",
+"Yes, change the icon": "Oui, changer l'icône",
 };

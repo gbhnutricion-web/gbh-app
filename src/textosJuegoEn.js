@@ -197,6 +197,16 @@ export const TEXTOS = {
   "*se desmaya de la emoción* ...estoy bien, estoy bien.": "*faints with emotion* ...I'm fine, I'm fine.",
   "¡Que conste en acta, ante todo el rebaño! 📜": "Let it be recorded, before the whole flock! 📜",
   "¡BEEE! Perdón, me he emocionado. *reverencia*": "BAAA! Sorry, I got carried away. *bows*",
+  // El icono de la app con el conjunto de Bo (src/IconoBo.jsx)
+  "¿Ponemos a {n} así también en el icono de la app?": "Show {n} like this on the app icon too?",
+  "¿Volvemos al icono de siempre?": "Go back to the usual app icon?",
+  "El icono cambiará en cuanto salgas de la app.": "The icon will change as soon as you leave the app.",
+  "En algunos móviles el acceso directo se quita de la pantalla de inicio. Si te pasa, vuelve a ponerlo desde la lista de aplicaciones.": "On some phones the shortcut disappears from the home screen. If that happens, add it again from your app list.",
+  "Sí, cámbialo": "Yes, change the icon",
+  "¡Hecho!": "All done!",
+  "No se ha podido cambiar. Tu icono sigue como estaba.": "It couldn't be changed. Your icon is still the same.",
+  "Icono de la app": "App icon",
+  "Ahora no": "Not now",
 };
 
 export function enIngles() {
