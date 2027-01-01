@@ -3,6 +3,7 @@ import { COMISIONES, MIN_PLAZAS, PRECIO_PLAZA, dinero, guardarPendiente, normali
 import { monedaLocal, precioEstandar } from "./precioEstandar.js";
 import { LEMA_EN, marca } from "./marca.js";
 import { cadena, encima, enMx, idiomaApp } from "./i18n/capa.js";
+import { ponerNombre } from "./i18n/nombreApp.js";
 import { SelectorIdioma } from "./Desplegable.jsx";
 import { CalculadoraPlazas } from "./Plazas.jsx";
 import { EJEMPLO, EjemploGimnasio, EstiloMuestra, NoIncluye, VeNoVe, enMuestra, idi, precioMuestra } from "./MuestraGimnasio.jsx";
@@ -90,7 +91,7 @@ function useIdioma() {
     try { const v = JSON.parse(localStorage.getItem(LANG) || "null"); if (v === "es" || v === "en") return v; } catch { /* sin guardar */ }
     try { return /^en\b/i.test(navigator.language || "") ? "en" : "es"; } catch { return "es"; }
   });
-  useEffect(() => { try { localStorage.setItem(LANG, JSON.stringify(lang)); document.documentElement.lang = encima() || (enMx() ? "es-MX" : lang); } catch { /* privado */ } }, [lang]);
+  useEffect(() => { try { localStorage.setItem(LANG, JSON.stringify(lang)); document.documentElement.lang = encima() || (enMx() ? "es-MX" : lang); ponerNombre(idiomaApp()); } catch { /* privado */ } }, [lang]);
   return [lang === "en", setLang];
 }
 const BotonIdioma = ({ en, setLang }) => <span className="idiomas"><SelectorIdioma en={en} setLang={setLang} /></span>;
@@ -170,7 +171,7 @@ export default function Gimnasios({ verificar, guardar }) {
     <div className="gy">
       <style>{CSS}</style><EstiloMuestra />
       <header><div className="w">
-        <div className="marca"><img src="/icons/icon-96x96.png?v=20260824" alt="" width="48" height="48" /><span>{marca(en)}{en && <small className="lema">{LEMA_EN}</small>}</span><BotonIdioma en={en} setLang={setLang} /></div>
+        <div className="marca"><img src="/icons/icon-96x96.png?v=20270101" alt="" width="48" height="48" /><span>{marca(en)}{en && <small className="lema">{LEMA_EN}</small>}</span><BotonIdioma en={en} setLang={setLang} /></div>
         <h1>{t("Nutrición para tus socios, sin trabajo para ti", "Nutrition for your members, no work for you")}</h1>
         <p>{plaza ? t(`Compra plazas a ${dinero(plaza, moneda)} y véndelas al precio que quieras. Tus socios te pagan a ti, cada mes.`, `Buy places at ${dinero(plaza, moneda)} and sell them at your own price. Your members pay you, every month.`)
           : t("Compra plazas y véndelas al precio que quieras. Tus socios te pagan a ti, cada mes.", "Buy places and sell them at your own price. Your members pay you, every month.")}</p>
@@ -266,7 +267,7 @@ export function SocioGimnasio({ codigo, verificar, guardar }) {
     <div className="gy">
       <style>{CSS}</style><EstiloMuestra />
       <header><div className="w">
-        <div className="marca"><img src="/icons/icon-96x96.png?v=20260824" alt="" width="48" height="48" /><span>{marca(en)}{en && <small className="lema">{LEMA_EN}</small>}</span><BotonIdioma en={en} setLang={setLang} /></div>
+        <div className="marca"><img src="/icons/icon-96x96.png?v=20270101" alt="" width="48" height="48" /><span>{marca(en)}{en && <small className="lema">{LEMA_EN}</small>}</span><BotonIdioma en={en} setLang={setLang} /></div>
         <h1>{ok ? t(`${r.gimnasio} te invita a comer mejor`, `${r.gimnasio} invites you to eat better`) : t("Tu programación semanal de comidas", "Your weekly meal plan")}</h1>
         <p>{t("Tu plan de comidas de la semana, con tus calorías, en el móvil.", "Your meal plan for the week, with your calories, on your phone.")}</p>
         {ok && <a className="baja" href="#apuntarse">{t("Ver cómo apuntarme ↓", "See how to join ↓")}</a>}
@@ -364,7 +365,7 @@ export function PlazaGimnasio({ codigo, ver, pagar, confirmar, guardar }) {
     <div className="gy">
       <style>{CSS}</style><EstiloMuestra />
       <header><div className="w">
-        <div className="marca"><img src="/icons/icon-96x96.png?v=20260824" alt="" width="48" height="48" /><span>{marca(en)}{en && <small className="lema">{LEMA_EN}</small>}</span><BotonIdioma en={en} setLang={setLang} /></div>
+        <div className="marca"><img src="/icons/icon-96x96.png?v=20270101" alt="" width="48" height="48" /><span>{marca(en)}{en && <small className="lema">{LEMA_EN}</small>}</span><BotonIdioma en={en} setLang={setLang} /></div>
         <h1>{hecho ? t("Pago hecho. Crea tu cuenta", "You’ve paid. Create your account") : gim ? t(`Tu plan de comidas con ${gim}`, `Your meal plan with ${gim}`) : t("Tu programación semanal de comidas", "Your weekly meal plan")}</h1>
         <p>{t("Tu plan de comidas de la semana, con tus calorías, en el móvil.", "Your meal plan for the week, with your calories, on your phone.")}</p>
         {venta && <a className="baja" href="#apuntarse">{t("Ver cómo apuntarme ↓", "See how to join ↓")}</a>}
