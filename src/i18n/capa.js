@@ -40,13 +40,13 @@ try {
       else if (/^es-mx/i.test(navigator.language || "")) { poner(CLAVE, "mx"); poner("gbh:lang", "es"); }
   }
   // Primera vez en este aparato: la app se abre en el idioma del teléfono (31-dic-2026). Quien ya tenía cuenta o sesión
-  // aquí se queda como estaba. Sueco, finés e italiano se eligen a mano mientras sus recetas estén a medias.
+  // aquí se queda como estaba. Desde el 1-ene-2027, también en sueco, finés e italiano.
   else if (leer("gbh:lang") === null && !Object.keys(localStorage).some((k) => /^(gbh:(sesion|lastEmail|p:|em:)|sb-.*-auth-token)/.test(k))) {
     const l = String((navigator.languages && navigator.languages[0]) || navigator.language || "es").toLowerCase();
     const n = l.slice(0, 2);
     if (l === "es-mx") { poner(CLAVE, "mx"); poner("gbh:lang", "es"); }
     else if (["es", "ca", "eu", "gl"].includes(n)) poner("gbh:lang", "es");
-    else { poner(CLAVE, ["de", "fr", "pt"].includes(n) ? n : null); poner("gbh:lang", "en"); }
+    else { poner(CLAVE, IDIOMAS[n] ? n : null); poner("gbh:lang", "en"); }
   }
 } catch { /* sin ventana */ }
 
