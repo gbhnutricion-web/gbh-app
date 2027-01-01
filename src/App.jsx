@@ -5945,23 +5945,6 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
               </div>
             )}
           </div>
-          {/* Fila «Fuentes científicas» (Apple 1.4.1, 7-nov-2026): de dónde sale cada recomendación,
-              con enlace a la fuente. En todas las plataformas.
-              La última del perfil (Alejandro, 1-ene-2027): es secundaria y en Inicio sobraba. */}
-          <button onClick={()=>abrirFuentes()}
-            style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,width:"100%",
-              padding:"12px 0",marginTop:10,background:"none",border:"none",borderTop:"1px solid rgba(255,255,255,0.07)",
-              cursor:"pointer",textAlign:"left"}}>
-            <div style={{minWidth:0}}>
-              <div style={{fontSize:14,fontWeight:800,color:T.wh,fontFamily:"'DM Sans',sans-serif"}}>
-                📚 {lang==="en"?"Scientific sources":"Fuentes científicas"}
-              </div>
-              <div style={{fontSize:10.5,color:T.t3,fontFamily:"'DM Sans',sans-serif",marginTop:2}}>
-                {lang==="en"?"Where each recommendation in the app comes from":"De dónde sale cada recomendación de la app"}
-              </div>
-            </div>
-            <span style={{color:T.t2,fontSize:18,flexShrink:0}}>›</span>
-          </button>
         </div>
       </div>
     </div>
@@ -13379,6 +13362,8 @@ function TuTab({profile,lang,sfx,T,lv,xp,streak,badges,userPhoto,onPerfil,avisos
         <span style={{display:"flex",gap:6}}><SelectorIdioma setLang={switchLang} alTocar={()=>sfx&&sfx("tap")}/></span>
       </div>
       {fila("🔐",EN?'PIN and account':'PIN y cuenta',EN?'Change PIN, edit your data, delete account':'Cambiar el PIN, editar tus datos, borrar la cuenta',onPerfil)}
+      {/* Lo último de la pestaña (Alejandro, 1-ene-2027): en Inicio sobraba; Apple 1.4.1 pide que siga a mano */}
+      {fila("📚",EN?'Scientific sources':'Fuentes científicas',EN?'Where each recommendation in the app comes from':'De dónde sale cada recomendación de la app',()=>abrirFuentes())}
     </div>
   );
 }
