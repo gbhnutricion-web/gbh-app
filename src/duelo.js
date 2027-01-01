@@ -1,6 +1,7 @@
 // Duelo de Ovejas en tiempo real (27-dic-2026): elegir héroe → emparejar → campo → resultado.
 // Las reglas están en dueloLogica.js y los dibujos en dueloSuelos.js; aquí solo se pinta y se toca.
 import { crearBo } from "./boBola.js";
+import { urlIcono } from "./iconos3d.js";
 import { urlBo, lienzo } from "./boImagen.js";
 import { ANCHO, VIDA, HEROES, PIE, PODERES, R, GOMA, COPIA, BURBUJA, RAYO, CONO, DULCE, HIELO, NIEVE, RACHA, sumaRacha, creaPartida, heroe, paso, topeY } from "./dueloLogica.js";
 import { urlBola, urlBrote, urlChicle, urlHielo, urlNieve, urlMagma, urlCampo } from "./dueloSuelos.js";
@@ -9,6 +10,22 @@ import { urlTitulo, urlVs } from "./dueloTitulos.js";
 // El rayo que parte la pantalla del VS: de arriba a la izquierda a abajo a la derecha, en % de la pantalla.
 const TAJO = [[0, 34], [30, 40.5], [24, 45], [54, 48], [46, 53], [78, 57.5], [71, 61], [100, 67]];
 const pc = (l) => l.map(([x, y]) => `${x}% ${y}%`).join(",");
+// Los emojis de un texto, dibujados (el duelo no pasa por React, así que lo hace aquí).
+const EMOJI = /\p{Extended_Pictographic}\ufe0f?/gu;
+const ponTexto = (el, txt) => {
+  if (el.dataset.txt === txt) return;
+  el.dataset.txt = txt; el.textContent = "";
+  let i = 0;
+  for (const m of txt.matchAll(EMOJI)) {
+    const src = urlIcono(m[0]); if (!src) continue;
+    el.append(txt.slice(i, m.index)); i = m.index + m[0].length;
+    const im = new Image(); im.src = src; im.alt = ""; im.style.cssText = "width:1.25em;height:1.25em;vertical-align:-.25em;display:inline-block;margin:0";
+    el.append(im);
+  }
+  el.append(txt.slice(i));
+};
+const iconos = {};
+const imgIcono = (e) => { if (!iconos[e]) { iconos[e] = new Image(); iconos[e].src = urlIcono(e); } return iconos[e]; };
 const CSS = `
 .dl{position:relative;width:100%;height:100%;overflow:hidden;background:#0F4A2A;color:#0d2818;font-family:inherit;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .dl *{box-sizing:border-box}.dl canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
@@ -37,7 +54,7 @@ const CSS = `
 @keyframes dl-wi{from{transform:translate(-50%,-50%) scale(4) rotate(-20deg);opacity:0}}@keyframes dl-wo{to{transform:translate(-50%,-50%) scale(1.07)}}
 .dl-h{position:absolute;right:10px;bottom:8px;width:74px;height:74px;border-radius:50%;overflow:hidden;background:var(--o);box-shadow:0 0 0 3px #fff,0 4px 0 3px rgba(0,0,0,.25);pointer-events:none;font-size:46px;line-height:74px;text-align:center}
 .dl-h img{position:absolute;inset:0;width:100%;height:100%}.dl-h .va{filter:blur(2.5px) grayscale(.55) brightness(.6);transform:scale(1.08)}.dl-h .ll{clip-path:inset(100% 0 0 0)}
-.dl-h.hel:after{content:"❄️";position:absolute;inset:0;background:rgba(143,214,250,.8)}
+.dl-h.hel:after{content:"";position:absolute;inset:0;background:url("${urlIcono("❄️")}") center/58% no-repeat rgba(143,214,250,.8)}
 .dl-h.ok{animation:dl-ok .45s}@keyframes dl-ok{40%{transform:scale(1.14)}}
 .dl-f{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;background:rgba(10,30,18,.55);animation:dl-in .25s}
 .dl-f>div{background:#fafdf6;border-radius:26px 26px 0 0;padding:16px 0 4px;display:flex;flex-direction:column;animation:dl-up .35s cubic-bezier(.2,1.3,.5,1)}
@@ -89,7 +106,7 @@ export function montaDuelo(raiz, op = {}) {
   const coma = (s) => op.coma ? s.replace(/(\d)\.(\d)/g, "$1,$2") : s;
   const jugar = (txt) => `<button class="dl-b" data-juega>${t(txt)}<small></small></button>`;
   const FIN = () => `${jugar("Otro duelo")}<button class="dl-b s">${t("Cambiar de héroe")}</button>`;
-  const refresca = () => { const q = op.estado ? op.estado() : { texto: "", puede: true }; caja.querySelectorAll("[data-juega]").forEach(b => { b.disabled = !q.puede; b.lastElementChild.textContent = q.texto || ""; }); };
+  const refresca = () => { const q = op.estado ? op.estado() : { texto: "", puede: true }; caja.querySelectorAll("[data-juega]").forEach(b => { b.disabled = !q.puede; ponTexto(b.lastElementChild, q.texto || ""); }); };
   let ultimo = null, vivo = true, limpia = () => {}, mio = heroe(op.heroe || HEROES[Math.floor(Math.random() * 6)].id).id;
   const pantalla = (n) => { if (cierra) cierra(); limpia(); limpia = () => {}; caja.replaceChildren(n); return n; };
 
@@ -266,7 +283,7 @@ export function montaDuelo(raiz, op = {}) {
         g.addColorStop(0, "rgba(255,255,255,.12)"); g.addColorStop(.7, "rgba(170,225,255,.16)"); g.addColorStop(.88, "rgba(255,170,225,.42)"); g.addColorStop(1, "rgba(120,235,255,.75)");
         ctx.save(); ctx.globalAlpha = f; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(j.x, y, r, 0, 7); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#fff"; ctx.stroke();
         ctx.lineWidth = 5; ctx.lineCap = "round"; ctx.beginPath(); ctx.arc(j.x, y, r * .8, 3.6, 4.5); ctx.stroke(); ctx.restore(); }
-      if (j.aturdido > 0) for (let i = 0; i < 4; i++) { const a = (quieto ? 0 : p.t * 5) + i * 1.571; ctx.globalAlpha = Math.sin(a) < 0 ? .7 : 1; letra(i % 2 ? "★" : "🍬", j.x + Math.cos(a) * L * .4, j.y - L * .46 + Math.sin(a) * L * .1, i % 2 ? 22 : 18, "#FFC928", i % 2 ? "#7A2A00" : null); ctx.globalAlpha = 1; }
+      if (j.aturdido > 0) for (let i = 0; i < 4; i++) { const a = (quieto ? 0 : p.t * 5) + i * 1.571; ctx.globalAlpha = Math.sin(a) < 0 ? .7 : 1; { const im = imgIcono(i % 2 ? "⭐" : "🍬"), d = i % 2 ? 24 : 21; if (im.complete && im.naturalWidth) ctx.drawImage(im, j.x + Math.cos(a) * L * .4 - d / 2, j.y - L * .46 + Math.sin(a) * L * .1 - d / 2, d, d); } ctx.globalAlpha = 1; }
       if (j.helado > 0) { const s = quieto || j.helado > .5 ? 0 : Math.sin(p.t * 60) * 2, c = Math.min(1, (HIELO.dura - j.helado) / .12 + .4); pon(dib.hielo, j.x - L * .6 * c + s, j.y + L * .55 - L * 1.24 * c, L * 1.2 * c, L * 1.24 * c); }
       if (j.copia) { pildora(j.x - 25, j.y - L * .6, 50, 9, "#0a2e1a"); pildora(j.x - 23, j.y - L * .6 + 2, Math.max(5, 46 * j.vida / COPIA.vida), 5, "#B98AE8"); }
     };

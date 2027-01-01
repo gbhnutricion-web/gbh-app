@@ -82,7 +82,7 @@ import { TarjetaPermisoAvisos, FilaRecordatorios, PanelRecordatorios } from "./P
 import { usePasosMovil } from "./usePasosMovil";                            // pasos del móvil, solos y en vivo (30-sep-2026)
 import { FilaPasosMovil } from "./PasosMovil";
 import { DistribucionKcal, AlimentosDescartados, leerDescartes, escribirDescartes, BannerSemanaNueva,
-         CabeceraPlan, PillTotal, PatronCocina, Recordatorios, BotonesGuardar, FUENTE_PIXEL } from "./PlanArcade";
+         CabeceraPlan, PillTotal, PatronCocina, Recordatorios, BotonesGuardar, LETRA_BO } from "./PlanArcade";
 import { hechos, elegirConsejo, unirVistos } from "./consejosBo";                 // consejos de la oveja: uno al día, una vez cada uno (24-dic-2026)
 import { ConsejoBo } from "./ConsejoBo.jsx";
 import { leerObjetivo } from "./AvisoPeso.jsx";
@@ -14498,7 +14498,7 @@ export function PlanConfig({profile,lang,config,setConfig,sfx,showT,onClose,onGe
      sub:lang==='en'?'Mon-Tue / Wed-Thu / Fri-Sat / Sun':'LM · XJ · VS · D (2 días seguidos)'},
   ];
   const [dieta,setDieta]=React.useState(config?.tipo_dieta&&DIETAS.some(d=>d.v===config.tipo_dieta)?config.tipo_dieta:'Simple');
-  // Selector de programación estilo «SELECT PLAYER» (SelectorPrograma.jsx):
+  // Selector de programación con Bo en 3D (SelectorPrograma.jsx):
   // se abre desde el botón-ficha y devuelve aquí con la elección hecha.
   const [selectorAbierto,setSelectorAbierto]=React.useState(false);
   // Alimentos que no quiere / alergias: viven en patient_config.notas como las
@@ -14633,7 +14633,7 @@ export function PlanConfig({profile,lang,config,setConfig,sfx,showT,onClose,onGe
             que abre a Bo de policía junto a un semáforo; verde = baja-media, ámbar = todas,
             rojo = media-alta (los colores del semáforo del PDF). ── */}
       <div style={{padding:'12px 16px'}}>
-        <div style={{fontFamily:FUENTE_PIXEL,fontSize:8,color:T.au1,textTransform:'uppercase',letterSpacing:'0.04em',textShadow:'1px 1px 0 #000',lineHeight:1.6,marginBottom:4}}>
+        <div style={{fontFamily:LETRA_BO,fontWeight:900,fontSize:16,color:T.au1,lineHeight:1.3,marginBottom:4}}>
           {lang==='en'?`${nSec(2,3)} · Calorie density`:`${nSec(2,3)} · Densidad calórica`}
         </div>
         <div style={{fontSize:11,color:T.t3,fontFamily:"'DM Sans',sans-serif",marginBottom:10,lineHeight:1.4}}>
@@ -14653,12 +14653,12 @@ export function PlanConfig({profile,lang,config,setConfig,sfx,showT,onClose,onGe
             muevan solos al hacer scroll) ── */}
       <div style={{padding:'12px 16px'}}>
         <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:10}}>
-          <div style={{fontFamily:FUENTE_PIXEL,fontSize:8,color:T.au1,textTransform:'uppercase',letterSpacing:'0.04em',textShadow:'1px 1px 0 #000',lineHeight:1.6}}>
+          <div style={{fontFamily:LETRA_BO,fontWeight:900,fontSize:16,color:T.au1,lineHeight:1.3}}>
             {lang==='en'?`${nSec(3,4)} · Calorie split`:`${nSec(3,4)} · Distribución de calorías`}
           </div>
           <PillTotal lang={lang} total={total} />
         </div>
-        {/* Tabla con la estética del selector arcade (PlanArcade.jsx); la lógica sigue aquí. */}
+        {/* Tabla con volumen, a juego con Bo en 3D (PlanArcade.jsx); la lógica sigue aquí. */}
         <DistribucionKcal lang={lang} T={T} TOMAS={TOMAS} dist={dist} ajustarToma={ajustarToma}
           kcalBase={profile?.target_kcal>0?profile.target_kcal:0}
           onReset={()=>setDist({dist_desayuno:20,dist_almuerzo:10,dist_comida:30,dist_merienda:10,dist_cena:30})} />
@@ -14666,7 +14666,7 @@ export function PlanConfig({profile,lang,config,setConfig,sfx,showT,onClose,onGe
 
       {/* ── Patrón de repetición — ¿cuántos menús distintos a la semana? ── */}
       <div style={{padding:'12px 16px'}}>
-        <div style={{fontFamily:FUENTE_PIXEL,fontSize:8,color:T.au1,textTransform:'uppercase',letterSpacing:'0.04em',textShadow:'1px 1px 0 #000',lineHeight:1.6,marginBottom:4}}>
+        <div style={{fontFamily:LETRA_BO,fontWeight:900,fontSize:16,color:T.au1,lineHeight:1.3,marginBottom:4}}>
           {lang==='en'?`${nSec(4,5)} · How often do you cook?`:`${nSec(4,5)} · ¿Cuántas veces cocinas a la semana?`}
         </div>
         <div style={{fontSize:11,color:T.t3,fontFamily:"'DM Sans',sans-serif",marginBottom:10,lineHeight:1.4}}>
@@ -14681,7 +14681,7 @@ export function PlanConfig({profile,lang,config,setConfig,sfx,showT,onClose,onGe
   const secAlimentos=(<>
       {/* ── Alimentos que no quiere / alergias (PlanArcade.jsx) ── */}
       <div style={{padding:'12px 16px'}}>
-        <div style={{fontFamily:FUENTE_PIXEL,fontSize:8,color:T.au1,textTransform:'uppercase',letterSpacing:'0.04em',textShadow:'1px 1px 0 #000',lineHeight:1.6,marginBottom:4}}>
+        <div style={{fontFamily:LETRA_BO,fontWeight:900,fontSize:16,color:T.au1,lineHeight:1.3,marginBottom:4}}>
           {lang==='en'?`${nSec(5,2)} · Foods you don't want`:`${nSec(5,2)} · Alimentos que no quieres`}
         </div>
         <div style={{fontSize:11,color:T.t3,fontFamily:"'DM Sans',sans-serif",marginBottom:10,lineHeight:1.4}}>
@@ -14696,7 +14696,7 @@ export function PlanConfig({profile,lang,config,setConfig,sfx,showT,onClose,onGe
   const secRecordatorios=(<>
       {/* ── Recordatorios de suplementación/medicación (opcional, máx. 3) ── */}
       <div style={{padding:'12px 16px'}}>
-        <div style={{fontFamily:FUENTE_PIXEL,fontSize:8,color:T.au1,textTransform:'uppercase',letterSpacing:'0.04em',textShadow:'1px 1px 0 #000',lineHeight:1.6,marginBottom:4}}>
+        <div style={{fontFamily:LETRA_BO,fontWeight:900,fontSize:16,color:T.au1,lineHeight:1.3,marginBottom:4}}>
           {lang==='en'?'6 · Supplement/medication reminders':'6 · Recordatorios de suplementación/medicación'}
         </div>
         <div style={{fontSize:11,color:T.t3,fontFamily:"'DM Sans',sans-serif",marginBottom:10,lineHeight:1.4}}>
@@ -14715,10 +14715,10 @@ export function PlanConfig({profile,lang,config,setConfig,sfx,showT,onClose,onGe
 
       {/* ── Tipo de alimentación ── */}
       <div style={{padding:'12px 16px'}}>
-        <div style={{fontFamily:FUENTE_PIXEL,fontSize:8,color:T.au1,textTransform:'uppercase',letterSpacing:'0.04em',textShadow:'1px 1px 0 #000',lineHeight:1.6,marginBottom:10}}>
+        <div style={{fontFamily:LETRA_BO,fontWeight:900,fontSize:16,color:T.au1,lineHeight:1.3,marginBottom:10}}>
           {lang==='en'?'1 · Diet type':'1 · Tipo de alimentación'}
         </div>
-        {/* Botón-ficha que abre el selector arcade (SelectorPrograma.jsx). Sustituye a la
+        {/* Botón-ficha que abre el selector de Bo en 3D (SelectorPrograma.jsx). Sustituye a la
             rejilla de botones de 06b por orden de Alejandro (6-sep-2026): las fichas se
             deslizan, llevan la oveja del paciente con un objeto por dieta y «¡Elijo esta!»
             devuelve aquí con la elección hecha (se puede volver a abrir y cambiar). */}
