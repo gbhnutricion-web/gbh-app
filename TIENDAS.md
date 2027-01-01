@@ -1,5 +1,7 @@
 # Publicar GBH en Google Play y App Store
 
+> **Antes de enviar cualquier versión se pasa el control fijo:** `07*/CONTROL_DE_VERSION.md` del Cerebro GBH. Con un solo FALLO no se envía.
+
 Cómo se construyen y se suben las dos apps. **Nada de esto se dispara solo.**
 
 ## La idea en una frase

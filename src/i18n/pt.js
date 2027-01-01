@@ -2432,7 +2432,7 @@ export default {
 "Saved": "Guardada",
 "Discarded": "Descartada",
 "Dislike": "Não gosto",
-"Free": "Livre",
+"Free": "Grátis",
 "Logged: {0}.": "Registado: {0}.",
 "Saturday": "Sábado",
 "Sunday": "Domingo",
