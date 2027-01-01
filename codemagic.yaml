@@ -56,7 +56,7 @@ workflows:
       - name: Parches nativos (API 36 + versionCode)
         script: BUILD_NUMBER=$PROJECT_BUILD_NUMBER npm run native:prep
       - name: Iconos y pantalla de carga
-        script: npx capacitor-assets generate --android --iconBackgroundColor '#081208' --splashBackgroundColor '#081208'
+        script: npx capacitor-assets generate --android --iconBackgroundColor '#197742' --splashBackgroundColor '#081208'
       - name: Sincronizar web -> nativo
         script: npx cap sync android
       - name: Comprobar el nombre de la app en los siete idiomas de fuera
@@ -178,7 +178,7 @@ workflows:
       - name: Parches nativos (Info.plist + build number)
         script: BUILD_NUMBER=$PROJECT_BUILD_NUMBER npm run native:prep
       - name: Iconos y pantalla de carga
-        script: npx capacitor-assets generate --ios --iconBackgroundColor '#081208' --splashBackgroundColor '#081208'
+        script: npx capacitor-assets generate --ios --iconBackgroundColor '#197742' --splashBackgroundColor '#081208'
       - name: Sincronizar web -> nativo (Capacitor 8 usa SPM, sin pods ni workspace)
         script: npx cap sync ios
       - name: Comprobar los permisos de cámara y fotos en el Info.plist
