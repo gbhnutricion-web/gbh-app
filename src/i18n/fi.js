@@ -2053,7 +2053,7 @@ export default {
 "Man": "Mies",
 "Woman": "Nainen",
 "Capes & wings": "Viitat ja siivet",
-"Back": "Selkä",
+"Back": "Takaisin",
 "Use another email": "Käytä toista sähköpostia",
 "Keep \"Bo\"": "Pidä nimi ”Bo”",
 "Continue →": "Jatka →",

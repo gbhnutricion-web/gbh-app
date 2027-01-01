@@ -2064,7 +2064,7 @@ export default {
 "Man": "Homem",
 "Woman": "Mulher",
 "Capes & wings": "Capas e asas",
-"Back": "Costas",
+"Back": "Voltar",
 "Use another email": "Usar outro email",
 "Keep \"Bo\"": "Ficar com «Bo»",
 "Continue →": "Continuar →",
