@@ -2485,6 +2485,8 @@ export default {
 "When do I weigh myself?": "Milloin punnitsen itseni?",
 "8+ workouts/wk": "8+ treeniä/vko",
 "1 workout/wk": "1 treeni/vko",
+"# workouts/wk": "# treeniä/vko",
+"#-# workouts/wk": "#-# treeniä/vko",
 "Hello again!": "Hei taas!",
 "See breaks": "Katso tauot",
 "Work them out": "Laske ne",

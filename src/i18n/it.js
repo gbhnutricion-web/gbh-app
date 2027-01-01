@@ -2485,6 +2485,8 @@ export default {
 "When do I weigh myself?": "Quando mi peso?",
 "8+ workouts/wk": "8+ allenamenti/sett.",
 "1 workout/wk": "1 allenamento/sett.",
+"# workouts/wk": "# allenamenti/sett.",
+"#-# workouts/wk": "#-# allenamenti/sett.",
 "Hello again!": "Ciao di nuovo!",
 "See breaks": "Vedi le pause",
 "Work them out": "Calcolale",

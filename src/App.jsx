@@ -2609,6 +2609,23 @@ function AvatarRankBo({ color, equipados, nivel = 1, isMe = false, size = 38 }) 
 // Sustituye a BienvenidaBo: la adopción de Bo vive ahora en el paso 7 del alta
 // conversacional, y el modal suelto desaparece del arranque (criterio 10).
 //
+// Bocadillo de cómic de Bo: lo usan el alta (cola hacia abajo) y la guía (cola hacia la derecha).
+function BocadilloBo({cola='abajo',style,children}){
+  const pico=cola==='abajo'?{bottom:-8,left:'50%',marginLeft:-9}:{right:-7,bottom:26};
+  return(
+    <div style={{position:'relative',background:'#FAFDF6',color:'#0D2818',borderRadius:22,boxSizing:'border-box',
+      boxShadow:'0 10px 30px rgba(0,0,0,0.38)',fontFamily:"'DM Sans',sans-serif",
+      transformOrigin:cola==='abajo'?'50% 100%':'100% 80%',animation:'scaleIn 0.28s cubic-bezier(0.34,1.56,0.64,1)',...style}}>
+      <span aria-hidden="true" style={{position:'absolute',width:18,height:18,background:'#FAFDF6',borderRadius:4,transform:'rotate(45deg)',...pico}}/>
+      <div style={{position:'relative'}}>{children}</div>
+    </div>
+  );
+}
+// Lo que hace Bo mientras pregunta cada cosa del alta.
+// Lo que ocupa de verdad el dibujo dentro de su caja: con esto Bo llena el hueco libre y el pico del bocadillo le toca la lana.
+// Bo mide lo mismo en todos los pasos. Si no cabe entero no se encoge: el bocadillo le tapa la lana de arriba (sin llegar a los ojos) y los pies quedan detrás del panel.
+const BO_AIRE=0.14, BO_ALTO=0.87, BO_ANCHO=1.03, BO_ROCE=2, BO_MIN=0.37, BO_PIES=0.55;
+const GESTO_ALTA={nombre:'saluda',email:'guino',ti:'piensa',medidas:'bascula',entrenos:'pesas',objetivo:'flexiona',plazo:'corre',codigo:'lee',bo:'corazon',cierre:'aplaude'};
 // FASE A · AltaBo — alta conversacional estilo tutorial de videojuego: Bo habla
 // en bocadillos, el usuario responde con inputs inline. Mismos campos que el
 // formulario antiguo — ninguno nuevo (incluida la política de privacidad).
@@ -2626,13 +2643,12 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
   // 24-dic-2026: dos preguntas más (edad y entrenos) y una pantalla menos. Con ellas la cuenta nace
   // con sus calorías puestas y el tour no manda a nadie a rellenar otra vez lo que acaba de contestar.
   const [paso,setPaso]=React.useState(0);
-  const [msgs,setMsgs]=React.useState([]);   // {de:'bo'|'yo', tx}
+  const [dicho,setDicho]=React.useState(null);   // lo último que ha contestado, para que lo vea confirmado
   const [dato,setDato]=React.useState({nombre:'',email:(emailInicial||''),altura:170,peso:'',sexo:null,edad:null,ent:null,objetivo:'',plazo:'',codigo:'',bo:'',privacidad:false});
   const [inputVal,setInputVal]=React.useState(emailInicial||'');
   const [err,setErr]=React.useState('');
   const [ocupado,setOcupado]=React.useState(false);
   const [cuentaExiste,setCuentaExiste]=React.useState(null); // {nombre,email}
-  const finRef=React.useRef(null);
   // Las calorías con lo ya contestado: se enseñan antes de crear la cuenta. null si falta algo.
   const kcalDe=(d)=>calcularObjetivo({sex:d.sexo,height:String(d.altura),age:d.edad,ent:d.ent,goal:d.objetivo,currentW:parseFloat(d.peso),plazo:d.plazo},lang)?.res.target||null;
   const boDe=(p,d)=>{
@@ -2671,15 +2687,45 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
       default: return '';
     }
   };
-  // Primer bocadillo al montar
-  React.useEffect(()=>{ setMsgs([{de:'bo',tx:boDe('nombre',dato)}]); // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[]);
   // El panel de respuesta va fijo abajo y mide distinto en cada paso: sin descontarlo, la pregunta nueva
   // quedaba tapada justo detrás de los botones (visto a 375 px el 24-dic-2026).
   const pieRef=React.useRef(null);
   const [altoPie,setAltoPie]=React.useState(0);
-  React.useLayoutEffect(()=>{ setAltoPie(pieRef.current?pieRef.current.offsetHeight:0); },[paso,cuentaExiste,dato,lang]);
-  React.useEffect(()=>{ try{ finRef.current&&finRef.current.scrollIntoView({behavior:'smooth',block:'end'}); }catch{} },[msgs,paso,err,cuentaExiste,altoPie]);
+  React.useLayoutEffect(()=>{ setAltoPie(pieRef.current?pieRef.current.offsetHeight:0); },[paso,cuentaExiste,dato,lang,err]);
+  // Con el teclado abierto, el trozo que se ve es más pequeño y en iPhone además se desplaza: la escena se
+  // ajusta a lo visible para que la pregunta nunca quede fuera, y Bo ocupa el hueco que sobra.
+  const huecoRef=React.useRef(null);
+  const bocaRef=React.useRef(null);
+  const [ladoBo,setLadoBo]=React.useState({lado:200,sobra:0,pies:0,letra:17});
+  const medirBo=React.useRef(()=>{}), medidaBo=React.useRef('');
+  const [vista,setVista]=React.useState({arriba:0,abajo:0});
+  React.useEffect(()=>{
+    const v=window.visualViewport; if(!v) return;
+    const medir=()=>{
+      const arriba=Math.max(0,Math.round(v.offsetTop)), abajo=Math.max(0,Math.round(window.innerHeight-v.height-v.offsetTop));
+      setVista(a=>a.arriba===arriba&&a.abajo===abajo?a:{arriba,abajo});
+    };
+    medir(); v.addEventListener('resize',medir); v.addEventListener('scroll',medir);
+    return ()=>{ v.removeEventListener('resize',medir); v.removeEventListener('scroll',medir); };
+  },[]);
+  React.useEffect(()=>{
+    const h=huecoRef.current, b=bocaRef.current; if(!h||!b) return;
+    const medir=()=>{
+      const libre=h.clientHeight-b.offsetHeight-BO_ROCE;
+      const lado=Math.round(Math.max(48,Math.min(libre/BO_MIN,(h.clientWidth+36)/BO_ANCHO)));
+      const pies=Math.round(Math.max(0,lado*BO_ALTO-libre)*BO_PIES);
+      const sobra=Math.max(0,Math.round(libre-lado*BO_ALTO));
+      // En una pantalla alta Bo ya llena el ancho: el alto que sobra lo ocupa el texto, con letra más grande.
+      const sitio=h.clientHeight-Math.round((h.clientWidth+36)/BO_ANCHO*BO_ALTO)-BO_ROCE-40, n=(b.textContent||'').trim().length, w=Math.max(120,b.clientWidth-36);
+      let letra=24; while(letra>17&&Math.ceil(n*letra*.57/w+.35)*letra*1.45>sitio) letra--;
+      // Se compara aquí, no dentro de setLadoBo: esto corre tras cada pintado y avisar a React sin cambio es un bucle.
+      const m=`${lado}|${sobra}|${pies}|${letra}`; if(m===medidaBo.current) return;
+      medidaBo.current=m; setLadoBo({lado,sobra,pies,letra});
+    };
+    medirBo.current=medir; medir(); if(typeof ResizeObserver==='undefined') return;
+    const o=new ResizeObserver(medir); o.observe(h); o.observe(b); return ()=>o.disconnect();
+  },[]);
+  React.useLayoutEffect(()=>{ medirBo.current(); });   // cada pregunta tiene su largo
   // La flecha (y el atrás del móvil) deshace la última respuesta; solo en la primera pregunta se sale del
   // alta. Antes se salía siempre y había que volver a contestarlo todo.
   const previos=React.useRef([]);
@@ -2690,17 +2736,15 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
     if(cuentaExiste){ setCuentaExiste(null); return; }
     const a=previos.current.pop();
     if(!a){ onVolver(); return; }
-    setPaso(a.paso); setMsgs(a.msgs); setDato(a.dato); setInputVal(a.inputVal); lsSet('gbh:socio',a.socio);
+    setPaso(a.paso); setDicho(a.dicho); setDato(a.dato); setInputVal(a.inputVal); lsSet('gbh:socio',a.socio);
   };
   const avanza=(respuestaVisible, patchDato)=>{
-    previos.current.push({paso,msgs,dato,inputVal,socio:socioAntes.current});
+    previos.current.push({paso,dicho,dato,inputVal,socio:socioAntes.current});
     socioAntes.current=lsGet('gbh:socio',null);
     const d={...dato,...patchDato}; setDato(d); setErr('');
     // Sin meta (o con la meta en su peso) no hay plazo que preguntar.
-    const n=paso+(PASOS[paso+1]==='plazo'&&!pidePlazo(d.peso,d.objetivo)?2:1), sig=PASOS[n];
-    setMsgs(m=>[...m,
-      ...(respuestaVisible!=null?[{de:'yo',tx:respuestaVisible}]:[]),
-      ...(sig?[{de:'bo',tx:boDe(sig,d)}]:[])]);
+    const n=paso+(PASOS[paso+1]==='plazo'&&!pidePlazo(d.peso,d.objetivo)?2:1);
+    setDicho(respuestaVisible);
     setPaso(n); setInputVal('');
   };
   const enviarTexto=async()=>{
@@ -2773,8 +2817,8 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
   const btnG={width:'100%',padding:'15px 18px',borderRadius:16,border:`3px solid ${T.g3}`,background:`linear-gradient(135deg,${T.g1},${T.g2})`,color:'#fff',fontSize:16,fontWeight:900,cursor:'pointer',boxShadow:`0 5px 0 ${T.g3}`,fontFamily:"'Nunito',sans-serif"};
   const btnSec={background:'none',border:'1.5px solid rgba(255,255,255,0.18)',borderRadius:14,color:T.t2,fontSize:13,fontWeight:800,cursor:'pointer',padding:'11px 16px',fontFamily:"'Nunito',sans-serif"};
   return(
-    <div style={{fontFamily:"'Nunito',sans-serif",background:`radial-gradient(ellipse at top,#1A3A10,${T.bg})`,minHeight:'100vh',maxWidth:420,margin:'0 auto',display:'flex',flexDirection:'column',color:T.t1}}>
-      <style>{css}</style>
+    <div style={{fontFamily:"'Nunito',sans-serif",background:FONDO_ESCENA,maxWidth:420,margin:'0 auto',display:'flex',flexDirection:'column',color:T.t1}} className="alta-bo">
+      <style>{css}{'.alta-bo{min-height:100vh;min-height:100dvh}'}</style>
       {/* Cabecera: volver + progreso + idioma */}
       <div style={{position:'sticky',top:0,zIndex:20,background:'rgba(10,26,8,0.95)',padding:'12px 14px 10px',borderBottom:'1px solid rgba(255,255,255,0.06)'}}>
         <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:9}}>
@@ -2787,46 +2831,50 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
           <div style={{height:'100%',width:`${Math.round(paso/(PASOS.length-1)*100)}%`,borderRadius:5,background:`linear-gradient(90deg,${T.g1},${T.g2})`,transition:'width 0.35s'}}/>
         </div>
       </div>
-      {/* Chat */}
-      <div style={{flex:1,padding:`16px 14px ${altoPie+16}px`}}>
-        {msgs.map((m,i)=>m.de==='bo'?(
-          <div key={i} style={{display:'flex',gap:9,alignItems:'flex-end',marginBottom:12,animation:'scaleIn 0.25s'}}>
-            <div style={{flexShrink:0}}><Sheep estado="feliz" equipados={[]} color="blanca" size={44}/></div>
-            <div style={{background:'linear-gradient(180deg,#1d3a14,#142a0e)',border:`1.5px solid ${T.bG}`,borderRadius:'18px 18px 18px 6px',padding:'11px 14px',maxWidth:'78%',fontSize:14,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.55}}>
-              {m.tx}
+      {/* Escena: Bo delante, una pregunta cada vez en su bocadillo y la respuesta abajo (Alejandro, 1-ene-2027) */}
+      <div style={{flex:1,display:'flex',flexDirection:'column',overflow:'hidden',padding:`${vista.arriba+12}px 18px ${altoPie+vista.abajo+4}px`}}>
+        <div style={{minHeight:24,marginBottom:8,display:'flex',justifyContent:'flex-end'}}>
+          {dicho!=null&&!cuentaExiste&&(
+            <div key={paso} style={{maxWidth:'82%',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',background:'rgba(45,155,90,0.18)',border:`1.5px solid ${T.g1}`,borderRadius:14,padding:'3px 11px',fontSize:12,fontWeight:800,color:T.g2,fontFamily:"'DM Sans',sans-serif",animation:'scaleIn 0.25s'}}>✓ {dicho}</div>
+          )}
+        </div>
+        <div ref={huecoRef} style={{flex:1,position:'relative'}}>
+        <div ref={bocaRef} role="status" aria-live="polite" style={{position:'relative',zIndex:2,transform:`translateY(${ladoBo.sobra}px)`}}>
+          <BocadilloBo key={cuentaExiste?'ya':p} style={{padding:'15px 18px',fontSize:cuentaExiste?17:ladoBo.letra,lineHeight:1.45,fontWeight:600,textAlign:'center',textWrap:'balance'}}>
+            {cuentaExiste?(<>
+              <div style={{fontSize:17,fontWeight:900,marginBottom:4,fontFamily:"'Nunito',sans-serif"}}>
+                {EN?`We already know each other${cuentaExiste.nombre?`, ${cuentaExiste.nombre.split(' ')[0]}`:''}! 👋`
+                   :`¡Ya nos conocemos${cuentaExiste.nombre?`, ${cuentaExiste.nombre.split(' ')[0]}`:''}! 👋`}
+              </div>
+              <div style={{fontSize:14.5}}>
+                {EN?'That email already has a GBH account. Log in and everything will be right where you left it.'
+                   :'Ese correo ya tiene cuenta en GBH. Entra con él y todo estará donde lo dejaste.'}
+              </div>
+            </>):boDe(p,dato)}
+          </BocadilloBo>
+        </div>
+          <div style={{height:58}}/>
+          <div style={{position:'absolute',left:'50%',bottom:-ladoBo.pies,width:ladoBo.lado,height:Math.round(ladoBo.lado*BO_ALTO),marginLeft:-ladoBo.lado/2}}>
+            <div style={{position:'absolute',left:0,top:-Math.round(ladoBo.lado*BO_AIRE)}}>
+              <Sheep estado="feliz" equipados={[]} color="blanca" size={ladoBo.lado} gesto={cuentaExiste?'saluda':GESTO_ALTA[p]} girable/>
             </div>
           </div>
-        ):(
-          <div key={i} style={{display:'flex',justifyContent:'flex-end',marginBottom:12,animation:'scaleIn 0.25s'}}>
-            <div style={{background:'rgba(45,155,90,0.16)',border:`1.5px solid ${T.g1}`,borderRadius:'18px 18px 6px 18px',padding:'11px 14px',maxWidth:'78%',fontSize:14,fontWeight:800,color:T.g2,fontFamily:"'DM Sans',sans-serif"}}>
-              {m.tx}
-            </div>
-          </div>
-        ))}
-        {cuentaExiste&&(
-          <div style={{background:'rgba(45,155,90,0.10)',border:`1.5px solid ${T.g3}`,borderRadius:16,padding:'14px 16px',marginBottom:12}}>
-            <div style={{fontSize:13.5,fontWeight:900,color:T.g2,marginBottom:4}}>
-              {EN?`We already know each other${cuentaExiste.nombre?`, ${cuentaExiste.nombre.split(' ')[0]}`:''}! 👋`
-                 :`¡Ya nos conocemos${cuentaExiste.nombre?`, ${cuentaExiste.nombre.split(' ')[0]}`:''}! 👋`}
-            </div>
-            <div style={{fontSize:12,color:T.t2,fontFamily:"'DM Sans',sans-serif",lineHeight:1.5,marginBottom:12}}>
-              {EN?'That email already has a GBH account. Log in and everything will be right where you left it.'
-                 :'Ese correo ya tiene cuenta en GBH. Entra con él y todo estará donde lo dejaste.'}
-            </div>
-            <button onClick={()=>onLogin(cuentaExiste.email)} style={btnG}>{EN?'Log in to my account':'Entrar con mi cuenta'}</button>
-            <button onClick={()=>setCuentaExiste(null)} style={{...btnSec,width:'100%',marginTop:8}}>{EN?'Use another email':'Usar otro correo'}</button>
-          </div>
-        )}
+        </div>
+      </div>
+      {cuentaExiste&&(
+        <div ref={pieRef} style={{position:'fixed',bottom:vista.abajo,left:'50%',transform:'translateX(-50%)',width:'100%',maxWidth:420,background:'rgba(8,18,8,0.97)',borderTop:`2px solid ${T.bW}`,padding:'14px 14px calc(14px + env(safe-area-inset-bottom))',boxSizing:'border-box',zIndex:30}}>
+          <button onClick={()=>onLogin(cuentaExiste.email)} style={btnG}>{EN?'Log in to my account':'Entrar con mi cuenta'}</button>
+          <button onClick={()=>setCuentaExiste(null)} style={{...btnSec,width:'100%',marginTop:8}}>{EN?'Use another email':'Usar otro correo'}</button>
+        </div>
+      )}
+      {/* Zona de respuesta inline (fija abajo) */}
+      {!cuentaExiste&&(
+      <div ref={pieRef} style={{position:'fixed',bottom:vista.abajo,left:'50%',transform:'translateX(-50%)',width:'100%',maxWidth:420,background:'rgba(8,18,8,0.97)',borderTop:`2px solid ${T.bW}`,padding:'14px 14px calc(14px + env(safe-area-inset-bottom))',boxSizing:'border-box',zIndex:30}}>
         {err&&(
-          <div style={{background:'rgba(255,75,75,0.12)',border:'1.5px solid rgba(255,75,75,0.4)',borderRadius:12,padding:'9px 13px',marginBottom:12,fontSize:12,color:'#FF8080',fontFamily:"'DM Sans',sans-serif"}}>
+          <div role="alert" style={{background:'rgba(255,75,75,0.12)',border:'1.5px solid rgba(255,75,75,0.4)',borderRadius:12,padding:'9px 13px',marginBottom:10,fontSize:12.5,color:'#FF8080',fontFamily:"'DM Sans',sans-serif"}}>
             ⚠️ {err}
           </div>
         )}
-        <div ref={finRef} style={{scrollMarginBottom:altoPie+12}}/>
-      </div>
-      {/* Zona de respuesta inline (fija abajo) */}
-      {!cuentaExiste&&(
-      <div ref={pieRef} style={{position:'fixed',bottom:0,left:'50%',transform:'translateX(-50%)',width:'100%',maxWidth:420,background:'rgba(8,18,8,0.97)',borderTop:`2px solid ${T.bW}`,padding:'14px 14px calc(14px + env(safe-area-inset-bottom))',boxSizing:'border-box',zIndex:30}}>
         {(p==='nombre'||p==='bo')&&(<>
           <input value={inputVal} onChange={e=>setInputVal(e.target.value)} maxLength={p==='bo'?12:60}
             onKeyDown={e=>e.key==='Enter'&&enviarTexto()} autoFocus
@@ -2923,28 +2971,28 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
   );
 }
 
-// FASE B · TutorialOverlay — spotlight: fondo oscurecido (0.72, la convención de
-// los overlays existentes), la zona a tocar iluminada y ÚNICA interactiva,
-// bocadillo de Bo anclado cerca y «Saltar tutorial» siempre visible.
+// FASE B · TutorialOverlay: fondo oscurecido, la zona a tocar iluminada y ÚNICA interactiva, Bo en 3D abajo a
+// la derecha con su bocadillo (se recoge en una burbuja) y «Saltar tutorial» siempre visible.
 const TUTO_Z = 9400;
+const TUTO_PIE = 88;   // la barra de pestañas y un respiro
 // `targetSel` admite varios objetivos separados por «|»: se ilumina el primero que esté en pantalla, así
 // cada toque lleva al siguiente sin buscar. `texto` puede ser un objeto {objetivo: frase, _: por defecto}.
 // `accion` = {en: objetivo, tx, fn}: botón dentro del bocadillo solo cuando se ilumina ese objetivo.
 // Con un elemento [data-tuto-pausa] abierto (una hoja, un diálogo) el tour se quita de en medio.
-function TutorialOverlay({targetSel, texto, onSkip, onNext, accion=null, lang, boNombre, avatar, children}){
+function TutorialOverlay({targetSel, texto, onSkip, onNext, accion=null, lang, boNombre, bo, gesto='saluda', children}){
   const EN=lang==='en';
   const [rect,setRect]=React.useState(null);
   const [cual,setCual]=React.useState(null);
   const [pausa,setPausa]=React.useState(false);
+  const [sobre,setSobre]=React.useState(false);
   const frase=texto&&typeof texto==='object'?(texto[cual]||texto._):texto;
   const pulsar=accion&&accion.en===cual?accion:null;
-  // El bocadillo se APARTA para no tapar el formulario (p. ej. el botón
-  // Calcular del objetivo): en pasos de ACCIÓN (sin «Siguiente» y sin selector
-  // dentro del bocadillo), el primer toque del usuario en la zona iluminada lo
-  // encoge a una ficha de Bo; tocándola se vuelve a leer. También hay botón
-  // manual (▾) para esconderlo cuando se quiera.
+  // Bo habla abajo a la derecha. Al leerlo («Entendido», tocar a Bo o tocar fuera) se recoge en una burbuja
+  // redonda a la derecha; tocándola vuelve a contarlo. Cada paso nuevo lo saca otra vez.
   const [mini,setMini]=React.useState(false);
+  const [recogido,setRecogido]=React.useState(false);   // ya terminó de encogerse: fuera del árbol
   const bubbleRef=React.useRef(null);
+  React.useEffect(()=>{ if(!mini){ setRecogido(false); return; } const t=setTimeout(()=>setRecogido(true),260); return ()=>clearTimeout(t); },[mini]);
   React.useEffect(()=>{ setMini(false); },[targetSel,frase]);
   React.useEffect(()=>{
     if(onNext||children) return;
@@ -2963,13 +3011,17 @@ function TutorialOverlay({targetSel, texto, onSkip, onNext, accion=null, lang, b
       setCual(clave);
       if(el){
         const r=el.getBoundingClientRect();
-        if(scrolleado!==clave&&(r.top<70||r.bottom>window.innerHeight-110)){
+        // Bo habla desde abajo a la derecha: lo que hay que tocar se sube para que quede a la vista encima.
+        const techo=window.innerHeight-TUTO_PIE-(bubbleRef.current?.offsetHeight||190)-14;
+        const alta=r.height>window.innerHeight*0.55;
+        if(scrolleado!==clave&&(r.top<70||r.bottom>(alta?window.innerHeight-110:techo))){
           scrolleado=clave;
-          try{ el.scrollIntoView({block:r.height>window.innerHeight*0.55?'start':'center',behavior:'smooth'}); }catch{}
+          try{ el.style.scrollMarginTop='84px'; el.scrollIntoView({block:'start',behavior:'smooth'}); }catch{}
         }
+        setSobre(!alta&&r.bottom>techo&&r.top>window.innerHeight-techo);
         const y=Math.max(0,r.top-6), fin=Math.min(window.innerHeight,r.bottom+6);
         setRect({x:Math.max(0,r.left-6),y,w:Math.min(window.innerWidth,r.width+12),h:Math.max(0,fin-y)});
-      } else setRect(null);
+      } else { setRect(null); setSobre(false); }
     };
     medir();
     const id=setInterval(medir,350);
@@ -2978,14 +3030,8 @@ function TutorialOverlay({targetSel, texto, onSkip, onNext, accion=null, lang, b
     return ()=>{vivo=false;clearInterval(id);window.removeEventListener('resize',medir);window.removeEventListener('scroll',medir,true);};
   },[targetSel]);
   if(pausa) return null;
-  const H=typeof window!=='undefined'?window.innerHeight:800;
-  const zonaGrande=rect&&rect.h>H*0.55;
-  const bubbleAbajo=rect&&!zonaGrande&&(rect.y+rect.h+240<H);
-  const bubbleSt = !rect||zonaGrande
-    ? {position:'fixed',left:'50%',transform:'translateX(-50%)',bottom:96,width:'calc(100% - 28px)',maxWidth:392}
-    : bubbleAbajo
-      ? {position:'fixed',left:'50%',transform:'translateX(-50%)',top:rect.y+rect.h+14,width:'calc(100% - 28px)',maxWidth:392}
-      : {position:'fixed',left:'50%',transform:'translate(-50%,-100%)',top:Math.max(70,rect.y-14),width:'calc(100% - 28px)',maxWidth:392};
+  // Si lo iluminado no puede subir más y Bo lo taparía, Bo se pone justo encima.
+  const bajo=sobre&&rect?`${Math.round(window.innerHeight-rect.y+12)}px`:`calc(${TUTO_PIE}px + env(safe-area-inset-bottom))`;
   return(<>
     {/* Oscurecido + recorte del objetivo */}
     {rect
@@ -3008,42 +3054,34 @@ function TutorialOverlay({targetSel, texto, onSkip, onNext, accion=null, lang, b
       fontFamily:"'Nunito',sans-serif"}}>
       {EN?'Skip tutorial':'Saltar tutorial'} ✕
     </button>
-    {/* Bocadillo de Bo — o su ficha cuando está apartado */}
-    {mini?(
+    {/* Bo en 3D abajo a la derecha con su bocadillo; leído, se recoge en una burbuja en el mismo lado */}
+    {mini&&(
       <button onClick={()=>setMini(false)} aria-label={EN?'Read Bo again':'Volver a leer a Bo'}
-        style={{position:'fixed',left:12,bottom:96,zIndex:TUTO_Z+2,display:'flex',alignItems:'center',gap:8,
-          background:'linear-gradient(180deg,#1d3a14,#142a0e)',border:`2px solid ${T.g1}`,borderRadius:26,
-          padding:'6px 13px 6px 7px',cursor:'pointer',boxShadow:'0 6px 20px rgba(0,0,0,0.55)',
-          animation:'scaleIn 0.25s'}}>
-        <div style={{transform:'scale(0.82)',transformOrigin:'center'}}>{avatar}</div>
-        <span style={{fontSize:12,fontWeight:900,color:T.g2,fontFamily:"'Nunito',sans-serif"}}>💬 {boNombre||'Bo'}</span>
+        style={{position:'fixed',right:10,bottom:`calc(${TUTO_PIE+6}px + env(safe-area-inset-bottom))`,zIndex:TUTO_Z+2,width:62,height:62,borderRadius:'50%',
+          padding:0,display:'flex',alignItems:'center',justifyContent:'center',background:FONDO_ESCENA,border:`2.5px solid ${T.g1}`,
+          cursor:'pointer',boxShadow:'0 6px 20px rgba(0,0,0,0.55)',animation:'bounceIn 0.4s 0.12s backwards'}}>
+        {bo(40)}
+        <span aria-hidden="true" style={{position:'absolute',left:-7,top:-5,width:26,height:22,borderRadius:'11px 11px 3px 11px',background:'#FAFDF6',color:'#0D2818',fontSize:15,lineHeight:'17px',fontWeight:900,letterSpacing:0.5}}>…</span>
       </button>
-    ):(
-    <div ref={bubbleRef} style={{...bubbleSt,zIndex:TUTO_Z+2,background:'linear-gradient(180deg,#1d3a14,#142a0e)',
-      border:`2px solid ${T.g1}`,borderRadius:20,padding:'14px 16px',boxSizing:'border-box',
-      boxShadow:'0 12px 44px rgba(0,0,0,0.6)',animation:'scaleIn 0.3s cubic-bezier(0.34,1.56,0.64,1)'}}>
-      <div style={{display:'flex',gap:10,alignItems:'flex-start'}}>
-        <div style={{flexShrink:0}}>{avatar}</div>
-        <div style={{flex:1,minWidth:0}}>
-          <div style={{fontSize:11,fontWeight:900,color:T.g2,marginBottom:3,fontFamily:"'Nunito',sans-serif"}}>🐑 {boNombre||'Bo'}</div>
-          <div style={{fontSize:13.5,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.55,whiteSpace:'pre-wrap'}}>{frase}</div>
+    )}
+    {!recogido&&(
+      <div ref={bubbleRef} style={{position:'fixed',zIndex:TUTO_Z+2,left:0,right:0,maxWidth:420,margin:'0 auto',bottom:bajo,padding:'0 2px 0 12px',boxSizing:'border-box',
+        display:'flex',alignItems:'flex-end',pointerEvents:'none',transformOrigin:'94% 86%',transition:'transform 0.24s ease-in, opacity 0.24s ease-in',
+        transform:mini?'scale(0.16)':'none',opacity:mini?0:1}}>
+        <BocadilloBo key={frase} cola="derecha" style={{flex:1,minWidth:0,padding:'13px 14px',marginBottom:26,zIndex:2,pointerEvents:mini?'none':'auto'}}>
+          <div style={{fontSize:12,fontWeight:900,color:'#1A6B3C',marginBottom:2,fontFamily:"'Nunito',sans-serif"}}>{boNombre||'Bo'}</div>
+          <div role="status" aria-live="polite" style={{fontSize:14.5,fontWeight:600,lineHeight:1.45,whiteSpace:'pre-wrap'}}>{frase}</div>
+          {children}
+          <button onClick={onNext||(pulsar?pulsar.fn:()=>setMini(true))} style={{width:'100%',marginTop:10,padding:'10px 8px',borderRadius:13,
+            border:'none',background:onNext||pulsar?`linear-gradient(135deg,${T.g1},${T.g2})`:'#E0F2E4',color:onNext||pulsar?'#fff':'#14532D',
+            fontSize:14,fontWeight:900,cursor:'pointer',boxShadow:onNext||pulsar?`0 4px 0 ${T.g3}`:'none',fontFamily:"'Nunito',sans-serif"}}>
+            {onNext?`${EN?'Next':'Siguiente'} →`:pulsar?`${pulsar.tx} →`:(EN?'Got it':'Entendido')}
+          </button>
+        </BocadilloBo>
+        <div onClick={()=>{ if(!onNext) setMini(true); }} style={{flexShrink:0,width:140,height:122,marginLeft:-5,position:'relative',pointerEvents:mini?'none':'auto'}}>
+          <div style={{position:'absolute',left:0,top:-20}}>{bo(140,gesto)}</div>
         </div>
-        {!onNext&&(
-          <button onClick={()=>setMini(true)} aria-label={EN?'Tuck Bo away':'Apartar a Bo'}
-            style={{flexShrink:0,width:26,height:26,borderRadius:9,border:'1.5px solid rgba(255,255,255,0.2)',
-              background:'rgba(0,0,0,0.3)',color:T.t2,fontSize:13,cursor:'pointer',lineHeight:1,
-              display:'flex',alignItems:'center',justifyContent:'center',padding:0}}>▾</button>
-        )}
       </div>
-      {children}
-      {(onNext||pulsar)&&(
-        <button onClick={onNext||pulsar.fn} style={{width:'100%',marginTop:12,padding:'12px 0',borderRadius:14,
-          border:`2.5px solid ${T.g3}`,background:`linear-gradient(135deg,${T.g1},${T.g2})`,color:'#fff',
-          fontSize:14.5,fontWeight:900,cursor:'pointer',boxShadow:`0 4px 0 ${T.g3}`,fontFamily:"'Nunito',sans-serif"}}>
-          {pulsar&&!onNext?pulsar.tx:(EN?'Next':'Siguiente')} →
-        </button>
-      )}
-    </div>
     )}
   </>);
 }
@@ -11221,29 +11259,29 @@ export function GBHApp(){
         const kcalObj=Number(profile?.target_kcal)||null;
         const bn=boNombre||'Bo';
         const D={
-          B1_agua:{sel:'agua',tx:EN?'Let’s start easy: have you drunk water today? Tap it.':'Empecemos por lo fácil: ¿has bebido agua hoy? Tócalo.'},
-          B2_objetivo:{sel:'objetivo',tx:EN?'First, your calories: fill this in and press calculate.':'Primero, tus calorías: rellena esto y pulsa calcular.'},
-          B3_generar:{sel:'plan-zona',tx:EN?`${kcalObj?`${kcalObj} kcal a day: that’s yours. `:''}Pick how you eat, add what you don’t want or are allergic to, and press SAVE & GENERATE.`
+          B1_agua:{g:'bebe',sel:'agua',tx:EN?'Let’s start easy: have you drunk water today? Tap it.':'Empecemos por lo fácil: ¿has bebido agua hoy? Tócalo.'},
+          B2_objetivo:{g:'piensa',sel:'objetivo',tx:EN?'First, your calories: fill this in and press calculate.':'Primero, tus calorías: rellena esto y pulsa calcular.'},
+          B3_generar:{g:'piensa',sel:'plan-zona',tx:EN?`${kcalObj?`${kcalObj} kcal a day: that’s yours. `:''}Pick how you eat, add what you don’t want or are allergic to, and press SAVE & GENERATE.`
                                          :`${kcalObj?`${kcalObj} kcal al día: eso es lo tuyo. `:''}Elige cómo comes, añade lo que no quieras o te dé alergia y pulsa GUARDAR Y GENERAR.`},
-          B4_receta:{sel:'toma-hoy|plan-platos|plan-zona',tx:{
+          B4_receta:{g:'guino',sel:'toma-hoy|plan-platos|plan-zona',tx:{
             'plan-platos':EN?'Done, your whole week! Tap here to see today’s meals.':'¡Hecha, toda tu semana! Toca aquí y verás lo de hoy.',
             'toma-hoy':EN?'Your first meal. Tap it: recipe and exact amounts.':'Tu primer plato. Tócalo: receta y cantidades exactas.',
             _:EN?'Open one of today’s recipes.':'Abre una receta de hoy.'}},
-          B4_comida:{sel:'toma-hoy|plan-platos|plan-zona',tx:{
+          B4_comida:{g:'come',sel:'toma-hoy|plan-platos|plan-zona',tx:{
             'toma-hoy':EN?'When you eat it, log it here: ✅ and done. Try it. If you ate something else, it counts too.':'Cuando la comas, la apuntas aquí: ✅ y listo. Pruébalo. Si comiste otra cosa, también cuenta.',
             'plan-platos':EN?'Back to today’s meals to log one.':'Vuelve a tus platos de hoy y apunta uno.',
             _:EN?'These amounts are YOUR portion, already worked out.':'Estas cantidades son TU ración, ya calculada.'},
             accion:{en:'plan-zona',tx:EN?'Got it, how do I log it?':'Vista, ¿cómo la apunto?',fn:()=>setPlanVista('dia')}},
-          B4_lista:{sel:'plan-lista|plan-zona',tx:EN?'Logged! Last one: your shopping, already added up.':'¡Apuntada! Lo último: tu compra, ya sumada.'},
-          B4_compra:{sel:'plan-zona',next:true,tx:EN?'Everything for your week, by section. Tick it off at the store.':'Todo lo de tu semana, por secciones. En el súper vas marcando.'},
-          B6_recetas:{sel:null,next:true,tx:tutoSinPlan?(EN?'Here is the recipe of the day, with ingredients and steps. The ones you save stay in My recipe book.':'Aquí tienes la receta del día, con ingredientes y pasos. Las que guardes se quedan en Mi recetario.')
+          B4_lista:{g:'aplaude',sel:'plan-lista|plan-zona',tx:EN?'Logged! Last one: your shopping, already added up.':'¡Apuntada! Lo último: tu compra, ya sumada.'},
+          B4_compra:{g:'guino',sel:'plan-zona',next:true,tx:EN?'Everything for your week, by section. Tick it off at the store.':'Todo lo de tu semana, por secciones. En el súper vas marcando.'},
+          B6_recetas:{g:'lee',sel:null,next:true,tx:tutoSinPlan?(EN?'Here is the recipe of the day, with ingredients and steps. The ones you save stay in My recipe book.':'Aquí tienes la receta del día, con ingredientes y pasos. Las que guardes se quedan en Mi recetario.')
             :(EN?'Your week couldn’t be created right now; you can try again from Plan. Meanwhile, here is the whole recipe book.':'Tu semana no se ha podido crear ahora mismo; lo reintentas desde Plan. Mientras, aquí tienes todo el recetario.')},
-          BA_socios:{sel:null,next:true,tx:EN?'And this is your gym’s tab: share your code and here you’ll see who joins and what you earn.':'Y esta es la pestaña de tu gimnasio: comparte tu código y aquí verás quién se apunta y lo que ganas.'},
+          BA_socios:{g:'puno',sel:null,next:true,tx:EN?'And this is your gym’s tab: share your code and here you’ll see who joins and what you earn.':'Y esta es la pestaña de tu gimnasio: comparte tu código y aquí verás quién se apunta y lo que ganas.'},
         };
         const TD=D[tutoPaso]; if(!TD) return null;
         return(
           <TutorialOverlay targetSel={TD.sel} texto={TD.tx} lang={lang} boNombre={bn}
-            avatar={<Sheep estado="feliz" equipados={boEquipados} color={boColor} size={48}/>}
+            bo={(lado,g)=><Sheep estado="feliz" equipados={boEquipados} color={boColor} size={lado} gesto={g}/>} gesto={TD.g}
             onSkip={tutoSaltar} onNext={TD.next?tutoAvanzar:null} accion={TD.accion}/>
         );
       })()}

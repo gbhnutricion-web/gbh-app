@@ -2485,6 +2485,8 @@ export default {
 "When do I weigh myself?": "När ska jag väga mig?",
 "8+ workouts/wk": "8+ träningspass/v",
 "1 workout/wk": "1 träningspass/v",
+"# workouts/wk": "# träningspass/v",
+"#-# workouts/wk": "#-# träningspass/v",
 "Hello again!": "Hej igen!",
 "See breaks": "Visa pauser",
 "Work them out": "Räkna ut dem",
