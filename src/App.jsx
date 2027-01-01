@@ -40,7 +40,6 @@ import { SemaforoDensidad, BotonDensidad, leerDensidad, escribirDensidad } from 
 import { TuDia } from "./TuDia";                                              // Kcal reales, fase 1
 import { FRACCIONES_MENOS, FRAC_MENOS_DEFECTO, fraccionValida, previstoToma, realToma, sumaItems } from "./kcalDia";
 import { QueComiste } from "./QueComiste";
-import { escanerDisponible } from "./codigoBarras";   // tour B4_comida: nombra el 📷 solo si hay cámara
 import { fotoDisponible, estadoFoto, leerMisPlatos, marcarPlato } from "./fotoIA";                          // 📸 en Inicio (MAESTRO-2026-1629)                                    // Kcal reales, fase 2: la hoja «¿Qué comiste?»
 import { _NUTRI_ING } from "./nutriIng";                                     // diccionario de alimentos (GENERADO, no editar)
 import { esDiaDeMedicion, ventanaKeys, proximoDiaMedicion } from "./ventanaMedicion"; // peso y medidas: miércoles + fin de semana (15-sep-2026)
@@ -9541,7 +9540,7 @@ export function GBHApp(){
       ayerVacio:!(la&&(la.diet||Object.keys(la.meals||{}).length)), diaSemana:ahora.getDay()||7,
       targetKcal:Number(profile.target_kcal)||0, hoySePesa:esDiaDeMedicion(ahora), proximoPeso:proximoDiaMedicion(ahora,lang),
       sexo:profile.sex, gemas:gems, racha:streak, escudos:profile.shields||0, nombreBo:boNombre, nativo:ES_NATIVO, ios:ES_IOS_NATIVO,
-      foto:!!fotoInicio, escaner:escanerDisponible(), supl:true, dueno:esDuenoGym, codigoAmigo:!!profile.referral_code, esPrueba:trialDiasRest!=null&&trialDiasRest>0,
+      foto:!!fotoInicio, supl:true, dueno:esDuenoGym, codigoAmigo:!!profile.referral_code, esPrueba:trialDiasRest!=null&&trialDiasRest>0,
       quizHoy:!!quizDone, ruletaHoy:!!ruletaDone,
       diasDesdeAlta:nac&&!isNaN(nac)?Math.floor((Date.now()-nac)/864e5):99,
       usa:{ avisos:!!(avisosOn||profile.avisos_activos), lista:hay(`gbh:listacompra3:${id}:`), pasos:profile.pasos_movil_activo===true,

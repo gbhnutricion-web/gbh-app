@@ -73,7 +73,7 @@ const Fig = ({ en, n, a, b }) => <figure><Movil en={en} n={n} alt={a} /><figcapt
 const TODO = [
   ["📅", "Plan de la semana", "Weekly plan"], ["📄", "Plan en PDF", "Plan as a PDF"], ["🍽️", "Seis programaciones", "Six meal plans"],
   ["📖", "Más de 8.500 recetas", "Over 8,500 recipes"], ["🔄", "Cambio de platos", "Meal swaps"], ["🛒", "Lista de la compra", "Shopping list"],
-  ["📷", "Foto del plato", "Photo of your meal"], ["🔎", "Escáner de códigos", "Barcode scanner"], ["👫", "Cocinar para dos", "Cook for two"],
+  ["📷", "Foto del plato", "Photo of your meal"], ["👫", "Cocinar para dos", "Cook for two"],
   ["🎯", "Objetivo con plazo", "Goal with a deadline"], ["⚖️", "Peso y tendencia", "Weight and trend"], ["📏", "Medidas y pliegues", "Measurements and skinfolds"],
   ["👟", "Pasos del móvil", "Steps from your phone"], ["💧", "Agua del día", "Daily water"], ["🐑", "Bo y su armario", "Bo and his wardrobe"],
   ["🔥", "Rachas, gemas y cofres", "Streaks, gems and chests"], ["🏆", "Ranking del gimnasio", "Gym ranking"], ["⚔️", "Duelo de Ovejas", "Sheep Duel"],
@@ -131,7 +131,7 @@ export function Presentacion({ en }) {
 
       <section><Sube className="duo inv">
         <div><h2>{t("¿Has comido otra cosa? Se apunta y se sigue", "Ate something else? Log it and carry on")}</h2>
-          <p>{t("Haz una foto al plato, escanea el código de barras o escríbelo. La app estima las calorías y tu día sigue cuadrando.", "Take a photo of your meal, scan the barcode or type it in. The app estimates the calories and your day still adds up.")}</p></div>
+          <p>{t("Haz una foto al plato o escríbelo. La app estima las calorías y tu día sigue cuadrando.", "Take a photo of your meal or type it in. The app estimates the calories and your day still adds up.")}</p></div>
         <Movil en={en} n="comi" alt={t("Apuntar otra comida", "Log another meal")} />
       </Sube></section>
 

@@ -115,10 +115,10 @@ if (existsSync(ANDROID)) {
     }
     return out;
   });
-  //  a2) Cámara (28-nov-2026, anexo 13 de MAESTRO-2026-1629): el escáner de código de barras abre la
-  //      cámara con getUserMedia, y el WebView de Capacitor solo la concede si CAMERA está en el
-  //      manifiesto (BridgeWebChromeClient la pide en ese momento). La foto del plato y la de perfil
-  //      van por el <input type=file> de siempre. uses-feature required=false: los móviles sin
+  //  a2) Cámara: la usan la foto del plato y la de perfil (<input type=file capture>). El lector de
+  //      códigos de barras, que fue quien trajo este permiso el 28-nov-2026, se retiró el 1-ene-2027.
+  //      CAMERA se mantiene porque así está probada la foto en móviles: con el permiso declarado,
+  //      BridgeWebChromeClient lo pide al abrir la cámara. uses-feature required=false: los móviles sin
   //      cámara siguen pudiendo instalar la app. codemagic.yaml lo comprueba en el APK.
   editar(join(ANDROID, "app", "src", "main", "AndroidManifest.xml"), (t) => {
     let out = t;
@@ -211,7 +211,7 @@ if (existsSync(PLIST)) {
     CFBundleShortVersionString: VERSION_NAME,
     CFBundleVersion: BUILD_NUMBER,
     NSCameraUsageDescription:
-      "GBH usa la cámara cuando tú lo eliges: para tu foto de perfil, para hacerle una foto a tu plato y calcular sus calorías, o para leer el código de barras de un producto. La foto del plato se analiza y no se guarda.",
+      "GBH usa la cámara cuando tú lo eliges: para tu foto de perfil o para hacerle una foto a tu plato y calcular sus calorías. La foto del plato se analiza y no se guarda.",
     NSPhotoLibraryUsageDescription:
       "GBH accede a tus fotos solo cuando eliges una: como foto de perfil o para calcular las calorías de un plato.",
     NSPhotoLibraryAddUsageDescription:
@@ -283,37 +283,37 @@ if (existsSync(PLIST)) {
     es: { n: CLAVES.CFBundleDisplayName, c: CLAVES.NSCameraUsageDescription, f: CLAVES.NSPhotoLibraryUsageDescription,
       g: CLAVES.NSPhotoLibraryAddUsageDescription, m: CLAVES.NSMotionUsageDescription },
     en: { n: "GBH Nutrition",
-      c: "GBH uses the camera only when you choose to: for your profile photo, to take a photo of your plate and work out its calories, or to scan a product barcode. The photo of your plate is processed and never stored.",
+      c: "GBH uses the camera only when you choose to: for your profile photo or to take a photo of your plate and work out its calories. The photo of your plate is processed and never stored.",
       f: "GBH opens your photos only when you pick one: as your profile photo or to work out the calories in a dish.",
       g: "GBH saves to your photo library the images you choose to download from the app.",
       m: "GBH reads the steps your iPhone counts so they go straight into your daily 10,000-step mission. Only the number of steps, never shared with third parties." },
     de: { n: "GBH Ernährung",
-      c: "GBH nutzt die Kamera nur, wenn du es möchtest: für dein Profilbild, um deinen Teller zu fotografieren und die Kalorien zu berechnen oder um den Barcode eines Produkts zu scannen. Das Foto des Tellers wird ausgewertet und nicht gespeichert.",
+      c: "GBH nutzt die Kamera nur, wenn du es möchtest: für dein Profilbild oder um deinen Teller zu fotografieren und die Kalorien zu berechnen. Das Foto des Tellers wird ausgewertet und nicht gespeichert.",
       f: "GBH greift nur dann auf deine Fotos zu, wenn du eines auswählst: als Profilbild oder um die Kalorien eines Gerichts zu berechnen.",
       g: "GBH speichert in deinen Fotos die Bilder, die du aus der App herunterlädst.",
       m: "GBH liest die Schritte, die dein iPhone zählt, und trägt sie automatisch in deine tägliche Mission mit 10.000 Schritten ein. Nur die Anzahl der Schritte, ohne Weitergabe an Dritte." },
     fr: { n: "GBH Nutrition",
-      c: "GBH utilise l’appareil photo seulement quand tu le choisis : pour ta photo de profil, pour photographier ton assiette et calculer ses calories, ou pour lire le code-barres d’un produit. La photo de l’assiette est analysée et n’est pas conservée.",
+      c: "GBH utilise l’appareil photo seulement quand tu le choisis : pour ta photo de profil ou pour photographier ton assiette et calculer ses calories. La photo de l’assiette est analysée et n’est pas conservée.",
       f: "GBH accède à tes photos seulement quand tu en choisis une : comme photo de profil ou pour calculer les calories d’un plat.",
       g: "GBH enregistre dans tes photos les images que tu choisis de télécharger depuis l’app.",
       m: "GBH lit les pas comptés par ton iPhone pour les ajouter automatiquement à ta mission quotidienne de 10 000 pas. Uniquement le nombre de pas, sans partage avec des tiers." },
     it: { n: "GBH Nutrition",
-      c: "GBH usa la fotocamera solo quando lo scegli tu: per la foto del profilo, per fotografare il tuo piatto e calcolarne le calorie, o per leggere il codice a barre di un prodotto. La foto del piatto viene analizzata e non viene salvata.",
+      c: "GBH usa la fotocamera solo quando lo scegli tu: per la foto del profilo o per fotografare il tuo piatto e calcolarne le calorie. La foto del piatto viene analizzata e non viene salvata.",
       f: "GBH accede alle tue foto solo quando ne scegli una: come foto del profilo o per calcolare le calorie di un piatto.",
       g: "GBH salva nelle tue foto le immagini che scegli di scaricare dall’app.",
       m: "GBH legge i passi contati dal tuo iPhone per aggiungerli da soli alla tua missione quotidiana di 10.000 passi. Solo il numero di passi, senza condividerlo con terzi." },
     pt: { n: "GBH Nutrição",
-      c: "A GBH usa a câmara só quando tu escolhes: para a tua foto de perfil, para fotografares o teu prato e calcular as calorias, ou para ler o código de barras de um produto. A foto do prato é analisada e não é guardada.",
+      c: "A GBH usa a câmara só quando tu escolhes: para a tua foto de perfil ou para fotografares o teu prato e calcular as calorias. A foto do prato é analisada e não é guardada.",
       f: "A GBH acede às tuas fotos só quando escolhes uma: como foto de perfil ou para calcular as calorias de um prato.",
       g: "A GBH guarda nas tuas fotos as imagens que decides transferir a partir da app.",
       m: "A GBH lê os passos que o teu iPhone conta para os registar automaticamente na tua missão diária de 10.000 passos. Só o número de passos, sem o partilhar com terceiros." },
     sv: { n: "GBH Nutrition",
-      c: "GBH använder kameran bara när du väljer det: för din profilbild, för att fotografera din tallrik och räkna ut kalorierna eller för att läsa av streckkoden på en produkt. Bilden på tallriken analyseras och sparas inte.",
+      c: "GBH använder kameran bara när du väljer det: för din profilbild eller för att fotografera din tallrik och räkna ut kalorierna. Bilden på tallriken analyseras och sparas inte.",
       f: "GBH öppnar dina bilder bara när du väljer en: som profilbild eller för att räkna ut kalorierna i en rätt.",
       g: "GBH sparar de bilder du väljer att ladda ner från appen i ditt bildbibliotek.",
       m: "GBH läser stegen som din iPhone räknar och för in dem automatiskt i ditt dagliga uppdrag på 10 000 steg. Bara antalet steg, utan att dela det med tredje part." },
     fi: { n: "GBH Nutrition",
-      c: "GBH käyttää kameraa vain, kun itse valitset sen: profiilikuvaa varten, annoksesi kuvaamiseen ja sen kalorien laskemiseen tai tuotteen viivakoodin lukemiseen. Annoksen kuva analysoidaan, eikä sitä tallenneta.",
+      c: "GBH käyttää kameraa vain, kun itse valitset sen: profiilikuvaa varten tai annoksesi kuvaamiseen ja sen kalorien laskemiseen. Annoksen kuva analysoidaan, eikä sitä tallenneta.",
       f: "GBH käyttää kuviasi vain, kun valitset niistä yhden: profiilikuvaksi tai annoksen kalorien laskemiseen.",
       g: "GBH tallentaa kuviisi ne kuvat, jotka päätät ladata sovelluksesta.",
       m: "GBH lukee iPhonesi laskemat askeleet ja lisää ne automaattisesti päivittäiseen 10 000 askeleen tehtävääsi. Vain askelten määrän, eikä sitä jaeta kolmansille osapuolille." },
