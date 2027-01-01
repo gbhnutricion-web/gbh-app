@@ -4605,7 +4605,7 @@ function CalcTab({weights,profile,setProfile,lang}){
       <Card style={{marginBottom:12}}>
         <div style={{fontSize:10,color:T.au1,textTransform:"uppercase",letterSpacing:"0.1em",fontWeight:900,marginBottom:12}}>{esAmericano()?<>{t("profileHeight")} (ft, in)</>:t("calcHeight")}</div>
         <div style={{display:"flex",alignItems:"center",gap:10}}>
-          <CampoMedida de="estatura" valor={cHeight} alCambiar={setCheight} placeholder={esAmericano()?"5'7\"":t("calcHeightPH")} min={100} max={250} style={{flex:1,background:"rgba(255,255,255,0.07)",border:`2px solid ${T.bW}`,borderRadius:14,padding:"15px 16px",color:T.cr,fontSize:24,fontWeight:900,fontFamily:"'DM Sans',sans-serif",textAlign:"center",outline:"none"}}/>
+          <CampoMedida de="estatura" valor={cHeight} alCambiar={setCheight} placeholder={esAmericano()?"5'7\"":t("calcHeightPH")} min={100} max={250} style={{flex:1,minWidth:0,background:"rgba(255,255,255,0.07)",border:`2px solid ${T.bW}`,borderRadius:14,padding:"15px 16px",color:T.cr,fontSize:24,fontWeight:900,fontFamily:"'DM Sans',sans-serif",textAlign:"center",outline:"none"}}/>
           <span style={{fontSize:17,color:T.t2,fontWeight:700,flexShrink:0}}>{esAmericano()?'':'cm'}</span>
         </div>
       </Card>
@@ -4623,7 +4623,7 @@ function CalcTab({weights,profile,setProfile,lang}){
       <Card style={{marginBottom:12}}>
         <div style={{fontSize:10,color:T.au1,textTransform:"uppercase",letterSpacing:"0.1em",fontWeight:900,marginBottom:12}}>{t("goalWeight")}</div>
         <div style={{display:"flex",alignItems:"center",gap:10}}>
-          <CampoMedida de="peso" valor={cGoal} alCambiar={setCgoal} placeholder={esAmericano()?"155":"70.0"} step="0.1" min={20} max={300} style={{flex:1,background:"rgba(255,255,255,0.07)",border:`2px solid ${T.bW}`,borderRadius:14,padding:"15px 16px",color:T.cr,fontSize:24,fontWeight:900,fontFamily:"'DM Sans',sans-serif",textAlign:"center",outline:"none"}}/>
+          <CampoMedida de="peso" valor={cGoal} alCambiar={setCgoal} placeholder={esAmericano()?"155":"70.0"} step="0.1" min={20} max={300} style={{flex:1,minWidth:0,background:"rgba(255,255,255,0.07)",border:`2px solid ${T.bW}`,borderRadius:14,padding:"15px 16px",color:T.cr,fontSize:24,fontWeight:900,fontFamily:"'DM Sans',sans-serif",textAlign:"center",outline:"none"}}/>
           <span style={{fontSize:17,color:T.t2,fontWeight:700,flexShrink:0}}>{uPeso()}</span>
         </div>
         <div style={{fontSize:11,color:T.t2,fontFamily:"'DM Sans',sans-serif",marginTop:8,lineHeight:1.5}}>
@@ -5810,22 +5810,6 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
               )}
             </div>
           </div>
-          {/* Fila «Fuentes científicas» (Apple 1.4.1, 7-nov-2026): de dónde sale cada recomendación,
-              con enlace a la fuente. En todas las plataformas. */}
-          <button onClick={()=>abrirFuentes()}
-            style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,width:"100%",
-              padding:"12px 0",background:"none",border:"none",borderBottom:"1px solid rgba(255,255,255,0.07)",
-              cursor:"pointer",textAlign:"left"}}>
-            <div style={{minWidth:0}}>
-              <div style={{fontSize:14,fontWeight:800,color:T.wh,fontFamily:"'DM Sans',sans-serif"}}>
-                📚 {lang==="en"?"Scientific sources":"Fuentes científicas"}
-              </div>
-              <div style={{fontSize:10.5,color:T.t3,fontFamily:"'DM Sans',sans-serif",marginTop:2}}>
-                {lang==="en"?"Where each recommendation in the app comes from":"De dónde sale cada recomendación de la app"}
-              </div>
-            </div>
-            <span style={{color:T.t2,fontSize:18,flexShrink:0}}>›</span>
-          </button>
           {/* Fila «Recordatorios»: se retiró con las push el 6-ago-2026 porque
               ofrecía algo que no funcionaba, y vuelve el 28-sep con los avisos
               locales. Solo en la app de tienda y con el interruptor del operador
@@ -5924,6 +5908,23 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
               </div>
             )}
           </div>
+          {/* Fila «Fuentes científicas» (Apple 1.4.1, 7-nov-2026): de dónde sale cada recomendación,
+              con enlace a la fuente. En todas las plataformas.
+              La última del perfil (Alejandro, 1-ene-2027): es secundaria y en Inicio sobraba. */}
+          <button onClick={()=>abrirFuentes()}
+            style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,width:"100%",
+              padding:"12px 0",marginTop:10,background:"none",border:"none",borderTop:"1px solid rgba(255,255,255,0.07)",
+              cursor:"pointer",textAlign:"left"}}>
+            <div style={{minWidth:0}}>
+              <div style={{fontSize:14,fontWeight:800,color:T.wh,fontFamily:"'DM Sans',sans-serif"}}>
+                📚 {lang==="en"?"Scientific sources":"Fuentes científicas"}
+              </div>
+              <div style={{fontSize:10.5,color:T.t3,fontFamily:"'DM Sans',sans-serif",marginTop:2}}>
+                {lang==="en"?"Where each recommendation in the app comes from":"De dónde sale cada recomendación de la app"}
+              </div>
+            </div>
+            <span style={{color:T.t2,fontSize:18,flexShrink:0}}>›</span>
+          </button>
         </div>
       </div>
     </div>
@@ -11859,7 +11860,6 @@ export function GBHApp(){
           {/* Section label */}
           <div style={{textAlign:"center",marginBottom:12}}>
             <span style={{background:T.bgWood,border:`2px solid ${T.bW}`,borderRadius:16,padding:"7px 20px",fontSize:11,fontWeight:900,color:T.au1,textTransform:"uppercase",letterSpacing:"0.08em",boxShadow:"0 4px 0 rgba(0,0,0,0.4)"}}>{t("dailyMissions")}</span>
-            <div style={{marginTop:2}}><EnlaceFuentes tema="habitos" lang={lang} T={T}/></div>
           </div>
 
           {/* Entrada escalonada de las 4 misiones (60 ms por bloque): es lo
