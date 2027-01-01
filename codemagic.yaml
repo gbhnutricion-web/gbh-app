@@ -202,6 +202,7 @@ workflows:
           grep -q NSMotionUsageDescription ios/App/App/Info.plist || { echo "Falta NSMotionUsageDescription: iOS mataria la app al leer los pasos"; exit 1; }
           P=ios/App/CapApp-SPM/Package.swift
           grep -q 'capacitor-pedometer' "$P" || { echo "El podometro no entro en el proyecto iOS"; exit 1; }
+          grep -q 'capacitor-in-app-review' "$P" || { echo "La ventana de valoracion no entro en el proyecto iOS"; exit 1; }
           if grep -q 'capacitor-health' "$P"; then echo "Health Connect entro en iOS y arrastra HealthKit: revisar ios.includePlugins"; exit 1; fi
           # ios.includePlugins es una LISTA BLANCA: un complemento nuevo que no este en ella no
           # entra en el iPhone y nadie lo nota. Se tumba la build si alguno se queda fuera.

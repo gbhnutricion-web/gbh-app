@@ -100,7 +100,8 @@ import { PreguntaBo, BoMomento } from "./PreguntaBo";                     // «P
 import { alLlegarIngles, claveNombre, idiomaRecetas, ingEn, insEn, nomEn, terminosEs, tipoEn, decimal } from "./recetasEn"; // recetario en inglés: se traduce solo al pintar
 import { boActivo, planBo, filaMomento, textoTema, firmaTema, momentoVisto, marcarMomentoVisto, enPrimeraSemana, contieneIngrediente } from "./boLogica";
 import { tx, fechaDM, dec1, enIngles } from "./textosJuegoEn";                         // inglés del juego, la oveja, la ruleta y los avisos (25-dic-2026)
-import { Atras, usarSitio, NIVEL_PESTANA, NIVEL_VISTA, NIVEL_DETALLE } from "./atras.js";
+import { pedirValoracion } from "./valoracion.js";                        // ventana de estrellas de la tienda (1-ene-2027)
+import { Atras, usarSitio, hayVentanaAbierta, NIVEL_PESTANA, NIVEL_VISTA, NIVEL_DETALLE } from "./atras.js";
 
 // ─── Servidor de generación de programaciones (Railway) ─────────────────────
 // Rellena estos dos valores tras desplegar el servidor (ver GUIA_DESPLIEGUE_RAILWAY.md)
@@ -9330,6 +9331,24 @@ export function GBHApp(){
   // y meterlos allí sería la trampa TDZ que ya avisa el comentario de avisoRacha)
   espejoPopupsRef.current = espejoPopupsRef.current || !!(metaAsk||metaLograda);
 
+  // ── Valoración en la tienda ────────────────────────────────────────────────
+  // Tres buenos momentos: cerrar un hito, acabar la celebración del día perfecto
+  // y acabar la de la racha. Se espera 1,5 s y solo se pide si la persona sigue en
+  // Inicio sin nada encima ni escribiendo. Cuándo toca: src/motorValoracion.js.
+  const [buenMomento,setBuenMomento]=useState(0);
+  const escenaRef=useRef(false);
+  escenaRef.current=!!(streakAnim||missionsAnim||levelUpAnim);
+  useEffect(()=>{
+    if(!buenMomento||!profile?.id) return;
+    const t=setTimeout(()=>{
+      if(escenaRef.current||espejoPopupsRef.current||hayVentanaAbierta()||document.hidden) return;
+      if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||"")) return;
+      pedirValoracion({id:profile.id,logs,enPrueba:!!trialDiasRest});
+    },1500);
+    return ()=>clearTimeout(t);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[buenMomento]);
+
   // ── Tarea E · Pausa declarada ("Me voy unos días") ─────────────────────────
   const declararPausa=useCallback((d,h)=>{
     if(!profile?.id) return;
@@ -11082,8 +11101,8 @@ export function GBHApp(){
       {tab==="receta"&&recipeView==="completo"&&(completoCat||busqResults!==null)&&<Atras nivel={NIVEL_DETALLE} cerrar={volverEnRecetas}/>}
       {tutoPaso&&<Atras cerrar={()=>{}}/>}
       <StreakOverlay active={streakAnim} streak={streakAnimN??(streak+1)} logs={logs} profile={profile} lang={lang} boColor={boColor} boEquipados={boEquipados} boNombre={boNombre}
-        onFin={()=>{setStreakAnim(false);if(perfectoTrasRacha.current){perfectoTrasRacha.current=false;sfx("misiones");setMissionsAnim(true);}}}/>
-      <MissionsOverlay active={missionsAnim} lang={lang} boColor={boColor} boEquipados={boEquipados} onFin={()=>setMissionsAnim(false)}/>
+        onFin={()=>{setStreakAnim(false);if(perfectoTrasRacha.current){perfectoTrasRacha.current=false;sfx("misiones");setMissionsAnim(true);}else setBuenMomento(Date.now());}}/>
+      <MissionsOverlay active={missionsAnim} lang={lang} boColor={boColor} boEquipados={boEquipados} onFin={()=>{setMissionsAnim(false);setBuenMomento(Date.now());}}/>
       {floatItems.length>0&&<FloatReward items={floatItems}/>}
       <LevelUpOverlay active={verNivel} level={levelUpNum} reward={levelUpRew} patientName={profile?.name||""} streak={streak} lang={lang} boColor={boColor} boEquipados={boEquipados} onClose={()=>setLevelUpAnim(false)}/>
       {rewardsOpen&&<RewardsModal onClose={()=>setRewardsOpen(false)} currentLevel={lv.l}/>}
@@ -12875,7 +12894,7 @@ export function GBHApp(){
                 </button>
               )}
               {(profile?.plan==='free'||trialDiasRest)&&ES_ANDROID_NATIVO&&(<div style={{fontSize:13,color:T.t2,lineHeight:1.5,fontFamily:"'DM Sans',sans-serif",textAlign:"center",marginBottom:10}}>{txtWebAndroid(lang,"estandar")}</div>)}
-              <button onClick={()=>{sfx("tap");setHitoCard(null);}} style={{
+              <button onClick={()=>{sfx("tap");setHitoCard(null);setBuenMomento(Date.now());}} style={{
                 background:"none",border:"none",color:T.t3,fontWeight:800,fontSize:13,cursor:"pointer",
                 fontFamily:"'Nunito',sans-serif",padding:"6px"}}>
                 {lang==='en'?'Not now':'Ahora no'}
