@@ -86,7 +86,10 @@ function componer({ planJ, plan, perfil, lang, pesos, compra, fmtCant, gasto }) 
     peso.lineas.push(`${r("Now", "Ahora")}: ${conU(hoy)}`);
     if (meta > 0) {
       peso.lineas.push(`${r("Goal", "Objetivo")}: ${conU(meta)}`);
-      if (Math.abs(hoy - meta) >= 0.1) peso.lineas.push(`${r("Still to go", "Te quedan")}: ${conU(Math.abs(hoy - meta))}`);
+      // quien ya ha pasado su objetivo no lee «te quedan»: arriba están su peso y su meta
+      const pasado = (hoy - meta) * (num((pesos || []).find((x) => num(x.weight_kg) > 0).weight_kg) - meta) < 0;
+      if (pasado) peso.lineas.push("🎯 " + r("Goal reached!", "¡Objetivo alcanzado!"));
+      else if (Math.abs(hoy - meta) >= 0.1) peso.lineas.push(`${r("Still to go", "Te quedan")}: ${conU(Math.abs(hoy - meta))}`);
       peso.meta = enU(meta);
     }
     peso.puntos = pts.map((x) => [diaCorto(x.log_date) || new Date(x.log_date + "T12:00:00").toLocaleDateString(regional(en ? "en-GB" : "es-ES"), { day: "numeric", month: "short" }), enU(num(x.weight_kg))]);

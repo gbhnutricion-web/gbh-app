@@ -8515,13 +8515,14 @@ export function GBHApp(){
         initial_weight: w0,
         goal_weight: (d.objetivo && !isNaN(parseFloat(d.objetivo)) && parseFloat(d.objetivo)>20) ? parseFloat(d.objetivo) : null,
         bo_nombre: ((d.bo||'Bo').trim()||'Bo').slice(0,12),
+        idioma: idiomaApp(),   // para el único correo de las 48 h (PEND-2026-554)
         // Semana de prueba estándar: 7 días, luego degrada a 'free'. En iOS no hay prueba:
         // la cuenta nace gratuita (Apple 3.1.1, 7-nov-2026).
         plan: ES_IOS_NATIVO ? 'free' : 'standard',
         trial_ends_at: ES_IOS_NATIVO ? null : new Date(Date.now()+7*24*60*60*1000).toISOString(),
       };
       // Cascada NUEVA: completo → sin OPCIONALES (la prueba SE QUEDA) → núcleo
-      const {height_cm:_h, sex:_s, goal_weight:_g, bo_nombre:_b, ...npSinOpcionales}=np;
+      const {height_cm:_h, sex:_s, goal_weight:_g, bo_nombre:_b, idioma:_i, ...npSinOpcionales}=np;
       const npNucleo={id:np.id, name:np.name, email:np.email, xp:0, gems:0, shields:0};
       let fp=null, usado=null, ultErr=null;
       // Fase 2b: el alta pasa por la RPC gbh_alta_cuenta (lista blanca de columnas,
