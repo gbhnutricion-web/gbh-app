@@ -1460,7 +1460,7 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
   );
   const fechaStr=plan.fecha_gen?new Date(plan.fecha_gen).toLocaleDateString(regional(lang==='en'),{day:'numeric',month:'short'}):'';
   const WeekNav=()=>(<>{generando&&<OverlayGenerando lang={lang}/>}<div style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'14px 16px 10px',gap:8}}>
-    <button onClick={()=>setIdx(i=>Math.min(i+1,planes.length-1))} disabled={idx>=planes.length-1} style={{background:'none',border:idx>=planes.length-1?'1.5px solid rgba(255,255,255,0.1)':'1.5px solid '+T.bG,borderRadius:10,color:idx>=planes.length-1?T.t3:T.g1,fontSize:18,width:36,height:36,cursor:idx>=planes.length-1?'default':'pointer',flexShrink:0}}>‹</button>
+    <button aria-label={lang==='en'?'Previous week':'Semana anterior'} onClick={()=>setIdx(i=>Math.min(i+1,planes.length-1))} disabled={idx>=planes.length-1} style={{background:'none',border:idx>=planes.length-1?'1.5px solid rgba(255,255,255,0.1)':'1.5px solid '+T.bG,borderRadius:10,color:idx>=planes.length-1?T.t3:T.g1,fontSize:18,width:36,height:36,cursor:idx>=planes.length-1?'default':'pointer',flexShrink:0}}>‹</button>
     <div style={{textAlign:'center',flex:1}}>
       <div style={{display:'flex',alignItems:'center',justifyContent:'center',gap:7,flexWrap:'wrap'}}>
         <span style={{fontWeight:900,fontSize:15,color:T.t1}}>{lang==='en'?'Week':'Semana'} {plan.semana}</span>
@@ -1476,7 +1476,7 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
       )}
       {fechaStr&&<div style={{fontSize:11,color:T.t2,fontFamily:"'DM Sans',sans-serif",marginTop:3}}>{lang==='en'?'Generated':'Generado'} {fechaStr}</div>}
     </div>
-    <button onClick={()=>setIdx(i=>Math.max(i-1,0))} disabled={idx<=0} style={{background:'none',border:idx<=0?'1.5px solid rgba(255,255,255,0.1)':'1.5px solid '+T.bG,borderRadius:10,color:idx<=0?T.t3:T.g1,fontSize:18,width:36,height:36,cursor:idx<=0?'default':'pointer',flexShrink:0}}>›</button>
+    <button aria-label={lang==='en'?'Next week':'Semana siguiente'} onClick={()=>setIdx(i=>Math.max(i-1,0))} disabled={idx<=0} style={{background:'none',border:idx<=0?'1.5px solid rgba(255,255,255,0.1)':'1.5px solid '+T.bG,borderRadius:10,color:idx<=0?T.t3:T.g1,fontSize:18,width:36,height:36,cursor:idx<=0?'default':'pointer',flexShrink:0}}>›</button>
   </div></>);
   const BtnVolver=({onClick})=>(<button onClick={onClick} style={{background:'none',border:'none',color:T.g1,fontSize:13,fontWeight:700,cursor:'pointer',padding:'0 16px 10px',fontFamily:"'Nunito',sans-serif",display:'flex',alignItems:'center',gap:4}}>← {lang==='en'?'Back':'Volver'}</button>);
   const DotsNav=()=>planes.length>1?(<div style={{display:'flex',justifyContent:'center',gap:6,padding:'8px 0 4px'}}>{planes.map((_,i)=>(<div role="button" tabIndex={0} key={i} onClick={()=>setIdx(i)} style={{width:i===idx?20:7,height:7,borderRadius:4,background:i===idx?T.g1:'rgba(255,255,255,0.15)',cursor:'pointer',transition:'all 0.3s'}}/>))}</div>):null;
@@ -1699,7 +1699,7 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
                 <button key={it.key} onClick={()=>toggleListaCheck(it.key)} style={{
                   display:'flex',alignItems:'center',gap:12,textAlign:'left',cursor:'pointer',
                   background:on?alpha(T.g1,0.08):'rgba(255,255,255,0.05)',
-                  border:`1.5px solid ${on?'${alpha(T.g1,0.35)}':'rgba(255,255,255,0.12)'}`,
+                  border:`1.5px solid ${on?alpha(T.g1,0.35):'rgba(255,255,255,0.12)'}`,
                   borderRadius:14,padding:'11px 14px',transition:'all 0.15s'}}>
                   <span style={{width:22,height:22,flexShrink:0,borderRadius:7,display:'flex',alignItems:'center',justifyContent:'center',
                     background:on?T.g1:'transparent',border:`2px solid ${on?T.g1:'rgba(255,255,255,0.3)'}`,
@@ -1748,7 +1748,7 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
           <button onClick={regenerarLista} style={{
             width:'100%',marginTop:16,padding:'14px 20px',borderRadius:16,cursor:'pointer',
             background:listaConfirm?'rgba(255,140,60,0.18)':'rgba(255,255,255,0.06)',
-            border:`2px solid ${listaConfirm?'${T.compra}':'rgba(255,255,255,0.15)'}`,
+            border:`2px solid ${listaConfirm?T.compra:'rgba(255,255,255,0.15)'}`,
             color:listaConfirm?T.compra:T.t2,fontWeight:900,fontSize:14,fontFamily:"'Nunito',sans-serif",
             boxShadow:'0 4px 0 rgba(0,0,0,0.3)',transition:'all 0.15s'}}>
             {listaConfirm

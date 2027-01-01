@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from "react"
 import { createPortal } from "react-dom";
 import { LEMA_EN, marca } from "./marca.js";
 import { buscarIngles, cadena, encima, enMx, idiomaApp, inicialesDias, recetasEncima, regional, rotuloMarca, verHora, verSupl } from "./i18n/capa.js"; // alemán y francés encima del inglés (27-dic-2026)
+import { correoPin } from "./correoPin.js"; // correo del PIN en el idioma de la app
 import { elegirUnidades, enCocina, esAmericano, estatura, leerPeso, lienzoAmericano, uPeso, verEstatura, verPeso } from "./unidades.js"; // libras y pies (30-dic-2026)
 import { CampoMedida } from "./CampoMedida.jsx";
 import { Bandera, SelectorIdioma } from "./Desplegable.jsx";
@@ -3541,7 +3542,7 @@ function MRow({num,icon,label,done,onToggle,xpR=5,children}){
             </div>
           </div>
         </div>
-        <button onClick={onToggle} style={{width:30,height:30,borderRadius:10,border:`2.5px solid ${done?T.g1:"rgba(255,255,255,0.15)"}`,background:done?T.g1:"transparent",display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",flexShrink:0,transition:"all 0.2s"}}>
+        <button aria-label={label} aria-pressed={!!done} onClick={onToggle} style={{width:30,height:30,borderRadius:10,border:`2.5px solid ${done?T.g1:"rgba(255,255,255,0.15)"}`,background:done?T.g1:"transparent",display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",flexShrink:0,transition:"all 0.2s"}}>
           {done&&<span style={{fontSize:14,color:T.t1,fontWeight:900}}>✓</span>}
         </button>
       </div>
@@ -4311,7 +4312,7 @@ function HydrationWidget({done,onToggle}){
       </div>
       <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
         {Array.from({length:target},(_,i)=>(
-          <button key={i} onClick={addGlass} disabled={done||i<glasses} style={{
+          <button key={i} aria-label={enIngles()?`Glass of water ${i+1} of ${target}`:`Vaso de agua ${i+1} de ${target}`} aria-pressed={i<glasses} onClick={addGlass} disabled={done||i<glasses} style={{
             width:34,height:38,borderRadius:10,border:`2px solid ${i<glasses?"#0288D1":"rgba(255,255,255,0.12)"}`,
             background:i<glasses?"rgba(41,182,246,0.25)":"rgba(255,255,255,0.06)",
             cursor:done||i<glasses?"default":"pointer",
@@ -4528,7 +4529,7 @@ function CalcTab({weights,profile,setProfile,lang}){
           <span style={{fontSize:18,color:T.t2,fontWeight:700}}>{t("calcKcal")}</span>
         </div>
         {saved.goalW&&saved.loseGain&&(
-          <div style={{marginTop:12,display:"inline-flex",alignItems:"center",gap:6,background:saved.loseGain==="deficit"?alpha(T.red,0.12):alpha(T.g1,0.12),border:`1.5px solid ${saved.loseGain==="deficit"?"${alpha(T.red,0.35)}":T.g3}`,borderRadius:10,padding:"6px 14px"}}>
+          <div style={{marginTop:12,display:"inline-flex",alignItems:"center",gap:6,background:saved.loseGain==="deficit"?alpha(T.red,0.12):alpha(T.g1,0.12),border:`1.5px solid ${saved.loseGain==="deficit"?alpha(T.red,0.35):T.g3}`,borderRadius:10,padding:"6px 14px"}}>
             <span style={{fontSize:13,fontWeight:900,color:saved.loseGain==="deficit"?"#FF8080":T.g2}}>
               {saved.loseGain==="deficit"?"▼":"▲"} {Math.abs(saved.adj)} kcal {t(`calc${saved.loseGain.charAt(0).toUpperCase()+saved.loseGain.slice(1)}`)}
             </span>
@@ -4760,7 +4761,7 @@ function RuletaModal({onClose, onCollect, onGoHome}){
             textShadow:"0 1px 2px rgba(0,0,0,0.6)"}}>
             {tx("🎰 Ruleta diaria")}
           </div>
-          <button onClick={onClose} style={{background:"rgba(0,0,0,0.3)",border:`1px solid ${WOODLT}`,
+          <button aria-label={enIngles()?"Close":"Cerrar"} onClick={onClose} style={{background:"rgba(0,0,0,0.3)",border:`1px solid ${WOODLT}`,
             borderRadius:"50%",width:26,height:26,color:"#C8A050",fontSize:13,
             cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>✕</button>
         </div>
@@ -5583,9 +5584,9 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
         {isLocked?(
           <span style={{fontSize:16,opacity:0.35}} title={lang==="en"?"Email linked to your account":"Email vinculado a tu cuenta"}>🔒</span>
         ):editField===field?(
-          <button onClick={saveEdit} style={{background:T.g1,border:"none",borderRadius:10,padding:"7px 14px",color:T.t1,fontWeight:900,fontSize:13,cursor:"pointer",fontFamily:"'Nunito',sans-serif"}}>✓</button>
+          <button aria-label={enIngles()?"Save":"Guardar"} onClick={saveEdit} style={{background:T.g1,border:"none",borderRadius:10,padding:"7px 14px",color:T.t1,fontWeight:900,fontSize:13,cursor:"pointer",fontFamily:"'Nunito',sans-serif"}}>✓</button>
         ):(
-          <button onClick={()=>startEdit(field, value)} style={{background:"rgba(255,255,255,0.08)",border:"1.5px solid rgba(255,255,255,0.14)",borderRadius:10,padding:"7px 10px",color:T.t2,fontSize:16,cursor:"pointer",lineHeight:1}}>✏️</button>
+          <button aria-label={enIngles()?"Edit":"Editar"} onClick={()=>startEdit(field, value)} style={{background:"rgba(255,255,255,0.08)",border:"1.5px solid rgba(255,255,255,0.14)",borderRadius:10,padding:"7px 10px",color:T.t2,fontSize:16,cursor:"pointer",lineHeight:1}}>✏️</button>
         )}
       </div>
     </div>
@@ -5612,7 +5613,7 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
                 </div>
               )}
             </div>
-            <button onClick={()=>fileRef.current?.click()} style={{position:"absolute",bottom:-4,right:-4,width:32,height:32,borderRadius:"50%",background:T.g1,border:`2px solid #081208`,cursor:"pointer",fontSize:15,display:"flex",alignItems:"center",justifyContent:"center",boxShadow:`0 3px 0 ${T.g3}`}}>📷</button>
+            <button aria-label={enIngles()?"Change photo":"Cambiar la foto"} onClick={()=>fileRef.current?.click()} style={{position:"absolute",bottom:-4,right:-4,width:32,height:32,borderRadius:"50%",background:T.g1,border:`2px solid #081208`,cursor:"pointer",fontSize:15,display:"flex",alignItems:"center",justifyContent:"center",boxShadow:`0 3px 0 ${T.g3}`}}>📷</button>
             <input ref={fileRef} type="file" accept="image/*" onChange={onFile} style={{display:"none"}}/>
           </div>
 
@@ -5659,7 +5660,7 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
                   <span style={{fontSize:18,fontWeight:900,color:T.wh,fontFamily:"'DM Sans',sans-serif"}}>
                     {profile?.height_cm?estatura(profile.height_cm):"—"}
                   </span>
-                  <button onClick={()=>{setHeightEdit(profile?.height_cm||170);setEditingHeight(true);}} style={{background:"rgba(255,255,255,0.08)",border:"1.5px solid rgba(255,255,255,0.14)",borderRadius:10,padding:"7px 10px",color:T.t2,fontSize:16,cursor:"pointer",lineHeight:1}}>✏️</button>
+                  <button aria-label={enIngles()?"Edit":"Editar"} onClick={()=>{setHeightEdit(profile?.height_cm||170);setEditingHeight(true);}} style={{background:"rgba(255,255,255,0.08)",border:"1.5px solid rgba(255,255,255,0.14)",borderRadius:10,padding:"7px 10px",color:T.t2,fontSize:16,cursor:"pointer",lineHeight:1}}>✏️</button>
                 </div>
               )}
             </div>
@@ -5890,7 +5891,7 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
                   placeholder={lang==="en"?"DELETE DATA":"BORRAR DATOS"}
                   style={{
                     width:"100%",background:"rgba(255,255,255,0.07)",
-                    border:`1.5px solid ${(lang==="en"?delInput==="DELETE DATA":delInput==="BORRAR DATOS")?"${alpha(T.red,0.7)}":"rgba(255,255,255,0.15)"}`,
+                    border:`1.5px solid ${(lang==="en"?delInput==="DELETE DATA":delInput==="BORRAR DATOS")?alpha(T.red,0.7):"rgba(255,255,255,0.15)"}`,
                     borderRadius:10,padding:"10px 12px",color:"#FF8080",
                     fontSize:14,fontWeight:700,fontFamily:"'DM Sans',sans-serif",
                     marginBottom:12,outline:"none",letterSpacing:"0.05em",
@@ -5910,7 +5911,7 @@ function ProfileCardModal({onClose, profile, userPhoto, onSavePhoto, onSaveProfi
                     disabled={lang==="en"?delInput!=="DELETE DATA":delInput!=="BORRAR DATOS"}
                     style={{flex:1,padding:"11px",borderRadius:12,
                       background:(lang==="en"?delInput==="DELETE DATA":delInput==="BORRAR DATOS")?alpha(T.red,0.9):alpha(T.red,0.15),
-                      border:`1.5px solid ${(lang==="en"?delInput==="DELETE DATA":delInput==="BORRAR DATOS")?"rgba(255,100,100,0.8)":"${alpha(T.red,0.2)}"}`,
+                      border:`1.5px solid ${(lang==="en"?delInput==="DELETE DATA":delInput==="BORRAR DATOS")?"rgba(255,100,100,0.8)":alpha(T.red,0.2)}`,
                       color:(lang==="en"?delInput==="DELETE DATA":delInput==="BORRAR DATOS")?T.t1:"rgba(255,120,120,0.4)",
                       fontWeight:900,fontSize:13,
                       cursor:(lang==="en"?delInput==="DELETE DATA":delInput==="BORRAR DATOS")?"pointer":"not-allowed",
@@ -5992,7 +5993,7 @@ export function MiniListaCompra({nombre, ingredientes, idReceta, t, onClose, eti
               <button key={i} onClick={()=>toggle(i)} style={{
                 display:"flex",alignItems:"center",gap:11,textAlign:"left",cursor:"pointer",
                 background:on?alpha(T.g1,0.08):"rgba(255,255,255,0.05)",
-                border:`1.5px solid ${on?"${alpha(T.g1,0.35)}":"rgba(255,255,255,0.12)"}`,
+                border:`1.5px solid ${on?alpha(T.g1,0.35):"rgba(255,255,255,0.12)"}`,
                 borderRadius:13,padding:"10px 13px",transition:"all 0.15s"}}>
                 <span style={{width:21,height:21,flexShrink:0,borderRadius:7,display:"flex",alignItems:"center",justifyContent:"center",
                   background:on?T.g1:"transparent",border:`2px solid ${on?T.g1:"rgba(255,255,255,0.3)"}`,
@@ -6039,7 +6040,7 @@ export function MiniListaCompra({nombre, ingredientes, idReceta, t, onClose, eti
         <button onClick={regen} style={{
           width:"100%",marginTop:14,padding:"12px 18px",borderRadius:14,cursor:"pointer",
           background:conf?"rgba(255,140,60,0.18)":"rgba(255,255,255,0.06)",
-          border:`2px solid ${conf?"${T.compra}":"rgba(255,255,255,0.15)"}`,
+          border:`2px solid ${conf?T.compra:"rgba(255,255,255,0.15)"}`,
           color:conf?T.compra:T.t2,fontWeight:900,fontSize:13,fontFamily:"'Nunito',sans-serif",transition:"all 0.15s"}}>
           {conf?t("listConfirm"):t("listReset")}
         </button>
@@ -10627,7 +10628,7 @@ export function GBHApp(){
             <div style={{fontSize:13,color:T.t1,fontFamily:"'DM Sans',sans-serif",lineHeight:1.5,marginBottom:14}}>
               {t("pinSinPinExpl",{e:aEmail.trim().toLowerCase()})}
             </div>
-            <a href={`mailto:${GBH_EMAIL}?subject=${encodeURIComponent("He olvidado mi PIN — GBH Nutrición")}&body=${encodeURIComponent("Hola Alejandro, mi cuenta de la app aún no tiene PIN y necesito uno para entrar. Mi correo es: "+aEmail.trim().toLowerCase())}`}
+            <a href={correoPin(GBH_EMAIL,aEmail,true,idiomaApp())}
               style={{display:"block",boxSizing:"border-box",width:"100%",padding:"17px 20px",borderRadius:18,border:`3px solid ${T.g3}`,
                 background:`linear-gradient(135deg,${T.g1},${T.g2})`,color:T.t1,fontSize:17,fontWeight:900,
                 boxShadow:`0 6px 0 ${T.g3}`,fontFamily:"'Nunito',sans-serif",textDecoration:"none",marginBottom:14}}>
@@ -10651,7 +10652,7 @@ export function GBHApp(){
               placeholder={t("pinPH")}
               style={{...inp,marginBottom:8,textAlign:"center",letterSpacing:"0.35em",fontWeight:900}}/>
             <div style={{textAlign:"center"}}>
-              <a href={`mailto:${GBH_EMAIL}?subject=${encodeURIComponent("He olvidado mi PIN — GBH Nutrición")}&body=${encodeURIComponent("Hola Alejandro, he olvidado mi PIN de acceso a la app. Mi correo es: "+aEmail.trim().toLowerCase())}`}
+              <a href={correoPin(GBH_EMAIL,aEmail,false,idiomaApp())}
                 style={{fontSize:11,color:T.t2,fontFamily:"'DM Sans',sans-serif",textDecoration:"underline"}}>
                 {t("pinForgot")}
               </a>
@@ -10833,7 +10834,7 @@ export function GBHApp(){
         <div style={{fontFamily:"'Nunito',sans-serif",background:`radial-gradient(ellipse at top,#1A3A10,${T.bg})`,minHeight:"100vh",maxWidth:420,margin:"0 auto",color:T.t1,paddingBottom:120}}>
           <style>{CSS}</style>{atrasAdmin}
           <div style={{display:"flex",alignItems:"center",gap:10,padding:"18px 16px 10px"}}>
-            <button onClick={()=>{progReset();setVistaAdmin('home');}} style={{background:T.bgWood,border:`2px solid ${T.bW}`,borderRadius:14,padding:"10px 16px",color:T.t1,fontWeight:900,cursor:"pointer",fontSize:13,boxShadow:"0 4px 0 rgba(0,0,0,0.5)",fontFamily:"'Nunito',sans-serif"}}>←</button>
+            <button aria-label="Volver" onClick={()=>{progReset();setVistaAdmin('home');}} style={{background:T.bgWood,border:`2px solid ${T.bW}`,borderRadius:14,padding:"10px 16px",color:T.t1,fontWeight:900,cursor:"pointer",fontSize:13,boxShadow:"0 4px 0 rgba(0,0,0,0.5)",fontFamily:"'Nunito',sans-serif"}}>←</button>
             <div style={{fontWeight:900,fontSize:17}}>📆 Programaciones</div>
           </div>
 
@@ -10963,7 +10964,7 @@ export function GBHApp(){
                 {progJob?.resultado?.generadas??0} programaciones generadas · {progJob?.resultado?.aplicadas??0} pautas actualizadas en el Excel
                 {progJob?.resultado?.backup?<><br/>Copia de seguridad: {progJob.resultado.backup}</>:null}
               </div>
-              <button onClick={()=>{progReset();setVistaAdmin('home');}}
+              <button aria-label="Volver" onClick={()=>{progReset();setVistaAdmin('home');}}
                 style={{marginTop:22,width:"100%",padding:"15px",borderRadius:16,border:`3px solid ${T.g3}`,
                   background:`linear-gradient(135deg,${T.g1},${T.g2})`,color:"#fff",fontWeight:900,fontSize:15,cursor:"pointer",
                   boxShadow:`0 5px 0 ${T.g3}`,fontFamily:"'Nunito',sans-serif"}}>Volver al panel</button>
@@ -11144,7 +11145,7 @@ export function GBHApp(){
                       : `${claimedChallenges.length}/${weekChs.length} completados · Se renuevan el lunes`}
                   </div>
                 </div>
-                <button onClick={()=>setShowChallenges(false)} style={{
+                <button aria-label={enIngles()?"Close":"Cerrar"} onClick={()=>setShowChallenges(false)} style={{
                   background:"rgba(255,255,255,0.08)",border:`1.5px solid ${T.bW}`,
                   borderRadius:"50%",width:32,height:32,color:T.t2,
                   fontSize:16,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>✕</button>
@@ -11169,7 +11170,7 @@ export function GBHApp(){
                     <div key={ch.id} className="stagger-in" style={{
                       animationDelay:escalon(weekChs.indexOf(ch)),
                       background:claimed?alpha(T.g1,0.1):done?alpha(T.g1,0.06):"rgba(255,255,255,0.04)",
-                      border:`1.5px solid ${claimed?T.g1:done?"${alpha(T.g1,0.4)}":T.bW}`,
+                      border:`1.5px solid ${claimed?T.g1:done?alpha(T.g1,0.4):T.bW}`,
                       borderRadius:18,padding:"12px 14px",transition:"all 0.3s",
                     }}>
                       <div style={{display:"flex",alignItems:"center",gap:12}}>
@@ -11656,7 +11657,7 @@ export function GBHApp(){
             </div>
           </div>
           {/* X para cerrar */}
-          <button
+          <button aria-label={enIngles()?"Not now":"Ahora no"}
             onClick={e=>{e.stopPropagation();setWeightBannerDismissed(true);}}
             style={{
               width:28,height:28,borderRadius:"50%",
@@ -11748,7 +11749,7 @@ export function GBHApp(){
             <button onClick={()=>{sfx("tap");abrirCheckoutStripe(profile);}} style={{
               width:"100%",boxSizing:"border-box",display:"flex",alignItems:"center",gap:10,
               background:trialDiasRest<=2?"rgba(229,115,115,0.12)":alpha(T.au1,0.10),
-              border:`1.5px solid ${trialDiasRest<=2?"rgba(229,115,115,0.5)":"${alpha(T.au1,0.45)}"}`,
+              border:`1.5px solid ${trialDiasRest<=2?"rgba(229,115,115,0.5)":alpha(T.au1,0.45)}`,
               borderRadius:14,padding:"10px 14px",marginBottom:14,cursor:"pointer",textAlign:"left"}}>
               <span style={{fontSize:20,lineHeight:1}}>{trialDiasRest<=2?"⏳":"🎁"}</span>
               <div style={{flex:1,minWidth:0}}>
@@ -11819,7 +11820,7 @@ export function GBHApp(){
            es decisión de la app (clave gbh:reducemotion), no del sistema. */
       `}</style>
             <div style={{position:"relative",width:"100%"}}>
-                            <div role="button" tabIndex={0} onClick={tocarBo} className="sin-sel"
+                            <div role="button" tabIndex={0} aria-label="Bo" onClick={tocarBo} className="sin-sel"
                    style={{cursor:"pointer",display:"flex",justifyContent:"center"}}>
                 <Sheep estado={boToque ? "feliz" : boEstado} equipados={boEquipados} color={boColor} size={200} girable saluda toque={boToque}/>
               </div>
@@ -12043,7 +12044,7 @@ export function GBHApp(){
                     <div style={{fontSize:11,color:T.t2,marginTop:4,fontFamily:"'DM Sans',sans-serif"}}>{todayW.date}</div>
                   </div>
                   {/* Botón editar (lápiz) */}
-                  <button onClick={()=>{setWInput(String(verPeso(todayW.weight)));setWeightMode("input");}} style={{width:48,height:48,borderRadius:16,background:"rgba(255,255,255,0.1)",border:`2px solid rgba(255,255,255,0.18)`,cursor:"pointer",fontSize:22,display:"flex",alignItems:"center",justifyContent:"center",boxShadow:"0 3px 0 rgba(0,0,0,0.4)"}}>
+                  <button aria-label={enIngles()?"Edit":"Editar"} onClick={()=>{setWInput(String(verPeso(todayW.weight)));setWeightMode("input");}} style={{width:48,height:48,borderRadius:16,background:"rgba(255,255,255,0.1)",border:`2px solid rgba(255,255,255,0.18)`,cursor:"pointer",fontSize:22,display:"flex",alignItems:"center",justifyContent:"center",boxShadow:"0 3px 0 rgba(0,0,0,0.4)"}}>
                     ✏️
                   </button>
                 </div>
@@ -12231,7 +12232,7 @@ export function GBHApp(){
                           ? `linear-gradient(135deg,${alpha(T.au1,0.22)},${alpha(T.g1,0.1)})`
                           : i===0 ? `linear-gradient(135deg,${alpha(T.au1,0.1)},rgba(255,160,0,0.05))`
                           : T.bgWood,
-                        border:`2px solid ${isMe?T.au1:i===0?"${alpha(T.au1,0.35)}":T.bW}`,
+                        border:`2px solid ${isMe?T.au1:i===0?alpha(T.au1,0.35):T.bW}`,
                         borderRadius:18,padding:"11px 14px",
                         display:"flex",alignItems:"center",gap:10,
                         boxShadow:isMe?`0 4px 0 ${T.au3}`:i===0?"0 4px 0 rgba(180,130,0,0.4)":"0 3px 0 rgba(0,0,0,0.35)",
@@ -12486,7 +12487,7 @@ export function GBHApp(){
                           :gems<20
                             ?"rgba(255,255,255,0.05)"
                             :`linear-gradient(135deg,${alpha(T.g1,0.15)},${alpha(T.g1,0.08)})`,
-                        border:`1.5px solid ${alreadySaved?T.g1:gems<20?"rgba(255,255,255,0.1)":"${alpha(T.g1,0.35)}"}`,
+                        border:`1.5px solid ${alreadySaved?T.g1:gems<20?"rgba(255,255,255,0.1)":alpha(T.g1,0.35)}`,
                         color:alreadySaved?T.g2:gems<20?T.t3:T.g1,
                         fontSize:13,fontWeight:800,
                         cursor:alreadySaved||gems<20?"default":"pointer",
@@ -12642,7 +12643,7 @@ export function GBHApp(){
                       style={{flex:1,minWidth:0,background:"transparent",border:"none",outline:"none",
                         color:T.t1,fontSize:14,fontFamily:"'DM Sans',sans-serif",padding:"11px 0"}}/>
                     {busqTexto!==""&&(
-                      <button onClick={()=>{sfx&&sfx("tap");buscarIngrediente("");}}
+                      <button aria-label={enIngles()?"Clear":"Borrar"} onClick={()=>{sfx&&sfx("tap");buscarIngrediente("");}}
                         style={{background:"rgba(255,255,255,0.10)",border:"none",borderRadius:14,
                           width:34,height:34,color:T.t2,fontSize:15,cursor:"pointer",fontWeight:900,flexShrink:0}}>✕</button>
                     )}
@@ -14282,9 +14283,9 @@ export function SeguimientoView({profile, lang}){
 
       {/* Navegación de mes */}
       <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'12px 16px 8px'}}>
-        <button onClick={mesAnt} style={{background:'rgba(255,255,255,0.06)',border:'none',borderRadius:10,width:36,height:36,color:T.t1,fontSize:18,cursor:'pointer'}}>‹</button>
+        <button aria-label={enIngles()?"Previous month":"Mes anterior"} onClick={mesAnt} style={{background:'rgba(255,255,255,0.06)',border:'none',borderRadius:10,width:36,height:36,color:T.t1,fontSize:18,cursor:'pointer'}}>‹</button>
         <div style={{fontWeight:900,fontSize:15,color:T.t1,...TT}}>{cadena(MESES[mes])} {anio}</div>
-        <button onClick={mesSig} disabled={enMesActual} style={{background:enMesActual?'rgba(255,255,255,0.02)':'rgba(255,255,255,0.06)',border:'none',borderRadius:10,width:36,height:36,color:enMesActual?T.t3:T.t1,fontSize:18,cursor:enMesActual?'default':'pointer',opacity:enMesActual?0.4:1}}>›</button>
+        <button aria-label={enIngles()?"Next month":"Mes siguiente"} onClick={mesSig} disabled={enMesActual} style={{background:enMesActual?'rgba(255,255,255,0.02)':'rgba(255,255,255,0.06)',border:'none',borderRadius:10,width:36,height:36,color:enMesActual?T.t3:T.t1,fontSize:18,cursor:enMesActual?'default':'pointer',opacity:enMesActual?0.4:1}}>›</button>
       </div>
 
       {/* Selector de comida */}

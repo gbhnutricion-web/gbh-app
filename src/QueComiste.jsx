@@ -249,7 +249,7 @@ export function QueComiste({ T, lang, toma, modo = 'sustituir', estado, cargarRe
           <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
             <input value={libreN} onChange={(e) => setLibreN(e.target.value)} placeholder={EN ? 'Other: what was it' : 'Otro: qué fue'} style={{ ...inputSty, flex: 1, width: 'auto' }} />
             <input value={libreK} onChange={(e) => setLibreK(e.target.value)} type="number" inputMode="numeric" placeholder="kcal" style={{ ...inputSty, width: 84 }} />
-            <button onClick={addLibre} style={{ ...btn, flex: '0 0 auto', padding: '10px 14px' }}>＋</button>
+            <button aria-label={EN ? 'Add' : 'Añadir'} onClick={addLibre} style={{ ...btn, flex: '0 0 auto', padding: '10px 14px' }}>＋</button>
           </div>
         )}
         <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
