@@ -66,6 +66,9 @@ const pila = typeof window === "undefined" ? null : crearPila({
   luego: (f, ms) => setTimeout(f, ms),
 });
 
+// ¿Hay alguna ventana o vista abierta por encima de Inicio? (la valoración no sale sobre nada)
+export const hayVentanaAbierta = () => !!pila && pila.cuantas() > 0;
+
 export function Atras({ cerrar, nivel = NIVEL_VENTANA }) {
   const ref = React.useRef(cerrar);
   ref.current = cerrar;
