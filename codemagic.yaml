@@ -190,6 +190,10 @@ workflows:
         script: |
           grep -A1 CFBundleDevelopmentRegion ios/App/App/Info.plist | grep -q '<string>es</string>' || { echo "CFBundleDevelopmentRegion no es es"; exit 1; }
           grep -q CFBundleLocalizations ios/App/App/Info.plist || { echo "Falta CFBundleLocalizations en Info.plist"; exit 1; }
+          # Cada idioma por su nombre: la ficha de la tienda ensena esta lista (1-ene-2027).
+          for l in es es-MX en de fr pt sv fi it; do
+            plutil -extract CFBundleLocalizations xml1 -o - ios/App/App/Info.plist | grep -q "<string>$l</string>" || { echo "CFBundleLocalizations sin $l"; exit 1; }
+          done
           grep -q 'developmentRegion = es;' ios/App/App.xcodeproj/project.pbxproj || { echo "developmentRegion del pbxproj no es es"; exit 1; }
           # Los permisos y el nombre, en los ocho idiomas (31-dic-2026).
           for l in es en de fr it pt sv fi; do

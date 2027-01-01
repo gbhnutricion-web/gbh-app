@@ -3,7 +3,7 @@
 // tarjeta la recorta, y se ajusta siempre a la ventana (móvil y ordenador).
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { BANDERAS, elegirIdioma, idiomaApp, regional } from "./i18n/capa.js";
+import { BANDERAS, elegirIdioma, idiomaApp, regional, cadena } from "./i18n/capa.js";
 
 // Franjas: [dirección, colores, pesos]; cruces nórdicas: [fondo, cruz, borde]
 const FRANJAS = {
@@ -84,13 +84,13 @@ export function SelectorIdioma({ setLang, alTocar, en }) {
   const letra = { fontFamily: "'Nunito',system-ui,sans-serif", fontWeight: 800, fontSize: 15, color: "#e8faf0" };
   return (
     <>
-      <button ref={boton} type="button" data-idioma={ya} translate="no" aria-haspopup="listbox" aria-expanded={!!sitio} aria-label={`${esp ? "Idioma" : "Language"}: ${nombres(actual)[0]}`} onClick={abrir}
+      <button ref={boton} type="button" data-idioma={ya} translate="no" aria-haspopup="listbox" aria-expanded={!!sitio} aria-label={`${cadena(esp ? "Idioma" : "Language")}: ${nombres(actual)[0]}`} onClick={abrir}
         style={{ ...letra, fontSize: 14, display: "inline-flex", alignItems: "center", gap: 8, minHeight: 44, padding: "6px 12px", background: "rgba(16,58,35,0.92)", border: "1.5px solid rgba(127,232,156,0.55)", borderRadius: 12, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}>
         <Bandera code={ya} w={24} /><span>{nombres(actual)[0]}</span>
         <svg viewBox="0 0 10 6" width="10" height="6" aria-hidden="true" style={{ transform: sitio ? "rotate(180deg)" : "none" }}><path d="M1 1l4 4 4-4" fill="none" stroke="#7fe89c" strokeWidth="1.8" strokeLinecap="round" /></svg>
       </button>
       {sitio && createPortal(
-        <div ref={lista} role="listbox" data-idiomas aria-label={esp ? "Idioma" : "Language"} translate="no" onKeyDown={teclas}
+        <div ref={lista} role="listbox" data-idiomas aria-label={cadena(esp ? "Idioma" : "Language")} translate="no" onKeyDown={teclas}
           style={{ position: "fixed", ...sitio, zIndex: 99999, overflowY: "auto", overscrollBehavior: "contain", boxSizing: "border-box", padding: 5, background: "#0f3a22", border: "1.5px solid rgba(127,232,156,0.55)", borderRadius: 14, boxShadow: "0 14px 40px rgba(0,0,0,0.6)" }}>
           {BANDERAS.map((b) => { const [uno, dos] = nombres(b), a = b.code === ya; return (
             <button key={b.code} type="button" role="option" aria-selected={a} lang={b.code === "mx" ? "es-MX" : b.code} data-code={b.code} onClick={() => { cerrar(true); if (!a) { alTocar && alTocar(); elegirIdioma(b.code, setLang); } }}

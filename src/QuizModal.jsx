@@ -239,7 +239,7 @@ export default function QuizModal({onClose, onComplete, todayKey, lang, onGoHome
                 </div>
               </div>
               {/* Botón cerrar */}
-              <button onClick={onClose} style={{
+              <button aria-label={lang==='en'?'Close':'Cerrar'} onClick={onClose} style={{
                 background:"rgba(0,0,0,0.2)",border:"2px solid rgba(255,255,255,0.3)",
                 borderRadius:"50%",width:32,height:32,color:T.t1,
                 fontSize:16,cursor:"pointer",display:"flex",alignItems:"center",

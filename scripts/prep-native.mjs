@@ -241,7 +241,7 @@ if (existsSync(PLIST)) {
       out = out.replace(/\n<\/dict>\n<\/plist>/, "\n\t<key>CFBundleDevelopmentRegion</key>\n\t<string>es</string>\n</dict>\n</plist>");
     }
     if (!out.includes("CFBundleLocalizations")) {
-      out = out.replace(/\n<\/dict>\n<\/plist>/, "\n\t<key>CFBundleLocalizations</key>\n\t<array>\n\t\t<string>es</string>\n\t\t<string>en</string>\n\t\t<string>de</string>\n\t\t<string>fr</string>\n\t\t<string>pt</string>\n\t\t<string>sv</string>\n\t\t<string>fi</string>\n\t\t<string>it</string>\n\t</array>\n</dict>\n</plist>");
+      out = out.replace(/\n<\/dict>\n<\/plist>/, "\n\t<key>CFBundleLocalizations</key>\n\t<array>\n\t\t<string>es</string>\n\t\t<string>es-MX</string>\n\t\t<string>en</string>\n\t\t<string>de</string>\n\t\t<string>fr</string>\n\t\t<string>pt</string>\n\t\t<string>sv</string>\n\t\t<string>fi</string>\n\t\t<string>it</string>\n\t</array>\n</dict>\n</plist>");
     }
     return out;
   });
