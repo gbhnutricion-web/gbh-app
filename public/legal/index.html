@@ -472,7 +472,7 @@ Aplicación: <a href="https://app.gbhnutricion.es">app.gbhnutricion.es</a></p>
 
 </main>
 <script>
-/* Enseña la política en el idioma de quien la abre: el del enlace, el elegido en la app o el del navegador. Sin JavaScript se ven todas. */
+/* Enseña la política en el idioma de quien la abre: el del enlace (la app manda siempre el suyo), el elegido en la app, el de su zona horaria o el del navegador. Sin JavaScript se ven todas. */
 (function () {
   var T = {
     es: ["GBH Nutrición", "Política de Privacidad"], mx: ["GBH Nutrición", "Política de Privacidad"],
@@ -486,6 +486,22 @@ Aplicación: <a href="https://app.gbhnutricion.es">app.gbhnutricion.es</a></p>
   var m = /[?&]lang=([a-z]{2})/.exec(location.search), k = m && m[1];
   if (!vale(k) && location.hash === "#mexico") k = "mx";
   if (!vale(k)) { var i = leer("gbh:idioma"), l = leer("gbh:lang"); k = vale(i) ? i : l; }
+  // Países con varios idiomas (Suiza, Bélgica, Luxemburgo, Canadá) y los que no están aquí: decide el navegador
+  if (!vale(k)) {
+    var z = ""; try { z = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) {}
+    var H = {
+      es: /^(Europe\/Madrid|Atlantic\/Canary|Africa\/Ceuta|America\/(Argentina\/.+|Buenos_Aires|Cordoba|Bogota|Lima|Santiago|Punta_Arenas|Coyhaique|Caracas|Montevideo|Asuncion|La_Paz|Guayaquil|Costa_Rica|Panama|Guatemala|El_Salvador|Tegucigalpa|Managua|Santo_Domingo|Havana|Puerto_Rico)|Pacific\/(Galapagos|Easter))$/,
+      mx: /^America\/(Mexico_City|Cancun|Merida|Monterrey|Matamoros|Mazatlan|Chihuahua|Ciudad_Juarez|Ojinaga|Hermosillo|Tijuana|Bahia_Banderas|Ensenada|Santa_Isabel)$/,
+      en: /^(Europe\/(London|Belfast|Dublin|Jersey|Guernsey|Isle_of_Man)|Australia\/.+|Pacific\/(Auckland|Honolulu)|America\/(New_York|Detroit|Chicago|Denver|Phoenix|Los_Angeles|Anchorage|Adak|Boise|Juneau|Sitka|Metlakatla|Yakutat|Nome|Menominee|Indianapolis|Louisville|(Indiana|Kentucky|North_Dakota)\/.+))$/,
+      de: /^Europe\/(Berlin|Busingen|Vienna|Vaduz)$/,
+      fr: /^(Europe\/(Paris|Monaco)|Indian\/Reunion|America\/(Martinique|Guadeloupe|Cayenne))$/,
+      it: /^Europe\/(Rome|San_Marino|Vatican)$/,
+      pt: /^(Europe\/Lisbon|Atlantic\/(Madeira|Azores)|America\/(Sao_Paulo|Bahia|Fortaleza|Recife|Belem|Manaus|Cuiaba|Campo_Grande|Porto_Velho|Boa_Vista|Rio_Branco|Maceio|Araguaina|Santarem|Eirunepe|Noronha))$/,
+      sv: /^Europe\/(Stockholm|Mariehamn)$/,
+      fi: /^Europe\/Helsinki$/
+    };
+    for (var h in H) if (H[h].test(z)) k = h;
+  }
   if (!vale(k)) { var n = navigator.language || "en"; k = /^es-MX/i.test(n) ? "mx" : n.slice(0, 2).toLowerCase(); }
   if (!vale(k)) k = "en";
   document.querySelectorAll(".idi").forEach(function (s) {
