@@ -13,7 +13,7 @@ const pes = (...a) => a.map(([n, kg]) => ({ date: dia(n), weight: kg }));
 const ctx = ({ logs = [reg(1), reg(2), reg(3)], weights = pes([8, 80.5], [4, 80.2], [1, 80]), profile = {}, usa = {}, ...x } = {}) => ({
   ...hechos({ hoy: HOY, logs, weights, profile: { goal_weight: 70, ...profile } }),
   plan: 'standard', tienePlan: true, planDeEstaSemana: true, ayerVacio: false, diaSemana: 4, targetKcal: 2300, hoySePesa: false, proximoPeso: 'el sábado',
-  sexo: 'F', gemas: 500, racha: 3, escudos: 0, nombreBo: 'Bo', nativo: true, ios: true, foto: true, escaner: true, supl: true, dueno: true, codigoAmigo: true, puedeGym: true, esPrueba: false,
+  sexo: 'F', gemas: 500, racha: 3, escudos: 0, nombreBo: 'Bo', nativo: true, ios: true, foto: true, supl: true, dueno: true, codigoAmigo: true, puedeGym: true, esPrueba: false,
   quizHoy: false, ruletaHoy: false, diasDesdeAlta: 60, usa: { ...USA, ...usa }, ...x });
 const elige = (c, o = {}) => elegirConsejo(c, { vistos: {}, ultimoDia: '', hoy: HOY, lang: 'es', ...o });
 const id = (c, o) => elige(c, o)?.id ?? null;
@@ -70,7 +70,7 @@ test('escenario: plan de pago sin programación de esta semana', () => {
   assert.equal(id(ctx({ planDeEstaSemana: false, tienePlan: false })), 's_sin_plan');
 });
 test('gratis: nada que exija programación', () => {
-  const vistos = {}; const c = ctx({ plan: 'free', tienePlan: false, planDeEstaSemana: false, dueno: false, foto: false, escaner: false });
+  const vistos = {}; const c = ctx({ plan: 'free', tienePlan: false, planDeEstaSemana: false, dueno: false, foto: false });
   for (let k; (k = elige(c, { vistos }));) { vistos[k.id] = dia(1); assert.ok(!String(k.dest || '').startsWith('plan'), k.id); }
 });
 test('lo que ya usa no se le explica', () => {

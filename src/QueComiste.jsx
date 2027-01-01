@@ -1,7 +1,6 @@
 import React from "react";
 import { createPortal } from "react-dom";
 import { kcalItem, sumaItems, fmtKcal, num } from "./kcalDia";
-import { escanerDisponible } from "./codigoBarras";
 import { fotoDisponible, estadoFoto, avisarGuardado, leerMisPlatos } from "./fotoIA";
 import { leerFrase } from "./textoLibre";          // ✍️ «2 huevos y una tostada» (anexo 10 de MAESTRO-2026-1685)
 import { loDeSiempre } from "./loDeSiempre";       // 🕘 lo de ayer y lo que más se repite en esta toma (ídem)
@@ -9,8 +8,6 @@ import { Atras } from "./atras.js";
 import { buscarIngles } from "./i18n/capa.js";   // zucchini = courgette, shrimp = prawns
 import { artEn, medidaEn, nomEn, terminosEs } from "./recetasEn";   // en inglés: se busca y se pinta traducido, se guarda en español
 const nomItem = (x) => (x.t === 'rec' ? nomEn(x.n) : artEn(x.n));
-// El escáner (cámara + lector) se descarga solo al pulsar 📷 (MAESTRO-2026-1627).
-const Escaner = React.lazy(() => import("./Escaner").then((m) => ({ default: m.Escaner })));
 const FotoPlato = React.lazy(() => import("./FotoPlato").then((m) => ({ default: m.FotoPlato })));
 
 // ─── «¿Qué comiste?» (Kcal reales, fase 2) ──────────────────────────────────────
@@ -66,8 +63,6 @@ export function QueComiste({ T, lang, toma, modo = 'sustituir', estado, cargarRe
   const [libre, setLibre] = React.useState(false);
   const [libreN, setLibreN] = React.useState(''); const [libreK, setLibreK] = React.useState('');
   const [cargando, setCargando] = React.useState(true);
-  const [escaner, setEscaner] = React.useState(false);
-  const conEscaner = React.useMemo(() => escanerDisponible(), []);
   // Foto con IA (MAESTRO-2026-1629): el botón solo sale si el servidor dice que este paciente la tiene
   // (mientras no se abra, solo las cuentas de administración). Una pregunta por sesión de la app.
   const [foto, setFoto] = React.useState(false);
@@ -158,7 +153,6 @@ export function QueComiste({ T, lang, toma, modo = 'sustituir', estado, cargarRe
         </div>
         <div style={{ marginTop: 8, display: 'flex', gap: 6 }}>
           <input autoFocus={enfocar} value={q} onChange={(e) => setQ(e.target.value)} placeholder={EN ? 'Search or type «2 eggs, toast»' : 'Busca o escribe «2 huevos y pan»'} autoComplete="off" style={{ ...inputSty, flex: 1, width: 'auto', minWidth: 0 }} />
-          {conEscaner && <button onClick={() => setEscaner(true)} aria-label={EN ? 'Scan barcode' : 'Escanear código de barras'} title={EN ? 'Scan barcode' : 'Escanear código de barras'} style={{ ...btn, flex: '0 0 auto', padding: '8px 12px', fontSize: 18, color: T.t1 }}>📷</button>}
           {fotoEst && <button onClick={() => setFoto(true)} aria-label={EN ? 'Photo of your plate' : 'Foto de tu plato'} title={EN ? 'Photo of your plate' : 'Foto de tu plato'} style={{ ...btn, flex: '0 0 auto', padding: '8px 12px', fontSize: 18, color: T.t1 }}>📸</button>}
         </div>
         <div style={{ overflowY: 'auto', flex: 1, minHeight: 120, marginTop: 6, display: 'flex', flexDirection: 'column', gap: 6, scrollbarWidth: 'none' }}>
@@ -258,11 +252,6 @@ export function QueComiste({ T, lang, toma, modo = 'sustituir', estado, cargarRe
           <button onClick={onCerrar} style={btn}>{EN ? 'Not now' : 'Ahora no'}</button>
           <button onClick={guardar} style={{ ...btn, flex: '1 1 100%', border: `3px solid ${T.g3}`, background: `linear-gradient(135deg,${T.g1},${T.g2})`, color: T.wh, boxShadow: `0 4px 0 ${T.g3}` }}>{EN ? 'Save' : 'Guardar'}</button>
         </div>
-        {escaner && (
-          <React.Suspense fallback={null}>
-            <Escaner T={T} lang={lang} recetas={recetas} onAnadir={(it) => { setItems((xs) => [...xs, it]); setEscaner(false); }} onCerrar={() => setEscaner(false)} />
-          </React.Suspense>
-        )}
         {foto && fotoEst && (
           <React.Suspense fallback={null}>
             <FotoPlato T={T} lang={lang} servidor={fotoIA.url} sesion={typeof fotoIA.sesion === 'function' ? fotoIA.sesion() : fotoIA.sesion}
