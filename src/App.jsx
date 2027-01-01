@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { LEMA_EN, marca } from "./marca.js";
-import { buscarIngles, cadena, encima, enMx, idiomaApp, inicialesDias, recetasEncima, regional, rotuloMarca, verHora, verSupl } from "./i18n/capa.js"; // alemán y francés encima del inglés (27-dic-2026)
+import { buscarIngles, cadena, encima, enMx, idiomaApp, inicialesDias, recetasEncima, regional, rotuloMarca, verHora, verSupl } from "./i18n/capa.js"; import { ponerNombre } from "./i18n/nombreApp.js"; // alemán y francés encima del inglés (27-dic-2026)
 import { correoPin } from "./correoPin.js"; // correo del PIN en el idioma de la app
 import { elegirUnidades, enCocina, esAmericano, estatura, leerPeso, lienzoAmericano, uPeso, verEstatura, verPeso } from "./unidades.js"; // libras y pies (30-dic-2026)
 import { CampoMedida } from "./CampoMedida.jsx";
@@ -6233,7 +6233,7 @@ export function GBHApp(){
   };
   const [lang,    setLang]    = useState(()=>lsGet("gbh:lang","es"));
   const [, setInglesListo] = useState(0);
-  useEffect(()=>{ document.documentElement.lang=lang==="en"?(encima()||"en"):(enMx()?"es-MX":"es"); },[lang]);   // lectores de pantalla y traductor del navegador
+  useEffect(()=>{ document.documentElement.lang=lang==="en"?(encima()||"en"):(enMx()?"es-MX":"es"); ponerNombre(idiomaApp()); },[lang]);   // lectores de pantalla y traductor del navegador
   idiomaRecetas(lang, sbPinRpc);   // antes de pintar nada: menú, recetas y compra en el idioma elegido (src/recetasEn.js)
   useEffect(()=>alLlegarIngles(()=>setInglesListo(x=>x+1)),[]);
   useEffect(()=>{ if(lang==="en"&&!TRANS.en) cargarIngles().then(ok=>{ if(ok) setInglesListo(x=>x+1); }); },[lang]);
@@ -11616,7 +11616,7 @@ export function GBHApp(){
         return(
           <div style={{background:"linear-gradient(135deg,#0D2E0D,#1A4A1A)",padding:"10px 14px",display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,borderBottom:`2px solid ${T.g3}`,animation:"slideDown 0.35s ease"}}>
             <div style={{display:"flex",alignItems:"center",gap:10,flex:1}}>
-              <img src="/icons/icon-96x96.png?v=20260824" alt="" width="38" height="38" style={{borderRadius:11,flexShrink:0,boxShadow:`0 3px 0 ${T.g3}`}}/>
+              <img src="/icons/icon-96x96.png?v=20270101" alt="" width="38" height="38" style={{borderRadius:11,flexShrink:0,boxShadow:`0 3px 0 ${T.g3}`}}/>
               <div>
                 <div style={{fontSize:12,fontWeight:900,color:T.wh,fontFamily:"'Nunito',sans-serif",lineHeight:1.3}}>
                   {lang==='en'?'Install GBH on your phone':'Instalar GBH en tu móvil'}
