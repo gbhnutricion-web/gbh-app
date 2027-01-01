@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>GBH</title>
+<!-- Baja del correo único de las 48 h (PEND-2026-554). Dos toques a propósito: los filtros de correo abren los
+     enlaces solos, así que abrir la página no cambia nada. Solo llama a la RPC baja_updates, que no devuelve datos.
+     La clave es la publicable, la misma que ya viaja en la app. -->
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:Helvetica,Arial,sans-serif;background:#fafdf6;color:#0d2818;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+  main{width:100%;max-width:480px;background:#fff;border:1px solid #b8f5cc;border-radius:16px;overflow:hidden}
+  .marca{background:#0a2e1a;color:#fff;border-bottom:4px solid #c9a84c;padding:18px 26px;font-size:18px;font-weight:700}
+  .cuerpo{padding:26px}
+  h1{font-size:24px;line-height:1.25;margin-bottom:12px}
+  p{font-size:17px;line-height:1.5}
+  button{width:100%;margin-top:22px;padding:15px 18px;font:700 17px Helvetica,Arial,sans-serif;color:#fff;background:#1a6b3c;border:2px solid #1a6b3c;border-radius:12px;cursor:pointer}
+  button.suave{background:#fff;color:#1a6b3c}
+  button:disabled{opacity:.55}
+  button:focus-visible,a:focus-visible{outline:3px solid #c9a84c;outline-offset:2px}
+  .pie{margin-top:22px;font-size:14px}
+  a{color:#1a6b3c}
+</style>
+</head>
+<body>
+<main>
+  <div class="marca" id="marca">GBH</div>
+  <div class="cuerpo"><div aria-live="polite"><h1 id="t"></h1><p id="x"></p></div><div id="b"></div>
+    <p class="pie"><a href="mailto:gbh.nutricion@gmail.com">gbh.nutricion@gmail.com</a></p></div>
+</main>
+<script>
+(function () {
+  // marca · pregunta · explicación · botón · hecho · explicación · deshacer · repuesto · explicación · no válido · qué hacer · error · reintentar
+  var T = {
+    es: ["GBH Nutrición", "¿Dejar de recibir estos correos?", "Tu cuenta y tu plan siguen igual.", "Sí, no quiero más", "Hecho", "No recibirás más correos de este tipo.", "Quiero volver a recibirlos", "Todo como antes", "Volverás a recibir nuestros avisos por correo.", "Este enlace no funciona", "Escríbenos y te damos de baja nosotros.", "No se ha podido guardar", "Intentar otra vez"],
+    en: ["GBH Nutrition", "Stop getting these emails?", "Your account and your plan stay the same.", "Yes, no more emails", "Done", "You won't get any more emails of this kind.", "I want them back", "All back as before", "You will get our email notices again.", "This link doesn't work", "Write to us and we will take you off the list.", "We couldn't save that", "Try again"],
+    de: ["GBH Ernährung", "Keine E-Mails dieser Art mehr?", "Dein Konto und dein Plan bleiben unverändert.", "Ja, keine E-Mails mehr", "Erledigt", "Du bekommst keine E-Mails dieser Art mehr.", "Doch wieder erhalten", "Alles wie vorher", "Du bekommst unsere Hinweise wieder per E-Mail.", "Dieser Link funktioniert nicht", "Schreib uns, dann melden wir dich ab.", "Das konnte nicht gespeichert werden", "Noch einmal versuchen"],
+    fr: ["GBH Nutrition", "Ne plus recevoir ces e-mails ?", "Ton compte et ton plan ne changent pas.", "Oui, plus d'e-mails", "C'est fait", "Tu ne recevras plus d'e-mails de ce type.", "Je veux les recevoir à nouveau", "Tout est comme avant", "Tu recevras à nouveau nos avis par e-mail.", "Ce lien ne fonctionne pas", "Écris-nous et nous te désinscrirons.", "L'enregistrement a échoué", "Réessayer"],
+    pt: ["GBH Nutrição", "Deixar de receber estes emails?", "A tua conta e o teu plano ficam iguais.", "Sim, não quero mais", "Feito", "Não vais receber mais emails deste tipo.", "Quero voltar a recebê-los", "Tudo como antes", "Vais voltar a receber os nossos avisos por email.", "Esta ligação não funciona", "Escreve-nos e nós tratamos disso.", "Não foi possível guardar", "Tentar outra vez"],
+    it: ["GBH Nutrition", "Non ricevere più queste email?", "Il tuo account e il tuo piano restano uguali.", "Sì, non ne voglio più", "Fatto", "Non riceverai più email di questo tipo.", "Voglio riceverle di nuovo", "Tutto come prima", "Riceverai di nuovo i nostri avvisi via email.", "Questo link non funziona", "Scrivici e ti cancelliamo noi.", "Non è stato possibile salvare", "Riprova"],
+    sv: ["GBH Nutrition", "Sluta få de här mejlen?", "Ditt konto och din plan är oförändrade.", "Ja, inga fler mejl", "Klart", "Du får inga fler mejl av det här slaget.", "Jag vill ha dem igen", "Allt är som förut", "Du får våra meddelanden via mejl igen.", "Länken fungerar inte", "Skriv till oss så avregistrerar vi dig.", "Det gick inte att spara", "Försök igen"],
+    fi: ["GBH Nutrition", "Etkö halua enää näitä viestejä?", "Tilisi ja suunnitelmasi pysyvät ennallaan.", "En halua enempää viestejä", "Valmis", "Et saa enää tällaisia sähköposteja.", "Haluan ne takaisin", "Kaikki on ennallaan", "Saat taas ilmoituksemme sähköpostitse.", "Linkki ei toimi", "Kirjoita meille, niin poistamme sinut listalta.", "Tallennus ei onnistunut", "Yritä uudelleen"]
+  };
+  var q = new URLSearchParams(location.search), l = q.get("lang"), t = q.get("t") || "";
+  var k = l === "mx" ? "es" : Object.prototype.hasOwnProperty.call(T, l) ? l : "en", s = T[k], $ = function (i) { return document.getElementById(i); };
+  document.documentElement.lang = l === "mx" ? "es-MX" : k;
+  document.title = s[0]; $("marca").textContent = s[0];
+  function pinta(a, b, boton, suave, fn) {
+    $("t").textContent = a; $("x").textContent = b; $("b").textContent = "";
+    if (!boton) return;
+    var e = document.createElement("button");
+    e.textContent = boton; if (suave) e.className = "suave";
+    e.onclick = function () { e.disabled = true; fn(); };
+    $("b").appendChild(e);
+  }
+  function invalido() { pinta(s[9], s[10]); }
+  function pide(recibir) {
+    fetch("https://kszytoufvqogcitzbzqs.supabase.co/rest/v1/rpc/baja_updates", {
+      method: "POST",
+      headers: { apikey: "sb_publishable_pwP1RUUIoI84hzQWk9IYqg_Pe1yrCc5", "Content-Type": "application/json" },
+      body: JSON.stringify({ p_token: t, p_recibir: recibir })
+    }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (r) {
+      if (r === "baja") pinta(s[4], s[5], s[6], true, function () { pide(true); });
+      else if (r === "alta") pinta(s[7], s[8]);
+      else invalido();
+    }).catch(function () { pinta(s[11], "", s[12], false, function () { pide(recibir); }); });
+  }
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(t)) invalido();
+  else pinta(s[1], s[2], s[3], false, function () { pide(false); });
+})();
+</script>
+</body>
+</html>
