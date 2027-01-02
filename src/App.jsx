@@ -81,6 +81,8 @@ import { estadoPermiso, pedirPermiso, sincronizarAvisos, cancelarAvisos, alTocar
 import { TarjetaPermisoAvisos, FilaRecordatorios, PanelRecordatorios } from "./PanelAvisos";
 import { usePasosMovil } from "./usePasosMovil";                            // pasos del móvil, solos y en vivo (30-sep-2026)
 import { FilaPasosMovil } from "./PasosMovil";
+import { useSuenoMovil } from "./useSuenoMovil";
+import { FilaSuenoMovil } from "./SuenoMovil";
 import { DistribucionKcal, AlimentosDescartados, leerDescartes, escribirDescartes, BannerSemanaNueva,
          CabeceraPlan, PillTotal, PatronCocina, Recordatorios, BotonesGuardar, LETRA_BO } from "./PlanArcade";
 import { AltaEvitar } from "./AltaEvitar.jsx";
@@ -9742,6 +9744,19 @@ export function GBHApp(){
   });
   // Lo que enseña la misión: nunca menos de lo guardado (lo apuntado a mano no se pierde).
   const pasosVista = pasosMovil.estado==="vivo" ? Math.max(steps, pasosMovil.total||0) : steps;
+  // Sueño del móvil (2-ene-2027): con 7 horas o más la misión se marca sola; nunca se desmarca nada.
+  // Las 14 últimas noches viajan dentro de profiles.pasos_movil, que ya existe: sin columna nueva.
+  // El permiso no se pide el mismo día que el de los pasos ni encima de otra ventana.
+  const suenoMovil=useSuenoMovil({
+    nativo:ES_NATIVO, activo:profile?.pasos_movil_activo===true, perfilId:profile?.id||null, hoyKey,
+    puedePedir: tab==="home" && !consejoBloqueoRef.current && pasosMovil.estado!=="pedir" && String(profile?.pasos_movil?.pedido||"").slice(0,10)!==hoyKey,
+    libre: tab==="home" && !consejoBloqueoRef.current,
+    yaMarcado:!!tLog.sleep,
+    marcar:(min)=>{ toggleM("sleep"); const h=Math.floor(min/60), m=Math.round(min%60);
+      showT({icon:"🌙",title:lang==="es"?"Sueño apuntado solo":"Sleep logged for you",sub:lang==="es"?`${h} h ${m} min dormidas, según tu móvil`:`${h} h ${m} min of sleep, from your phone`}); },
+    nochesGuardadas:profile?.pasos_movil?.sueno, guardarNoches:(sueno)=>guardarRastroPasos({sueno}),
+    leerLocal:lsGet, escribirLocal:lsSet,
+  });
 
   // El pesaje con un valor dado. Lo usan la pestaña Peso (saveW) y «Pregúntale a Bo» (3-oct-2026,
   // BRIEF §18): la misma regla para los dos, y {ok} para que Bo sepa qué decir.
@@ -11991,7 +12006,7 @@ export function GBHApp(){
             </button>
           )}
 
-          <div data-tuto="sueno" className="stagger-in" style={{animationDelay:escalon(1)}}><MRow num="2" icon="🌙" label={t("sleepLabel")} done={tLog.sleep} onToggle={()=>toggleM("sleep")} xpR={5}/></div>
+          <div data-tuto="sueno" className="stagger-in" style={{animationDelay:escalon(1)}}><MRow num="2" icon="🌙" label={t("sleepLabel")} done={tLog.sleep} onToggle={()=>toggleM("sleep")} xpR={5}>{suenoMovil.estado!=="oculto"&&<FilaSuenoMovil T={T} lang={lang} {...suenoMovil}/>}</MRow></div>
           <div data-tuto="pasos" className="stagger-in" style={{animationDelay:escalon(2)}}><StepsWidget done={tLog.steps} stepCount={pasosVista} onToggle={()=>toggleM("steps")} onUpdateSteps={updSteps}
             movil={pasosMovil.estado==="oculto"?null:{estado:pasosMovil.estado, plataforma:pasosMovil.plataforma, lang, ocupado:pasosMovil.ocupado,
               sensor:pasosMovil.sensor, onAbrirAjustes:pasosMovil.abrirAjustes, onInstalar:pasosMovil.instalar, onReintentar:pasosMovil.reintentar}}/></div>
