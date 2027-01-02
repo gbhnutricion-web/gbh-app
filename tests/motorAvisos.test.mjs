@@ -4,7 +4,7 @@
 import test from 'node:test';
 import {
   planificarAvisos, normHora, idAviso, nombresDePlan, horarioDeTurno, diaPlan, horasTipicas,
-  HORIZONTE_DIAS, MAX_AVISOS, FRANJA_CASA,
+  HORIZONTE_DIAS, MAX_AVISOS, FRANJA_CASA, HORA_INFORME, SELLOS,
 } from '../src/motorAvisos.js';
 
 const ok = (c, m) => { if (!c) throw new Error(m || 'no se cumple'); };
@@ -29,7 +29,7 @@ export const CASOS = [
     igual(r.filter((a) => dia(a) === '2026-09-28').map(hhmm), ['07:00', '10:00', '12:30', '15:00', '17:30', '21:00'], 'horas de hoy');
     ok(!r.some((a) => a.tipo === 'registro'), 'con avisos de comida no hay registro aparte');
     const comida = r.find((a) => dia(a) === '2026-09-28' && a.toma === 'Comida');
-    igual(comida.titulo, '🍽️ Comida · 12:30');
+    igual(comida.titulo, 'Comida · 12:30');
     ok(comida.cuerpo.includes('Pollo al curry con arroz'), comida.cuerpo);
     const cena = r.find((a) => dia(a) === '2026-09-28' && a.toma === 'Cena');
     ok(cena.cuerpo.endsWith('Y de paso, marca lo de hoy.'), 'el registro va dentro de la cena: ' + cena.cuerpo);
@@ -92,7 +92,7 @@ export const CASOS = [
   { que: 'medicación: en la pantalla de bloqueo no sale el nombre; el suplemento sí', prueba: () => {
     const r = planificarAvisos({ ahora: F(28, 6), prefs: { registro: false, pesaje: false },
       supl: [{ nombre: 'Metformina', tipo: 'Medicación', hora: '08:00' }, { nombre: 'Creatina', tipo: 'Suplemento', hora: '9:15' }] });
-    igual(r.filter((a) => dia(a) === '2026-09-28').map((a) => a.titulo), ['💊 Tu toma de las 08:00', '💪 Creatina · 09:15']);
+    igual(r.filter((a) => dia(a) === '2026-09-28').map((a) => a.titulo), ['Tu toma de las 08:00', 'Creatina · 09:15']);
     ok(!r.some((a) => `${a.titulo} ${a.cuerpo}`.includes('Metformina')), 'el nombre de la medicación no viaja');
   } },
   { que: 'pesaje: el martes deja solo el del miércoles a las 09:30', prueba: () => {
@@ -145,10 +145,10 @@ export const CASOS = [
   } },
   { que: 'en inglés', prueba: () => {
     const r = planificarAvisos({ ...ELIA, lang: 'en', ahora: F(28, 6), racha: 8 });
-    igual(r.find((a) => a.toma === 'Comida').titulo, '🍽️ Lunch · 12:30');
+    igual(r.find((a) => a.toma === 'Comida').titulo, 'Lunch · 12:30');
     ok(r.find((a) => a.toma === 'Cena').cuerpo.endsWith("And while you're at it, log today."));
     const s = planificarAvisos({ lang: 'en', ahora: FO(3, 8), prefs: { registro: false, pesaje: false, tomas: false }, semana: { activa: true, fechaGen: null } });
-    igual(s[0].titulo, '🗓️ Your new week is ready to generate');
+    igual(s[0].titulo, 'Your new week is ready to generate');
   } },
   { que: 'normHora entiende las horas como las escribe un paciente', prueba: () => {
     igual(['7am', '7', '07:00', '12:30', '9.15', '1730', '7pm', '12am', '21h', ' 10 am '].map(normHora),
@@ -199,4 +199,34 @@ test('la hora y el suplemento se leen a la manera de cada sitio sin cambiar cuá
   igual(b.map((x) => [x.id, hhmm(x)]), a.map((x) => [x.id, hhmm(x)]));
   ok(a.some((x) => x.titulo.includes('Creatina · 16:00')), 'sin funciones, como siempre');
   ok(b.some((x) => x.titulo.includes('CREATINA · <16:00>')) && b.some((x) => x.titulo.includes('<15:00> dose')), 'con ellas, lo que digan');
+});
+
+test('la comida también dice la hora a la manera de cada sitio', () => {
+  const base = { ...ELIA, ahora: F(28), lang: 'en', supl: [], prefs: { comidas: true, registro: false, pesaje: false, semana: false } };
+  const a = planificarAvisos(base);
+  const b = planificarAvisos({ ...base, verHora: (h) => `<${h}>` });
+  ok(a.length > 0 && a.every((x) => / · \d\d:\d\d$/.test(x.titulo)), 'sin función, 24 horas');
+  ok(b.every((x) => / · <\d\d:\d\d>$/.test(x.titulo)), 'con ella, lo que diga');
+  igual(b.map((x) => [x.id, hhmm(x)]), a.map((x) => [x.id, hhmm(x)]), 'y suena a la misma hora');
+});
+
+test('cada aviso lleva el sello de lo que toca y ningún emoji en el título', () => {
+  const r = planificarAvisos({ ...ELIA, ahora: F(28), prefs: { comidas: true, tomas: true, registro: true, pesaje: true, semana: true, informe: true },
+    supl: [{ nombre: 'Metformina', tipo: 'Medicación', hora: '15:00' }, { nombre: 'Creatina', tipo: 'Suplemento', hora: '16:00' }],
+    semana: { activa: true, fechaGen: '2026-09-21' }, informe: { activa: true } });
+  ok(r.length > 0 && r.every((a) => SELLOS[a.sello]), 'todos con un sello que existe');
+  ok(r.every((a) => !/\p{Extended_Pictographic}/u.test(a.titulo)), 'el dibujo va en la miniatura, no en el título');
+  ok(r.some((a) => a.sello === 'medicacion') && r.every((a) => !/Metformina/.test(a.titulo + a.cuerpo)), 'la medicación, con el suyo y sin nombrarla');
+  ok(r.some((a) => a.sello === 'suplemento'), 'el suplemento, con el suyo');
+});
+
+test('el informe avisa el domingo a las 11:30, solo si va a salir', () => {
+  const base = { ahora: F(28), prefs: { tomas: false, registro: false, pesaje: false, semana: false } };
+  const r = planificarAvisos({ ...base, informe: { activa: true } });
+  igual(r.map((a) => [a.tipo, dia(a), hhmm(a), a.destino]), [['informe', '2026-10-04', HORA_INFORME, 'informe']]);
+  igual(planificarAvisos({ ...base, informe: { activa: false } }).length, 0, 'sin informe no hay aviso');
+  igual(planificarAvisos(base).length, 0, 'y sin decir nada tampoco');
+  igual(planificarAvisos({ ...base, prefs: { ...base.prefs, informe: false }, informe: { activa: true } }).length, 0, 'apagado por la persona');
+  igual(planificarAvisos({ ...base, ahora: FO(4, 12), informe: { activa: true } }).map(dia), [], 'pasada la hora, espera a saber si hay otro');
+  igual(planificarAvisos({ ...base, lang: 'en', informe: { activa: true } })[0].titulo, 'Your weekly report is ready');
 });

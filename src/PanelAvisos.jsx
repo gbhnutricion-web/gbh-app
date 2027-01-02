@@ -11,6 +11,7 @@
 //    selector «esta semana» — §2-bis.
 import React from "react";
 import { TOMAS_ORDEN, PREFS_POR_DEFECTO, normHora, horasTipicas } from "./motorAvisos";
+import { cadena, verHora } from "./i18n/capa.js";
 import { Atras } from "./atras.js";
 
 const TXT = {
@@ -26,6 +27,7 @@ const TXT = {
       registro: ["📝", "Registro del día", "A las 20:00 si te queda algo por marcar, con tu racha si la tienes"],
       pesaje: ["⚖️", "Pesaje", "Miércoles y fin de semana, si aún no te has pesado"],
       semana: ["🗓️", "Semana nueva", "Los lunes, cuando ya puedes generar tu semana"],
+      informe: ["📊", "Informe de la semana", "Los domingos, cuando tienes tu informe en el correo"],
     },
     registroDentro: "Con los avisos de comida, va dentro del de la última comida",
     horarioTit: "Tu horario de comidas", semana: "Esta semana voy de", manana: "☀️ Mañana", tarde: "🌙 Tarde",
@@ -51,6 +53,7 @@ const TXT = {
       registro: ["📝", "Daily log", "At 20:00 if something is still to log, with your streak if you have one"],
       pesaje: ["⚖️", "Weigh-in", "Wednesday and weekend, if you haven't weighed in yet"],
       semana: ["🗓️", "New week", "On Mondays, when you can generate your week"],
+      informe: ["📊", "Weekly report", "On Sundays, when your report reaches your inbox"],
     },
     registroDentro: "With meal reminders, it goes inside the last meal's one",
     horarioTit: "Your meal times", semana: "This week I'm on", manana: "☀️ Morning", tarde: "🌙 Afternoon",
@@ -66,9 +69,9 @@ const TXT = {
   },
 };
 const tx = (lang) => TXT[lang === "en" ? "en" : "es"];
-const TIPOS_UI = ["comidas", "tomas", "registro", "pesaje", "semana"];
+const TIPOS_UI = ["comidas", "tomas", "registro", "pesaje", "semana", "informe"];
 // «Semana nueva» solo tiene sentido con el candado semanal del estándar.
-const tiposDe = (esEstandar) => TIPOS_UI.filter((k) => k !== "semana" || esEstandar);
+const tiposDe = (esEstandar) => TIPOS_UI.filter((k) => (k !== "semana" && k !== "informe") || esEstandar);
 
 export function TarjetaPermisoAvisos({ lang = "es", T, onSi, onAhoraNo }) {
   const s = tx(lang);
@@ -180,7 +183,8 @@ export function PanelRecordatorios({ lang = "es", T, prefs, horario, permiso, to
         <div style={caja}>
           {tiposDe(esEstandar).map((k, i) => {
             const [ic, tit, sub] = s.tipos[k];
-            const nota = k === "registro" && p.comidas ? s.registroDentro : sub;
+            // La hora del texto, a la manera del paciente (en Estados Unidos, 8:00 PM).
+            const nota = cadena(k === "registro" && p.comidas ? s.registroDentro : sub).replace("20:00", verHora("20:00"));
             return (
               <div key={k} data-tipo={k} style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 0",
                 borderTop: i ? "1px solid rgba(255,255,255,0.07)" : "none" }}>

@@ -17,7 +17,15 @@ export const HORA_SEMANA = '09:30';   // lunes: la semana nueva del estándar ya
 // MAESTRO-2026-695: «la de registro y racha se pisan entre sí, deja la de registro solo»).
 export const RACHA_MINIMA = 3;        // como el rescate de dentro: una racha corta no se nombra
 export const FRANJA_CASA = ['09:00', '21:30'];   // avisos de la casa; los del paciente suenan a su hora (§3.5)
-export const PREFS_POR_DEFECTO = { comidas: false, tomas: true, registro: true, pesaje: true, semana: true };
+export const PREFS_POR_DEFECTO = { comidas: false, tomas: true, registro: true, pesaje: true, semana: true, informe: true };
+// El informe de la semana llega por correo el domingo por la mañana; el aviso va después y lejos
+// del de pesarse (10:30). Se programa con una semana de margen porque quien no abra la app desde
+// el viernes también tiene que enterarse.
+export const HORA_INFORME = '11:30';
+export const HORIZONTE_INFORME = 7;
+// Dibujo de cada aviso. Ya no va dentro del título (ahí cada móvil pone su emoji): se pinta en la
+// miniatura, sobre la oveja del paciente, con los mismos dibujos en relieve que lleva la app.
+export const SELLOS = { comidas: '🍽️', medicacion: '💊', suplemento: '💪', registro: '📝', pesaje: '⚖️', semana: '🗓️', informe: '📊' };
 export const TURNOS = ['manana', 'tarde'];
 // Horas que se proponen al encender «Comidas» con el turno vacío, solo para las comidas del
 // plan del paciente; él las cambia por las suyas (orden de Alejandro, 28-sep-2026, MAESTRO-2026-698).
@@ -92,13 +100,15 @@ const TX = {
     registroQueda: (l, n) => `Te ${n === 1 ? 'queda' : 'quedan'} ${l} por marcar.`,
     registroGen: 'Marca lo que has comido: son diez segundos.',
     racha: (n) => ` Tu racha de ${n} días te espera.`,
-    medTit: (h) => `💊 Tu toma de las ${h}`,
-    suplTit: (n, h) => `💪 ${n} · ${h}`,
+    medTit: (h) => `Tu toma de las ${h}`,
+    suplTit: (n, h) => `${n} · ${h}`,
     tomaCuerpo: 'Toca para marcarla como hecha.',
-    pesoTit: '⚖️ Hoy toca pesarse',
+    pesoTit: 'Hoy toca pesarse',
     pesoCuerpo: 'Te llevo directamente a Medidas.',
-    semanaTit: '🗓️ Tu semana nueva ya se puede generar',
+    semanaTit: 'Tu semana nueva ya se puede generar',
     semanaCuerpo: 'Elige tu programación y en un minuto la tienes.',
+    informeTit: 'Tu informe de la semana ya está listo',
+    informeCuerpo: 'Comidas, sueño, pasos y peso de tus últimos siete días. Toca para verlo.',
   },
   en: {
     toma: { Desayuno: 'Breakfast', Almuerzo: 'Morning snack', Comida: 'Lunch', Merienda: 'Afternoon snack', Cena: 'Dinner' },
@@ -111,13 +121,15 @@ const TX = {
     registroQueda: (l) => `You still have ${l} to log.`,
     registroGen: 'Log what you ate: it takes ten seconds.',
     racha: (n) => ` Your ${n}-day streak is waiting.`,
-    medTit: (h) => `💊 Your ${h} dose`,
-    suplTit: (n, h) => `💪 ${n} · ${h}`,
+    medTit: (h) => `Your ${h} dose`,
+    suplTit: (n, h) => `${n} · ${h}`,
     tomaCuerpo: 'Tap to mark it as done.',
-    pesoTit: '⚖️ Weigh-in day',
+    pesoTit: 'Weigh-in day',
     pesoCuerpo: "I'll take you straight to Measurements.",
-    semanaTit: '🗓️ Your new week is ready to generate',
+    semanaTit: 'Your new week is ready to generate',
     semanaCuerpo: 'Pick your programme and have it in a minute.',
+    informeTit: 'Your weekly report is ready',
+    informeCuerpo: 'Meals, sleep, steps and weight from your last seven days. Tap to see it.',
   },
 };
 
@@ -134,7 +146,7 @@ export const lunesDe = (d) => { const x = new Date(d.getFullYear(), d.getMonth()
 //   supl [{nombre,tipo,hora}], suplHechosHoy {nombre:true}, pesadoVentanaActual (ya hay peso
 //   en la ventana en curso), semana {activa (estándar fuera de la prueba), fechaGen (del plan
 //   más reciente)}, horizonteDias.
-// Salida: [{id, at, titulo, cuerpo, tipo, destino, fecha, toma?}] por hora, sin nada pasado.
+// Salida: [{id, at, titulo, cuerpo, tipo, destino, fecha, sello, toma?}] por hora, sin nada pasado.
 export function planificarAvisos(e = {}) {
   const ahora = e.ahora instanceof Date ? e.ahora : new Date();
   const t = TX[e.lang === 'en' ? 'en' : 'es'];
@@ -163,7 +175,7 @@ export function planificarAvisos(e = {}) {
       let cuerpo = plato ? t.comidaCon(plato) : t.comidaSin;
       if (prefs.registro && tm === ultima) cuerpo += t.yRegistro;      // el de las 20:00 va dentro
       poner({ tipo: 'comidas', fecha, clave: tm, toma: tm, at: enFecha(dia, horas[tm]),
-              titulo: `🍽️ ${t.toma[tm]} · ${horas[tm]}`, cuerpo, destino: 'plan' });
+              titulo: `${t.toma[tm]} · ${verH(horas[tm])}`, cuerpo, destino: 'plan', sello: 'comidas' });
     }
 
     // 2 · Registro de las 20:00, solo si ese día no hay avisos de comida.
@@ -173,7 +185,7 @@ export function planificarAvisos(e = {}) {
         let cuerpo = hoy ? t.registroQueda(unir(pend.map((tm) => t.art[tm]), t.y), pend.length) : t.registroGen;
         // La racha va aquí dentro y no en un aviso aparte (MAESTRO-2026-695).
         if (hoy && (e.racha || 0) >= RACHA_MINIMA) cuerpo += t.racha(e.racha);
-        poner({ tipo: 'registro', fecha, at: enFecha(dia, HORA_REGISTRO), titulo: t.registroTit, cuerpo, destino: 'plan' });
+        poner({ tipo: 'registro', fecha, at: enFecha(dia, HORA_REGISTRO), titulo: t.registroTit, cuerpo, destino: 'plan', sello: 'registro' });
       }
     }
 
@@ -185,7 +197,7 @@ export function planificarAvisos(e = {}) {
       if (hoy && e.suplHechosHoy && e.suplHechosHoy[nombre]) continue;
       const med = /^medicaci[oó]n$/i.test(String((it && it.tipo) || '').trim());   // en la pantalla de bloqueo, sin nombre (§3.7)
       poner({ tipo: 'tomas', fecha, clave: nombre, at: enFecha(dia, h),
-              titulo: med ? t.medTit(verH(h)) : t.suplTit(e.verSupl ? e.verSupl(nombre) : nombre, verH(h)), cuerpo: t.tomaCuerpo, destino: 'home' });
+              titulo: med ? t.medTit(verH(h)) : t.suplTit(e.verSupl ? e.verSupl(nombre) : nombre, verH(h)), cuerpo: t.tomaCuerpo, destino: 'home', sello: med ? 'medicacion' : 'suplemento' });
     }
 
     // 4 · Pesaje: miércoles y fin de semana, salvo que la ventana en curso ya tenga peso.
@@ -193,7 +205,7 @@ export function planificarAvisos(e = {}) {
       const deLaVentanaActual = ventanaKeys(ahora).includes(fecha);
       if (!(deLaVentanaActual && e.pesadoVentanaActual)) {
         poner({ tipo: 'pesaje', fecha, at: enFecha(dia, HORA_PESAJE[dia.getDay()]),
-                titulo: t.pesoTit, cuerpo: t.pesoCuerpo, destino: 'medidas' });
+                titulo: t.pesoTit, cuerpo: t.pesoCuerpo, destino: 'medidas', sello: 'pesaje' });
       }
     }
 
@@ -204,8 +216,17 @@ export function planificarAvisos(e = {}) {
       const deEstaSemana = !!(fg && !isNaN(fg) && lunesDe(fg) >= fecha);
       if (!deEstaSemana) {
         poner({ tipo: 'semana', fecha, at: enFecha(dia, HORA_SEMANA),
-                titulo: t.semanaTit, cuerpo: t.semanaCuerpo, destino: 'plan' });
+                titulo: t.semanaTit, cuerpo: t.semanaCuerpo, destino: 'plan', sello: 'semana' });
       }
+    }
+  }
+  // 6 · Informe de la semana: el domingo, solo a quien le sale (estándar y con días registrados).
+  if (prefs.informe && e.informe && e.informe.activa) {
+    for (let i = 0; i < HORIZONTE_INFORME; i++) {
+      const dia = masDias(ahora, i);
+      if (dia.getDay() !== 0) continue;
+      poner({ tipo: 'informe', fecha: claveDia(dia), at: enFecha(dia, HORA_INFORME),
+              titulo: t.informeTit, cuerpo: t.informeCuerpo, destino: 'informe', sello: 'informe' });
     }
   }
   out.sort((a, b) => a.at - b.at);

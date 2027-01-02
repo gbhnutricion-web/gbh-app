@@ -2,6 +2,7 @@
 // de lana y se reutiliza. Rankings: <img>. Juegos: lienzos ya pintados que se copian
 // en cada cuadro (una copia, en vez de cientos de rectángulos).
 import { crearBo, ESTADOS_BO } from "./boBola.js";
+import { urlIcono } from "./iconos3d.js";
 
 const NS = "http://www.w3.org/2000/svg";
 // Posturas que solo usan los juegos. `giro`: hacia dónde mira (radianes).
@@ -37,29 +38,46 @@ export function urlBo(color, ropa = [], estado = "feliz", encuadre = "caja") {
   return u;
 }
 
-// Bo de cara en PNG cuadrado (base64 sin cabecera), para los avisos del móvil: el sistema
-// no sabe pintar SVG. Si algo falla devuelve '' y el aviso sale sin avatar.
-export function pngBo(color, ropa = [], lado = 192) {
-  return new Promise((ok) => {
-    const fin = setTimeout(() => ok(""), 4000);
-    try {
-      const im = new Image();
-      im.onerror = () => { clearTimeout(fin); ok(""); };
-      im.onload = () => {
-        clearTimeout(fin);
-        try {
-          const c = document.createElement("canvas");
-          c.width = c.height = lado;
-          const x = c.getContext("2d");
-          x.fillStyle = "#0F4A2A"; x.fillRect(0, 0, lado, lado);
-          const m = lado * .05;
-          x.drawImage(im, m, m, lado - 2 * m, lado - 2 * m);
-          ok(c.toDataURL("image/png").split(",")[1] || "");
-        } catch { ok(""); }
-      };
-      im.src = urlBo(color, ropa, "feliz", "cara");
-    } catch { clearTimeout(fin); ok(""); }
-  });
+const cargar = (src) => new Promise((ok) => {
+  const im = new Image();
+  im.onload = () => ok(im);
+  im.onerror = () => ok(null);
+  im.src = src;
+});
+
+/**
+ * La oveja del paciente en PNG, una por clase de aviso, con el dibujo del aviso en la esquina.
+ * `sellos` = { clave: emoji }. Devuelve { clave: base64 }; si la oveja no carga, {} y el aviso sale
+ * sin miniatura; si no carga un dibujo, esa miniatura lleva solo la oveja.
+ */
+export async function pngsBo(color, ropa = [], sellos = {}, lado = 192) {
+  const trabajo = (async () => {
+    const bo = await cargar(urlBo(color, ropa, "feliz", "cara"));
+    if (!bo) return {};
+    const fuera = {};
+    for (const [clave, emoji] of Object.entries(sellos)) {
+      const u = emoji ? urlIcono(emoji) : null;
+      const dibujo = u ? await cargar(u) : null;
+      const c = document.createElement("canvas");
+      c.width = c.height = lado;
+      const x = c.getContext("2d");
+      x.fillStyle = "#0F4A2A"; x.fillRect(0, 0, lado, lado);
+      const m = lado * .05;
+      if (dibujo) {
+        // La oveja se aparta un poco arriba a la izquierda para que el dibujo no le tape la cara.
+        x.drawImage(bo, 0, 0, lado * .84, lado * .84);
+        const r = lado * .235, cx = lado - r - lado * .03, cy = lado - r - lado * .03;
+        x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2);
+        x.fillStyle = "#FAFDF6"; x.fill();
+        x.lineWidth = lado * .022; x.strokeStyle = "#C9A84C"; x.stroke();
+        const d = r * 1.5;
+        x.drawImage(dibujo, cx - d / 2, cy - d / 2, d, d);
+      } else x.drawImage(bo, m, m, lado - 2 * m, lado - 2 * m);
+      fuera[clave] = c.toDataURL("image/png").split(",")[1] || "";
+    }
+    return fuera;
+  })().catch(() => ({}));
+  return Promise.race([trabajo, new Promise((ok) => setTimeout(() => ok({}), 4000))]);
 }
 
 // Un SVG pintado una sola vez en su propio lienzo, a la resolución del juego.

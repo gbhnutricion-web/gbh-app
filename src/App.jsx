@@ -6,7 +6,7 @@ import { correoPin } from "./correoPin.js"; // correo del PIN en el idioma de la
 import { elegirUnidades, enCocina, esAmericano, estatura, leerPeso, lienzoAmericano, uPeso, verEstatura, verPeso } from "./unidades.js"; // libras y pies (30-dic-2026)
 import { CampoMedida } from "./CampoMedida.jsx";
 import { Bandera, SelectorIdioma } from "./Desplegable.jsx";
-import { urlBo, pngBo } from "./boImagen.js";                                  // Bo dibujado una vez: rankings y juegos
+import { urlBo, pngsBo } from "./boImagen.js";                                  // Bo dibujado una vez: rankings y juegos
 // Medidas corporales (silueta por zonas, perímetros y pliegues): módulo aparte,
 // recibe sbReq/T/Card por props para que este fichero solo cambie en 3 sitios.
 import { SelectorMedidas, MedidasCorporales } from "./MedidasCorporales";
@@ -76,7 +76,7 @@ import { BarraPestanas } from "./BarraPestanas";                         // la b
 import { FuentesCientificas, EnlaceFuentes, abrirFuentes } from "./FuentesCientificas"; // fuentes con enlace de cada recomendación (Apple 1.4.1, 7-nov-2026)
 import { HojaCompraApple, ControlSuscripcionIOS, abrirCompraApple } from "./CompraApple"; // compra de Apple del Estándar en iOS (PEND-2026-319, 11-nov-2026)
 import { escucharComprasApple, productoEstandarIOS, semanaGratis, sincronizarComprasApple } from "./comprasApple";
-import { planificarAvisos, nombresDePlan, PREFS_POR_DEFECTO as AVISOS_PREFS, TOMAS_ORDEN as AVISOS_TOMAS } from "./motorAvisos"; // avisos fuera de la app, fase 1 (28-sep-2026)
+import { planificarAvisos, nombresDePlan, PREFS_POR_DEFECTO as AVISOS_PREFS, SELLOS as AVISOS_SELLOS, TOMAS_ORDEN as AVISOS_TOMAS } from "./motorAvisos"; // avisos fuera de la app, fase 1 (28-sep-2026)
 import { estadoPermiso, pedirPermiso, sincronizarAvisos, cancelarAvisos, alTocarAviso, plataforma as plataformaNativa } from "./avisosNativos";
 import { TarjetaPermisoAvisos, FilaRecordatorios, PanelRecordatorios } from "./PanelAvisos";
 import { usePasosMovil } from "./usePasosMovil";                            // pasos del móvil, solos y en vivo (30-sep-2026)
@@ -9233,8 +9233,10 @@ export function GBHApp(){
           pesadoVentanaActual:!!pesajeEnVentana(weights),
           semana:{activa:profile?.plan==="standard" && !trialDiasRest, fechaGen:planFechaGen},
         });
-        // Cada aviso lleva la cara de la oveja del paciente, con su color y su ropa.
-        pngBo(COLORES.find(c=>c.id===boColor)||COLORES[0], boEquipados||[])
+        // Cada aviso lleva la cara de la oveja del paciente, con su color y su ropa, y el dibujo
+        // de lo que toca. Solo se pintan las miniaturas de los avisos que van en esta lista.
+        pngsBo(COLORES.find(c=>c.id===boColor)||COLORES[0], boEquipados||[],
+               Object.fromEntries([...new Set(lista.map(a=>a.sello))].map(k=>[k,AVISOS_SELLOS[k]])))
           .then(av=>{ if(vivo) return sincronizarAvisos(lista, av); })
           .then(r=>{ if(r?.ok) lsSet(kProg, r.programados>0); });
       }catch{}

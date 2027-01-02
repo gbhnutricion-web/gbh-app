@@ -52,10 +52,11 @@ export async function pedirPermiso() {
 
 // Deja programada EXACTAMENTE la lista: cancela lo pendiente y programa lo nuevo. Es
 // idempotente (los IDs son estables) y la app no programa nada más que esto.
-// `avatar`: PNG en base64 de la oveja del paciente (boImagen.pngBo). El complemento no lo
-// conoce de serie: lo guardan los parches de scripts/prep-native.mjs (rama tiendas), y cada
-// aviso lo pide por el nombre 'gbh_avatar'. Si programar con avatar falla, se programa sin él.
-export async function sincronizarAvisos(lista, avatar = '') {
+// `avatares`: un PNG en base64 por clase de aviso (boImagen.pngsBo): la oveja del paciente con
+// el dibujo de lo que toca. El complemento no los conoce de serie: los guardan los parches de
+// scripts/prep-native.mjs (rama tiendas), y cada aviso pide el suyo por su nombre
+// ('gbh_avatar_comidas'…). Si programar con miniaturas falla, se programa sin ellas.
+export async function sincronizarAvisos(lista, avatares = {}) {
   if (!disponible()) return { ok: false, motivo: 'no-disponible' };
   try {
     if ((await LocalNotifications.checkPermissions()).display !== 'granted') return { ok: false, motivo: 'sin-permiso' };
@@ -64,11 +65,11 @@ export async function sincronizarAvisos(lista, avatar = '') {
     if (!lista || !lista.length) return { ok: true, programados: 0, cancelados: pend.length };
     const canal = await asegurarCanal();
     const ios = Capacitor.getPlatform() === 'ios';
-    const conAvatar = ios ? { attachments: [{ id: 'bo', url: 'gbh-avatar' }] } : { largeIcon: 'gbh_avatar' };
+    const conAvatar = (sello) => (ios ? { attachments: [{ id: 'bo', url: `gbh-avatar-${sello}` }] } : { largeIcon: `gbh_avatar_${sello}` });
     const programar = (av) => LocalNotifications.schedule({
-      ...(av ? { avatar: av } : {}),
+      ...(av ? { avatares: av } : {}),
       notifications: lista.map((a) => ({
-        ...(av ? conAvatar : {}),
+        ...(av && av[a.sello] ? conAvatar(a.sello) : {}),
         id: a.id,
         title: cadena(a.titulo),
         body: cadena(a.cuerpo),
@@ -84,8 +85,8 @@ export async function sincronizarAvisos(lista, avatar = '') {
         extra: { destino: a.destino, tipo: a.tipo, fecha: a.fecha, toma: a.toma || null },
       })),
     });
-    if (avatar) { try { await programar(avatar); } catch { await programar(''); } }
-    else await programar('');
+    if (avatares && Object.keys(avatares).length) { try { await programar(avatares); } catch { await programar(null); } }
+    else await programar(null);
     return { ok: true, programados: lista.length, cancelados: pend.length };
   } catch (err) {
     return { ok: false, motivo: String((err && err.message) || err) };
