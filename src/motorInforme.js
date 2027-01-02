@@ -129,3 +129,35 @@ export function resumenInforme({ logs, pesos, planes, fin, sueno = null, inicio 
 
 // Último sábado ya cerrado para un día dado: el domingo, el de ayer. `hoy` en AAAA-MM-DD local.
 export const ultimoSabado = (hoy) => masDias(hoy, -(dow(hoy) % 7 + 1));
+
+// ── Para la app ──────────────────────────────────────────────────────────────
+/** El sábado que cerrará el próximo informe; en domingo, el de ayer (es el que sale hoy). */
+export const sabadoDelProximo = (hoy) => { const s = ultimoSabado(hoy); return dow(hoy) === 7 ? s : masDias(s, 7); };
+/** Días con algo apuntado en esa semana, con los registros tal como los guarda el móvil. */
+export function diasConRegistro(logs, fin) {
+  const ini = masDias(fin, -6), dias = new Set();
+  for (const l of Array.isArray(logs) ? logs : []) {
+    const f = String(l?.date || "").slice(0, 10), m = l?.meals || {};
+    if (f < ini || f > fin) continue;
+    if (l.hydration === true || l.steps === true || l.sleep === true || l.diet === true || num(l.sc) >= META_PASOS
+      || TOMAS.some((t) => m[t]) || Object.keys(m).some((k) => k.startsWith("supl|") && m[k] === "hecho")) dias.add(f);
+  }
+  return dias.size;
+}
+/**
+ * Lee del servidor lo mismo que el correo y devuelve el resumen de la última semana cerrada.
+ * `pedir(ruta)` es el GET de la app. Sin red, o a medias, null: un informe con huecos engaña.
+ */
+export async function leerInforme(pedir, perfil, hoy) {
+  const fin = ultimoSabado(hoy), id = `profile_id=eq.${perfil.id}`;
+  const [logs, pesos, planes, mio] = await Promise.all([
+    pedir(`daily_logs?${id}&log_date=gte.${masDias(fin, -13)}&log_date=lte.${fin}&select=log_date,meals_log,meals_real,diet_followed,steps_done,hydration_done,sleep_done,sc`),
+    pedir(`weight_logs?${id}&log_date=lte.${fin}&select=log_date,weight_kg&order=log_date.desc&limit=60`),
+    pedir(`weekly_plans?${id}&fecha_gen=lt.${masDias(fin, 1)}&select=plan_json,fecha_gen&order=fecha_gen.desc.nullslast&limit=6`),
+    pedir(`profiles?id=eq.${perfil.id}&select=pasos_movil,initial_weight,goal_weight&limit=1`),
+  ]);
+  if (![logs, pesos, planes, mio].every(Array.isArray)) return null;
+  const p = mio[0] || {};
+  return resumenInforme({ logs, pesos, planes, fin, sueno: { ...(perfil.pasos_movil?.sueno || {}), ...(p.pasos_movil?.sueno || {}) },
+    inicio: p.initial_weight ?? perfil.initial_weight, objetivo: p.goal_weight ?? perfil.goal_weight });
+}

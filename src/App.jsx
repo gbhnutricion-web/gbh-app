@@ -6,6 +6,7 @@ import { correoPin } from "./correoPin.js"; // correo del PIN en el idioma de la
 import { elegirUnidades, enCocina, esAmericano, estatura, leerPeso, lienzoAmericano, uPeso, verEstatura, verPeso } from "./unidades.js"; // libras y pies (30-dic-2026)
 import { CampoMedida } from "./CampoMedida.jsx";
 import { Bandera, SelectorIdioma } from "./Desplegable.jsx";
+import { MIN_DIAS as INFORME_MIN, diasConRegistro, leerInforme, masDias, sabadoDelProximo, ultimoSabado } from "./motorInforme.js"; // informe de la semana
 import { urlBo, pngsBo } from "./boImagen.js";                                  // Bo dibujado una vez: rankings y juegos
 // Medidas corporales (silueta por zonas, perímetros y pliegues): módulo aparte,
 // recibe sbReq/T/Card por props para que este fichero solo cambie en 3 sitios.
@@ -19,6 +20,7 @@ const Halterofilia = React.lazy(() => import("./Halterofilia.jsx"));
 const RankingSinclair = React.lazy(() => import("./RankingSinclair.jsx"));
 const DueloOvejas = React.lazy(() => import("./DueloOvejas.jsx"));
 const EditorBo = React.lazy(() => import("./EditorBo.jsx"));
+const InformeSemanal = React.lazy(() => import("./InformeSemanal.jsx"));   // 📊 el informe del domingo (2-ene-2027)
 const FotoPlatoInicio = React.lazy(() => import("./FotoPlato.jsx").then(m => ({ default: m.FotoPlato })));   // 📸 en Inicio
 const PlanTab = React.lazy(() => import("./PlanTab.jsx"));
 const Gimnasios = React.lazy(() => import("./Gimnasios.jsx"));   // landing /gimnasios
@@ -9210,6 +9212,23 @@ export function GBHApp(){
     document.addEventListener("visibilitychange",onVis);
     return ()=>{ vivo=false; document.removeEventListener("visibilitychange",onVis); };
   },[avisosOn]);
+  // 📊 Informe de la semana (2-ene-2027). Su aviso solo se programa si el domingo habrá informe:
+  // Estándar y tres días apuntados en la semana que cierra. Así el aviso nunca lleva a una ventana vacía.
+  const [informe,setInforme]=useState(null);
+  const informeAbierto=!!informe&&profile?.plan==="standard";
+  const informeListo=profile?.plan==="standard" && diasConRegistro(logs,sabadoDelProximo(toKey()))>=INFORME_MIN;
+  // El correo del domingo sale en el idioma y las unidades de la app: se guardan en la cuenta si han cambiado.
+  // Se lee antes de escribir: mientras la base no tenga las columnas, la lectura falla y no se escribe nada.
+  useEffect(()=>{
+    const id=profile?.id; if(!id||profile.plan!=="standard") return;
+    const mio={idioma:idiomaApp(),unidades:esAmericano()?"americano":"metrico"}, k=`gbh:idiomacuenta:${id}`, v=`${mio.idioma}|${mio.unidades}`;
+    if(lsGet(k,"")===v) return;
+    sbReq("GET",`profiles?id=eq.${id}&select=idioma,unidades&limit=1`).then(r=>{
+      if(!r?.length) return;
+      if(r[0].idioma===mio.idioma&&r[0].unidades===mio.unidades) lsSet(k,v);
+      else sbReq("PATCH",`profiles?id=eq.${id}`,mio);
+    });
+  },[profile?.id,profile?.plan,lang]);
   // El aviso de la comida dice el plato en el idioma de la app (los nombres guardados están en español).
   const planNombresVis=lang==='en'&&planNombres
     ?Object.fromEntries(Object.entries(planNombres).map(([tm,dd])=>[tm,Object.fromEntries(Object.entries(dd||{}).map(([d,n])=>[d,nomEn(n)]))])):planNombres;
@@ -9232,6 +9251,7 @@ export function GBHApp(){
           supl:suplPlan||[], verHora, verSupl, suplHechosHoy:lsGet(suplHechosKey(profile.id,toKey()),{}),
           pesadoVentanaActual:!!pesajeEnVentana(weights),
           semana:{activa:profile?.plan==="standard" && !trialDiasRest, fechaGen:planFechaGen},
+          informe:{activa:informeListo},
         });
         // Cada aviso lleva la cara de la oveja del paciente, con su color y su ropa, y el dibujo
         // de lo que toca. Solo se pintan las miniaturas de los avisos que van en esta lista.
@@ -9244,7 +9264,7 @@ export function GBHApp(){
     return ()=>{ vivo=false; clearTimeout(tmr); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[avisosOn, avisosPermiso, JSON.stringify(avisosCfg||null), planTomas, JSON.stringify(planNombresVis||null), mealsHoy, tLog.diet, streak, suplPlan, weights, hoyKey, lang, avisosTick, profile?.id,
-     boColor, (boEquipados||[]).join(), profile?.plan, trialDiasRest, planFechaGen]);
+     boColor, (boEquipados||[]).join(), profile?.plan, trialDiasRest, planFechaGen, informeListo]);
   // Tocar un aviso: abre su pestaña y deja constancia del toque (profiles.avisos.ultimoToque).
   // Es la prueba de que a ese paciente le llegan los avisos: el criterio para abrirlos a todos
   // (MAESTRO-2026-698). En frío el perfil aún no ha cargado: el toque espera en el móvil.
@@ -9254,6 +9274,7 @@ export function GBHApp(){
     return alTocarAviso((extra)=>{
       const d=extra?.destino;
       irA(d==='plan'?'plan':d==='medidas'?'peso':'home');
+      if(d==='informe') setInforme({});
       const toque={ultimoToque:new Date().toISOString(), ultimoToqueTipo:extra?.tipo||null};
       lsSet('gbh:avisosToque',toque);
       if(guardarAvisosRef.current) guardarAvisosRef.current(toque);
@@ -9575,10 +9596,14 @@ export function GBHApp(){
   // cualquier otro pop-up: si hoy ya ha salido uno de la app, la oveja se calla hasta mañana.
   const [consejo,setConsejo]=useState(null);
   const [semana,setSemana]=useState(null);               // resumen de la semana pasada (SemanaEscena), de lunes a miércoles
+  // 📊 Informe de la semana: null cerrado; {} abierto (lo lee la ventana); {datos} ya leído. Estado y aviso, arriba.
+  const verInforme=()=>{ sfx("tap"); setInforme({}); };
+  // Al verlo, no vuelve a salir solo ni sale el resumen de lunes a miércoles de esa semana: contarían lo mismo dos veces.
+  const informeVisto=(fin)=>{ const id=profile.id; lsSet(`gbh:informe:${id}`,fin); lsSet(`gbh:espejo:sem2:${id}:${masDias(fin,2)}`,true); };
   const [compeAviso,setCompeAviso]=useState(null);       // 🏆 aviso de la próxima competición (AvisoCompeticion)
   const [compeEditar,setCompeEditar]=useState(false);    // «Cambiar de categoría»: Haltero abre la ficha
   const consejoBloqueoRef=useRef(false);
-  consejoBloqueoRef.current=!!(tutoPaso||tutoReoffer||pinPrompt||compraApple||fuentesTema!==undefined||suplAbierta||cafeinaAbierta||creatinaAbierta
+  consejoBloqueoRef.current=!!(informeAbierto||tutoPaso||tutoReoffer||pinPrompt||compraApple||fuentesTema!==undefined||suplAbierta||cafeinaAbierta||creatinaAbierta
     ||zonaJuego||panelBo||showChallenges||showQuiz||showRuleta||showChest||showWeekChest||rewardsOpen||streakAnim||missionsAnim||levelUpAnim
     ||avisoNuevoPlan||avisoRegistro||avisoSupl||avisoTrial||hitoCard||avisoVictoria||avisoRacha||metaAsk||metaLograda||semana||compeAviso||refCard
     ||showAvisos||showPhotoPicker||boInicio||fotoHoja);
@@ -9649,7 +9674,7 @@ export function GBHApp(){
       sub:nuevo.plan==="standard"?(lang==="en"?"Your next plan will use these calories.":"Tu próxima programación saldrá con estas calorías."):(r.res.loseGain?((x)=>lang==="en"?`We'll go over it in ${x}.`:`En ${x} lo repasamos.`)(textoPlazo(Math.min(r.res.plazo||PLAZO_ANTIGUO,PLAZO_ANTIGUO),lang)):(lang==="en"?"We'll go over it when it's time.":"Cuando toque, lo repasamos."))});
   };
   useEffect(()=>{
-    if(!profile?.id||screen!=="main"||tab!=="home"||consejo||caducoInicio||semana||compeAviso) return;
+    if(!profile?.id||screen!=="main"||tab!=="home"||consejo||caducoInicio||semana||compeAviso||informeAbierto) return;
     const id=profile.id;
     if(lsGet(`gbh:consejodia:${id}`,"")===toKey()) return;
     let tm=null, vueltas=0, vivo=true;
@@ -9671,6 +9696,11 @@ export function GBHApp(){
             sfx("misiones"); setCompeAviso(av); return;
           }
         }
+        // El informe de la semana, una vez: del domingo a las 11:30 (la hora de su aviso) al miércoles.
+        const inf=profile.plan==="standard"?await informePendiente(profile):null;
+        if(!vivo||lsGet(`gbh:consejodia:${id}`,"")===toKey()) return;
+        if(inf&&consejoBloqueoRef.current){ if(++vueltas<20) tm=setTimeout(mirar,4000); return; }   // se abrió algo mientras leía
+        if(inf){ lsSet(`gbh:consejodia:${id}`,toKey()); sfx("misiones"); setInforme({datos:inf}); return; }
         const sem=await semanaPasada(id);
         if(!vivo||lsGet(`gbh:consejodia:${id}`,"")===toKey()) return;
         if(sem&&consejoBloqueoRef.current){ if(++vueltas<20) tm=setTimeout(mirar,4000); return; }   // se abrió algo mientras leía
@@ -9692,7 +9722,7 @@ export function GBHApp(){
     return ()=>{ vivo=false; clearTimeout(tm); };
   // logs y weights a propósito: cada llegada del servidor reinicia la espera y se decide con datos frescos
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[profile?.id,screen,tab,logs,weights,planFechaGen,lang,consejo,caducoInicio,semana,compeAviso]);
+  },[profile?.id,screen,tab,logs,weights,planFechaGen,lang,consejo,caducoInicio,semana,compeAviso,informeAbierto]);
   // La dieta ha cambiado (Descarga o vuelta): la programación se rehace en Plan. La marca sobrevive a un cierre o a un fallo.
   const compeRehacer=()=>{ lsSet(claveRegen(profile.id),true); setTab("plan"); };
   const compeFin=(accion,cambio)=>{
@@ -9736,6 +9766,7 @@ export function GBHApp(){
     else if(d==="perfil"){ setShowPhotoPicker(true); desplazarA('[data-consejo="gimnasio"]'); }
     else if(d==="pareja"||d==="invitar"){ setTab("tu"); abrirAncla(`[data-consejo="${d}"]`); }
     else if(d==="fuentes") setFuentesTema(null);
+    else if(d==="informe") setInforme({});
     else if(["receta","tu","afiliados"].includes(d)) setTab(d);
   };
   const pasosMovil=usePasosMovil({
@@ -13093,6 +13124,10 @@ export function GBHApp(){
         )}
         {compeAviso&&<AvisoCompeticion key={profile.id} aviso={compeAviso} lang={lang} rpc={sbPinRpc} id={profile.id} bo={{equipados:boEquipados,color:boColor}} onFin={compeFin}/>}
         {semana&&<SemanaEscena datos={semana} lang={lang} nombre={boNombre} bo={{equipados:boEquipados,color:boColor}} onSeguir={()=>cerrarSemana(false)} onVer={()=>cerrarSemana(true)}/>}
+        {informeAbierto&&!pinPrompt&&!tutoPaso&&<React.Suspense fallback={null}>
+          <InformeSemanal key={profile.id} perfil={{...profile,streak}} datos={informe.datos} hoy={toKey()} idioma={idiomaApp()} americano={esAmericano()} nivel={xp>0?lv.l:0}
+            bo={urlBo(COLORES.find(c=>c.id===boColor)||COLORES[0],boEquipados||[],"feliz","cara")} pedir={(r)=>sbReq("GET",r)} alVer={informeVisto} onClose={()=>{ sfx("tap"); setInforme(null); }}/>
+        </React.Suspense>}
         {caducoInicio&&!consejo&&<RenovarObjetivo datos={caducoInicio.datos} perfil={caducoInicio.perfil} entSabido={entrenosSabidos(profile.id)} lang={lang} bo={{equipados:boEquipados,color:boColor}}
           onListo={renovarCaduco} onNo={cerrarCaduco} onCalculadora={()=>{ cerrarCaduco(); setMedidasVista("peso"); irA("objetivo"); }}/>}
         {consejo&&<ConsejoBo consejo={consejo} lang={lang} bo={{equipados:boEquipados,color:boColor}} onIr={irDesdeConsejo} onCerrar={cerrarConsejo}/>}
@@ -13120,7 +13155,7 @@ export function GBHApp(){
         {tab==="tu"&&<TuTab profile={profile} lang={lang} sfx={sfx} T={T} lv={lv} xp={xp} streak={streak} badges={badges.length} userPhoto={userPhoto}
           onPerfil={()=>setShowPhotoPicker(true)} avisosOn={avisosOn} onAvisos={()=>setShowAvisos(true)}
           muted={muted} onMute={()=>{ const nm=!muted; setMuted(nm); lsSet("gbh:mute",nm); if(!nm) SFX.tap(); }} globoBo={globoBo} onGlobo={()=>ponGlobo(!globoBo)} switchLang={switchLang}
-          haltero={conHaltero} onHaltero={ponHaltero}/>}
+          haltero={conHaltero} onHaltero={ponHaltero} onInforme={profile?.plan==="standard"?verInforme:null}/>}
         {tab==="afiliados"&&esDuenoGym&&<React.Suspense fallback={<div style={{minHeight:240}}/>}><Afiliados panel={panelGym} lang={lang} T={T} sfx={sfx} api={plazasApi} nativo={ES_NATIVO} vuelta={vueltaPlazas}
           ponPrecio={(x)=>sbPinRpc("gbh_plaza_precio",{p_profile:profile.id,p_precio:x})} recargar={()=>cargarPanelGym(profile.id)}/></React.Suspense>}
       </LimiteSeccion>
@@ -13423,7 +13458,7 @@ function SelectorProgreso({vista,setVista,lang,T,haltero}){
     </div>
   );
 }
-function TuTab({profile,lang,sfx,T,lv,xp,streak,badges,userPhoto,onPerfil,avisosOn,onAvisos,muted,onMute,globoBo,onGlobo,switchLang,haltero,onHaltero}){
+function TuTab({profile,lang,sfx,T,lv,xp,streak,badges,userPhoto,onPerfil,avisosOn,onAvisos,muted,onMute,globoBo,onGlobo,switchLang,haltero,onHaltero,onInforme}){
   const EN=lang==='en';
   const fila=(icono,titulo,sub,onClick,derecha)=>(
     <button onClick={()=>{ sfx&&sfx("tap"); onClick&&onClick(); }} style={{width:"100%",boxSizing:"border-box",display:"flex",alignItems:"center",gap:12,background:T.bgWood,border:`2px solid ${T.bW}`,borderRadius:16,padding:"12px 14px",marginBottom:8,textAlign:"left",cursor:"pointer",boxShadow:"0 3px 0 rgba(0,0,0,0.35)",fontFamily:"inherit"}}>
@@ -13449,6 +13484,7 @@ function TuTab({profile,lang,sfx,T,lv,xp,streak,badges,userPhoto,onPerfil,avisos
         <span style={{color:T.au1,fontSize:20,fontWeight:900,fontFamily:"'Nunito',sans-serif"}}>›</span>
       </button>
       {/* Premium / consulta, pareja e invitar: lo que vivía en la pestaña Consulta, tal cual */}
+      {onInforme&&fila("📊",EN?'Weekly report':'Informe de la semana',EN?'Meals, water, steps, sleep and weight':'Comidas, agua, pasos, sueño y peso',onInforme)}
       <ConsultaTab profile={profile} lang={lang} sfx={sfx} enTu/>
       {seccion(EN?'Settings':'Ajustes')}
       {avisosOn&&fila("🔔",EN?'Notifications':'Avisos',EN?'Meals, water and weigh-in':'Comidas, agua y pesaje',onAvisos)}
@@ -14304,6 +14340,13 @@ const ESPEJO_SING = {
 // los registros del SERVIDOR (los del móvil pueden venir a medias); sin red, null y ya saldrá.
 const tomasDePlan=(p)=>({fecha_gen:p.fecha_gen, tomas:Object.fromEntries(PLAN_TOMAS.map(t=>[t,
   Object.fromEntries(Object.entries(p.plan_json?.[t]||{}).map(([d,c])=>[d,!!c?.Nombre_Receta]))]))});
+// El informe de la semana cerrada, si toca enseñarlo solo y tiene tres días apuntados; si no, null.
+async function informePendiente(perfil){
+  const ya=new Date(), d=ya.getDay(), hoy=toKey();
+  if(d>3||(d===0&&ya.getHours()*60+ya.getMinutes()<690)||lsGet(`gbh:informe:${perfil.id}`,"")===ultimoSabado(hoy)) return null;
+  const r=await leerInforme((ruta)=>sbReq("GET",ruta),perfil,hoy);
+  return r&&r.registrados>=INFORME_MIN?r:null;
+}
 async function semanaPasada(id){
   const hoy=new Date(); hoy.setHours(12,0,0,0);
   const dow=(hoy.getDay()+6)%7;
