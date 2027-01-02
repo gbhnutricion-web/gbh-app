@@ -7,7 +7,7 @@
 // En la web y en Android no se usa: el Estándar va por Stripe (web) o no se vende (Android, PEND-316).
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { productoEstandarIOS, comprarEstandarIOS, restaurarComprasIOS, suscripcionAppleActiva, gestionarSuscripcionApple } from "./comprasApple";
+import { productoEstandarIOS, semanaGratis, comprarEstandarIOS, restaurarComprasIOS, suscripcionAppleActiva, gestionarSuscripcionApple } from "./comprasApple";
 import { Atras } from "./atras.js";
 import { idiomaApp } from "./i18n/capa.js";
 
@@ -34,6 +34,13 @@ const TXT = {
     sinProducto: "No se ha podido cargar el precio de la App Store. Comprueba la conexión e inténtalo de nuevo en un momento.",
     letra: "El pago se carga a tu cuenta de Apple al confirmar la compra. La suscripción se renueva sola cada mes al mismo precio, salvo que la canceles al menos 24 horas antes de que acabe el periodo en curso. Puedes cancelarla cuando quieras en los ajustes de tu cuenta de Apple (Ajustes ▸ tu nombre ▸ Suscripciones).",
     eula: "Términos de uso (EULA)",
+    gTitulo: (n) => `🎁 ${n} días gratis`,
+    gIntro: "Pruébalo entero. Nada más empezar te preparo tu primer menú.",
+    gDespues: "Después",
+    gRenueva: "Se renueva sola cada mes salvo que la canceles",
+    gComprar: (n) => `Empezar mis ${n} días gratis`,
+    gAhoraNo: "Ahora no",
+    gLetra: (n, p) => `Hoy no se te cobra nada. Al acabar los ${n} días se cargan ${p} al mes en tu cuenta de Apple y la suscripción se renueva sola cada mes, salvo que la canceles al menos 24 horas antes. Puedes cancelarla cuando quieras en Ajustes ▸ tu nombre ▸ Suscripciones.`,
     privacidad: "Política de privacidad",
     restaurar: "Restaurar compras",
     comprando: "Abriendo la App Store…",
@@ -60,6 +67,13 @@ const TXT = {
     sinProducto: "The App Store price couldn't be loaded. Check your connection and try again in a moment.",
     letra: "Payment is charged to your Apple Account when you confirm the purchase. The subscription renews automatically every month at the same price unless you cancel it at least 24 hours before the end of the current period. You can cancel it at any time in your Apple Account settings (Settings ▸ your name ▸ Subscriptions).",
     eula: "Terms of Use (EULA)",
+    gTitulo: (n) => `🎁 ${n} days free`,
+    gIntro: "Try all of it. I’ll prepare your first menu as soon as you start.",
+    gDespues: "Then",
+    gRenueva: "Renews automatically every month unless you cancel",
+    gComprar: (n) => `Start my ${n} free days`,
+    gAhoraNo: "Not now",
+    gLetra: (n, p) => `You won’t be charged today. After the ${n} days, ${p} per month is charged to your Apple account and the subscription renews automatically every month, unless you cancel at least 24 hours before. You can cancel any time in Settings ▸ your name ▸ Subscriptions.`,
     privacidad: "Privacy Policy",
     restaurar: "Restore purchases",
     comprando: "Opening the App Store…",
@@ -115,14 +129,17 @@ export function HojaCompraApple({ lang = "es", T, profile, getToken, onHecho, on
     fontFamily: "'Nunito',sans-serif", cursor: ocupado ? "wait" : "pointer", ...extra });
   const enlace = { fontSize: 12, color: c.t2 || "#cfd8cf", fontFamily: "'DM Sans',sans-serif", textDecoration: "underline" };
 
+  const gratis = semanaGratis(producto);   // { dias } o null
+  const titulo = gratis ? L.gTitulo(gratis.dias) : L.titulo;
+
   const cuerpo = (
-    <div role="dialog" aria-modal="true" aria-label={L.titulo}
+    <div role="dialog" aria-modal="true" aria-label={titulo}
       style={{ position: "fixed", inset: 0, zIndex: CAPA_COMPRA, background: "rgba(0,0,0,0.86)", display: "flex", justifyContent: "center", alignItems: "center",
         padding: "calc(12px + env(safe-area-inset-top, 0px)) 14px calc(12px + env(safe-area-inset-bottom, 0px))" }}><Atras cerrar={()=>{ if(!ocupado) onClose(); }}/>
       <div style={{ width: "100%", maxWidth: 420, maxHeight: "100%", display: "flex", flexDirection: "column", background: "linear-gradient(180deg,#16301a,#0e2112)",
         border: `2px solid ${c.bW || "rgba(255,255,255,0.15)"}`, borderRadius: 22, overflow: "hidden" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 16px", borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
-          <div style={{ flex: 1, fontSize: 17, fontWeight: 900, color: c.t1 || "#fff", fontFamily: "'Nunito',sans-serif" }}>{L.titulo}</div>
+          <div style={{ flex: 1, fontSize: 17, fontWeight: 900, color: c.t1 || "#fff", fontFamily: "'Nunito',sans-serif" }}>{titulo}</div>
           <button onClick={onClose} aria-label={L.cerrar} disabled={ocupado}
             style={{ width: 34, height: 34, borderRadius: "50%", border: "1.5px solid rgba(255,255,255,0.2)", background: "rgba(0,0,0,0.3)",
               color: c.t2 || "#cfd8cf", fontSize: 15, fontWeight: 900, cursor: "pointer", flexShrink: 0, opacity: ocupado ? 0.5 : 1 }}>✕</button>
@@ -134,7 +151,7 @@ export function HojaCompraApple({ lang = "es", T, profile, getToken, onHecho, on
             <div style={{ fontSize: 13, color: c.t2 || "#cfd8cf", textAlign: "center", lineHeight: 1.55, fontFamily: "'DM Sans',sans-serif" }}>{L.hechoSub}</div>
             <button onClick={onClose} style={boton({ background: `linear-gradient(135deg,${c.g1 || "#2e9b55"},${c.g2 || "#4dc97a"})`, color: c.t1 || "#fff", boxShadow: `0 4px 0 ${c.g3 || "#1d6b39"}` })}>{L.seguir}</button>
           </>) : (<>
-            <div style={{ fontSize: 13, color: c.t2 || "#cfd8cf", lineHeight: 1.55, fontFamily: "'DM Sans',sans-serif" }}>{L.intro}</div>
+            <div style={{ fontSize: 13, color: c.t2 || "#cfd8cf", lineHeight: 1.55, fontFamily: "'DM Sans',sans-serif" }}>{gratis ? L.gIntro : L.intro}</div>
             {[L.p1, L.p2].map((t) => (
               <div key={t} style={{ fontSize: 13, color: c.t1 || "#fff", lineHeight: 1.5, fontFamily: "'DM Sans',sans-serif",
                 background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.10)", borderRadius: 12, padding: "9px 11px" }}>{t}</div>
@@ -147,11 +164,12 @@ export function HojaCompraApple({ lang = "es", T, profile, getToken, onHecho, on
                 <div style={{ fontSize: 12.5, color: "#FFB4B4", margin: "8px 0", lineHeight: 1.5, fontFamily: "'DM Sans',sans-serif" }}>{L.sinProducto}</div>
               ) : (
                 <div style={{ margin: "4px 0 2px" }}>
+                  {gratis && <span style={{ fontSize: 13, color: c.t2 || "#cfd8cf", marginRight: 6, fontFamily: "'DM Sans',sans-serif" }}>{L.gDespues}</span>}
                   <span style={{ fontSize: 28, fontWeight: 900, color: c.g2 || "#4dc97a", fontFamily: "'Nunito',sans-serif" }}>{producto.priceString}</span>
                   <span style={{ fontSize: 13, color: c.t2 || "#cfd8cf", marginLeft: 6, fontFamily: "'DM Sans',sans-serif" }}>{L.alMes}</span>
                 </div>
               )}
-              <div style={{ fontSize: 11.5, color: c.t2 || "#cfd8cf", fontFamily: "'DM Sans',sans-serif" }}>{L.renueva}</div>
+              <div style={{ fontSize: 11.5, color: c.t2 || "#cfd8cf", fontFamily: "'DM Sans',sans-serif" }}>{gratis ? L.gRenueva : L.renueva}</div>
             </div>
             {aviso && (
               <div style={{ fontSize: 12.5, color: c.t1 || "#fff", lineHeight: 1.5, fontFamily: "'DM Sans',sans-serif",
@@ -160,13 +178,17 @@ export function HojaCompraApple({ lang = "es", T, profile, getToken, onHecho, on
             <button onClick={comprar} disabled={ocupado || !producto}
               style={boton({ background: `linear-gradient(135deg,${c.g1 || "#2e9b55"},${c.g2 || "#4dc97a"})`, color: c.t1 || "#fff",
                 boxShadow: `0 4px 0 ${c.g3 || "#1d6b39"}`, opacity: (ocupado || !producto) ? 0.6 : 1 })}>
-              {estado === "comprando" ? L.comprando : producto ? L.comprar(producto.priceString) : L.comprar("…")}
+              {estado === "comprando" ? L.comprando : gratis ? L.gComprar(gratis.dias) : producto ? L.comprar(producto.priceString) : L.comprar("…")}
             </button>
+            {gratis && (
+              <button onClick={onClose} disabled={ocupado} data-compra="ahora-no"
+                style={boton({ background: "none", border: "none", color: c.t2 || "#cfd8cf", fontSize: 14, padding: "8px 14px" })}>{L.gAhoraNo}</button>
+            )}
             <button onClick={restaurar} disabled={ocupado}
               style={boton({ background: "rgba(255,255,255,0.06)", border: "1.5px solid rgba(255,255,255,0.18)", color: c.t1 || "#fff", fontSize: 13.5, padding: "11px 14px" })}>
               {estado === "restaurando" ? L.restaurando : L.restaurar}
             </button>
-            <div style={{ fontSize: 10.5, color: c.t3 || "#9aa79a", lineHeight: 1.55, fontFamily: "'DM Sans',sans-serif" }}>{L.letra}</div>
+            <div style={{ fontSize: 10.5, color: c.t3 || "#9aa79a", lineHeight: 1.55, fontFamily: "'DM Sans',sans-serif" }}>{gratis ? L.gLetra(gratis.dias, producto.priceString) : L.letra}</div>
             <div style={{ display: "flex", justifyContent: "center", gap: 16, flexWrap: "wrap" }}>
               <a href={URL_EULA_APPLE} target="_blank" rel="noopener noreferrer" style={enlace}>{L.eula}</a>
               <a href={URL_PRIVACIDAD()} target="_blank" rel="noopener noreferrer" style={enlace}>{L.privacidad}</a>

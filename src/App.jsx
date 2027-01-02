@@ -75,7 +75,7 @@ import { Suplementacion } from "./Suplementacion";                       // pest
 import { BarraPestanas } from "./BarraPestanas";                         // la barra de pestañas de abajo (26-sep-2026)
 import { FuentesCientificas, EnlaceFuentes, abrirFuentes } from "./FuentesCientificas"; // fuentes con enlace de cada recomendación (Apple 1.4.1, 7-nov-2026)
 import { HojaCompraApple, ControlSuscripcionIOS, abrirCompraApple } from "./CompraApple"; // compra de Apple del Estándar en iOS (PEND-2026-319, 11-nov-2026)
-import { escucharComprasApple, sincronizarComprasApple } from "./comprasApple";
+import { escucharComprasApple, productoEstandarIOS, semanaGratis, sincronizarComprasApple } from "./comprasApple";
 import { planificarAvisos, nombresDePlan, PREFS_POR_DEFECTO as AVISOS_PREFS, TOMAS_ORDEN as AVISOS_TOMAS } from "./motorAvisos"; // avisos fuera de la app, fase 1 (28-sep-2026)
 import { estadoPermiso, pedirPermiso, sincronizarAvisos, cancelarAvisos, alTocarAviso, plataforma as plataformaNativa } from "./avisosNativos";
 import { TarjetaPermisoAvisos, FilaRecordatorios, PanelRecordatorios } from "./PanelAvisos";
@@ -83,6 +83,8 @@ import { usePasosMovil } from "./usePasosMovil";                            // p
 import { FilaPasosMovil } from "./PasosMovil";
 import { DistribucionKcal, AlimentosDescartados, leerDescartes, escribirDescartes, BannerSemanaNueva,
          CabeceraPlan, PillTotal, PatronCocina, Recordatorios, BotonesGuardar, LETRA_BO } from "./PlanArcade";
+import { AltaEvitar } from "./AltaEvitar.jsx";
+import { uneDescartes } from "./evitaAlta.js";
 import { hechos, elegirConsejo, unirVistos } from "./consejosBo";                 // consejos de la oveja: uno al día, una vez cada uno (24-dic-2026)
 import { ConsejoBo } from "./ConsejoBo.jsx";
 import { leerObjetivo } from "./AvisoPeso.jsx";
@@ -1577,6 +1579,7 @@ const WLABELS=["L","M","X","J","V","S","D"];
 // ─── localStorage helpers ────────────────────────────────────────────────────
 export const lsGet=(k,f)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):f;}catch{return f;}};
 export const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch{}};
+export const lsQuita=(k)=>{try{localStorage.removeItem(k);}catch{}};
 
 // ?lang=es|en|de|fr en la URL (alemán y francés los pone i18n/capa.js) fija el idioma al arrancar (el CV enlaza ?lang=en).
 // Corre a nivel de módulo, ANTES de cualquier lsGet("gbh:lang"): el parámetro
@@ -1892,6 +1895,14 @@ const boGuardarConfig = async (pid, cambio = {}) => {
     const { lista } = leerDescartes(notas);
     if (!lista.some((x) => String(x.nombre).toLowerCase() === nombre.toLowerCase())) lista.push({ nombre, tipo: "gusto" });
     fila.notas = escribirDescartes(notas, lista);
+  }
+  // Lo que se contesta en el alta («¿hay algo que no puedas o no quieras comer?»): se une a lo que
+  // ya hubiera, nunca lo pisa (2-ene-2027).
+  if (Array.isArray(cambio.evita) && cambio.evita.length) {
+    const g = await sbDirect("GET", `patient_config?profile_id=eq.${pid}&select=notas&limit=1`);
+    if (!g.ok) return { ok: false };
+    const notas = (Array.isArray(g.data) && g.data[0] && g.data[0].notas) || "";
+    fila.notas = escribirDescartes(notas, uneDescartes(leerDescartes(notas).lista, cambio.evita));
   }
   if (Object.keys(fila).length === 1) return { ok: false };
   const r = await sbDirect("POST", "patient_config?on_conflict=profile_id", fila);
@@ -2624,7 +2635,7 @@ function BocadilloBo({cola='abajo',style,children}){
 // Lo que ocupa de verdad el dibujo dentro de su caja: con esto Bo llena el hueco libre y el pico del bocadillo le toca la lana.
 // Bo mide lo mismo en todos los pasos. Si no cabe entero no se encoge: el bocadillo le tapa la lana de arriba (sin llegar a los ojos) y los pies quedan detrás del panel.
 const BO_AIRE=0.14, BO_ALTO=0.87, BO_ANCHO=1.03, BO_ROCE=2, BO_MIN=0.37, BO_PIES=0.55;
-const GESTO_ALTA={nombre:'saluda',email:'guino',ti:'piensa',medidas:'bascula',entrenos:'pesas',objetivo:'flexiona',plazo:'corre',codigo:'lee',bo:'corazon',cierre:'aplaude'};
+const GESTO_ALTA={nombre:'saluda',email:'guino',ti:'piensa',medidas:'bascula',entrenos:'pesas',objetivo:'flexiona',plazo:'corre',evitar:'piensa',codigo:'lee',bo:'corazon',cierre:'aplaude'};
 // FASE A · AltaBo — alta conversacional estilo tutorial de videojuego: Bo habla
 // en bocadillos, el usuario responde con inputs inline. Mismos campos que el
 // formulario antiguo — ninguno nuevo (incluida la política de privacidad).
@@ -2637,13 +2648,13 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
   // Se mira una vez al abrir: si se leyera en cada pintada, guardar el código cambiaría los pasos a mitad del alta.
   const [socioPrevio]=React.useState(()=>!!leerPendiente(lsGet('gbh:socio',null),Date.now(),'SOC'));
   const PASOS=(gym||(ES_IOS_NATIVO&&socioPrevio))
-    ? ['nombre','email','ti','medidas','entrenos','objetivo','plazo','bo','cierre']
-    : ['nombre','email','ti','medidas','entrenos','objetivo','plazo','codigo','bo','cierre'];
+    ? ['nombre','email','ti','medidas','entrenos','objetivo','plazo','evitar','bo','cierre']
+    : ['nombre','email','ti','medidas','entrenos','objetivo','plazo','evitar','codigo','bo','cierre'];
   // 24-dic-2026: dos preguntas más (edad y entrenos) y una pantalla menos. Con ellas la cuenta nace
   // con sus calorías puestas y el tour no manda a nadie a rellenar otra vez lo que acaba de contestar.
   const [paso,setPaso]=React.useState(0);
   const [dicho,setDicho]=React.useState(null);   // lo último que ha contestado, para que lo vea confirmado
-  const [dato,setDato]=React.useState({nombre:'',email:(emailInicial||''),altura:170,peso:'',sexo:null,edad:null,ent:null,objetivo:'',plazo:'',codigo:'',bo:'',privacidad:false});
+  const [dato,setDato]=React.useState({nombre:'',email:(emailInicial||''),altura:170,peso:'',sexo:null,edad:null,ent:null,objetivo:'',plazo:'',evita:[],dieta:'',codigo:'',bo:'',privacidad:false});
   const [inputVal,setInputVal]=React.useState(emailInicial||'');
   const [err,setErr]=React.useState('');
   const [ocupado,setOcupado]=React.useState(false);
@@ -2664,6 +2675,7 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
                                 :'¿Tienes un peso al que te gustaría llegar? Si no lo tienes claro, lo dejamos para luego.';
       case 'plazo':    return EN?'And how long would you like to take? Tap one and I\u2019ll tell you the pace.'
                                 :'¿Y en cuánto tiempo te gustaría llegar? Toca uno y te digo el ritmo.';
+      case 'evitar': return EN?'Is there anything you can’t or don’t want to eat? Tap it and it won’t appear in your menus.':'¿Hay algo que no puedas o no quieras comer? Tócalo y no saldrá en tus menús.';
       case 'entrenos': return EN?'How many times do you train per week?':'¿Cuántas veces entrenas a la semana?';
       case 'codigo':   return ES_IOS_NATIVO
         ? (EN?'Does your gym use GBH? If they gave you a code, drop it here. You enter it once and it can\u2019t be changed. If not, we just carry on.'
@@ -2941,6 +2953,8 @@ function AltaBo({lang, setLang, emailInicial, onVolver, onLogin, onCrear, css}){
           <button disabled={!plazoValido(dato.plazo)} onClick={()=>avanza(`${textoKg(dato.objetivo,lang)} kg · ${textoPlazo(dato.plazo,lang)}`,{})}
             style={{...btnG,marginTop:12,...(plazoValido(dato.plazo)?{}:{opacity:0.4,cursor:'not-allowed'})}}>{EN?'Continue →':'Continuar →'}</button>
         </>)}
+        {p==='evitar'&&<AltaEvitar dato={dato} setDato={setDato} lang={lang} T={T} btnG={btnG} btnSec={btnSec} inp2={inp2}
+          setErr={setErr} sfx={()=>SFX.tap?.()} onSeguir={(visto,patch)=>avanza(visto,patch)}/>}
         {p==='codigo'&&(<>
           <input value={inputVal} onChange={e=>setInputVal(e.target.value.toUpperCase())} maxLength={16}
             onKeyDown={e=>e.key==='Enter'&&inputVal.trim()&&!ocupado&&enviarTexto()} placeholder={ES_IOS_NATIVO?"SOC-XXXXXXXX":socioPrevio?"GBH-XXXXX":(EN?"GBH-… or SOC-…":"GBH-… o SOC-…")} autoCapitalize="characters"
@@ -7435,6 +7449,23 @@ export function GBHApp(){
     escucharComprasApple({ getToken:()=>getSesion()?.token, onCambio:()=>refrescarPlanRef.current?.() });
     sincronizarComprasApple(getSesion()?.token).then(r=>{ if(r&&r.enviadas) refrescarPlanRef.current?.(); }).catch(()=>{});
   },[profileReal?.id]);
+  // La semana gratis de Apple, UNA vez, al terminar el alta (2-ene-2027). No espera al PIN:
+  // la app lo pide al ACABAR la guia, y la sesion ya nace con la cuenta.
+  // Sin conexión con la App Store la marca se conserva y se ofrece en el siguiente arranque.
+  useEffect(()=>{
+    const id=profileReal?.id;
+    if(!ES_IOS_NATIVO||!id||screen!=='main'||!getSesion()?.token) return;
+    const k=`gbh:semana:${id}`;
+    if(!lsGet(k,null)) return;
+    if(profileReal.plan==='standard'||profileReal.plan==='premium'){ lsQuita(k); return; }
+    let vivo=true;
+    productoEstandarIOS().then(p=>{
+      if(!vivo||!p) return;
+      lsQuita(k);
+      if(semanaGratis(p)) setCompraApple(true);
+    }).catch(()=>{});
+    return ()=>{ vivo=false; };
+  },[profileReal?.id,profileReal?.plan,screen]);
   useEffect(()=>{
     const h=(e)=>setFuentesTema(e?.detail?.tema ?? null);
     window.addEventListener("gbh:fuentes",h);
@@ -7479,6 +7510,8 @@ export function GBHApp(){
   };
   // Acción real completada en un hijo (PlanTab) → el paso correspondiente avanza
   const tutoEvento=(ev)=>{
+    if(ev==='plan_generado'&&profile?.id) lsQuita(`gbh:menu1:${profile.id}`);
+    if(ev==='plan_fallo') setMenuSolo('no');
     if(!tutoPaso) return;
     if(ev==='plan_generado') tutoHecho('semana');
     if(ev==='comida_marcada') tutoHecho('comida');
@@ -7530,6 +7563,41 @@ export function GBHApp(){
     if(destino) irA(destino);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[tutoPaso]);
+  // ── El primer menú, solo (2-ene-2027) ──
+  // menuSolo: null = sin decidir · 'va' = lo estoy haciendo · 'no' = no ha podido ser, lo pide la persona.
+  const [menuSolo,setMenuSolo]=useState(null);
+  // ¿El primer menú se está haciendo solo? (marca del alta o generación en marcha)
+  const menuSeHaceSolo=menuSolo==='va'||(menuSolo!=='no'&&!!profile?.id&&!!lsGet(`gbh:menu1:${profile.id}`,null));
+  const guardaEvita=async()=>{
+    const id=profile?.id, k=`gbh:evita:${id}`, p=id?lsGet(k,null):null;
+    if(!p) return {ok:true,cambio:false};
+    const r=await boGuardarConfig(id,p).catch(()=>null);
+    if(!(r&&r.ok)) return {ok:false,cambio:false};
+    lsQuita(k);
+    return {ok:true,cambio:true};
+  };
+  const primerMenu=async()=>{
+    const id=profile?.id, k=`gbh:menu1:${id}`;
+    if(!id||!lsGet(k,null)) return false;
+    if(!(await guardaEvita()).ok){ setMenuSolo('no'); return false; }
+    lsQuita(k); setMenuSolo('va');
+    return true;
+  };
+  // Lo que no puede comer no se queda solo en el teléfono: si no se guardó en el alta, se reintenta al entrar.
+  useEffect(()=>{
+    if(screen==='main'&&profileReal?.id&&lsGet(`gbh:evita:${profileReal.id}`,null)) guardaEvita().catch(()=>{});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[profileReal?.id,screen]);
+  // Al activarse el plan en el iPhone, se le lleva a donde se hace su menú.
+  const planPrevio=useRef(null);
+  useEffect(()=>{
+    const id=profileReal?.id, pl=profileReal?.plan||null, antes=planPrevio.current;
+    planPrevio.current={id,pl};
+    if(!ES_IOS_NATIVO||!id||!antes||antes.id!==id||antes.pl!=='free'||pl!=='standard') return;
+    if(!lsGet(`gbh:menu1:${id}`,null)) return;
+    if(tutoPaso) tutoIr(Number(profileReal?.target_kcal)>0?'B3_generar':'B2_objetivo'); else irA('plan');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[profileReal?.id,profileReal?.plan]);
   // Pasos que se completan con la acción real observada en el estado
   useEffect(()=>{ if(tutoPaso==='B2_objetivo' && Number(profile?.target_kcal)>0) tutoAvanzar();
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -8582,6 +8650,19 @@ export function GBHApp(){
         try{ await guardarObjetivo(fp,calc); }catch(e){ console.warn("[alta] objetivo sin guardar:",e); }
         fp={...fp,...calc.perfil};
       }
+      // Lo que no puede o no quiere comer se guarda ANTES de que exista ningún menú. Si no se
+      // consigue, queda apuntado en el teléfono y no se genera nada hasta guardarlo (2-ene-2027).
+      if((d.evitaGuardar&&d.evitaGuardar.length)||d.dieta){
+        const cfg={evita:d.evitaGuardar||[],tipo_dieta:d.dieta||undefined};
+        let ok=false;
+        for(let i=0;i<2&&!ok;i++){
+          try{ const r=await boGuardarConfig(fp.id,cfg); ok=!!(r&&r.ok); }catch(e){ console.warn("[alta] descartes sin guardar:",e); }
+        }
+        if(!ok) lsSet(`gbh:evita:${fp.id}`,cfg);
+      }
+      // El primer menú se hace solo en cuanto tenga plan; en iPhone, antes se ofrece la semana gratis.
+      lsSet(`gbh:menu1:${fp.id}`,'1');
+      if(ES_IOS_NATIVO) lsSet(`gbh:semana:${fp.id}`,'1');
       // El tour guiado arranca en su primer paso — SOLO para esta alta nueva
       try{ lsSet(`gbh:tuto:${fp.id}`,ES_IOS_NATIVO?'B1_agua':calc?'B3_generar':'B2_objetivo'); }catch{}
       await enterApp(fp);
@@ -11244,8 +11325,8 @@ export function GBHApp(){
         const D={
           B1_agua:{g:'bebe',sel:'agua',tx:EN?'Let’s start easy: have you drunk water today? Tap it.':'Empecemos por lo fácil: ¿has bebido agua hoy? Tócalo.'},
           B2_objetivo:{g:'piensa',sel:'objetivo',tx:EN?'First, your calories: fill this in and press calculate.':'Primero, tus calorías: rellena esto y pulsa calcular.'},
-          B3_generar:{g:'piensa',sel:'plan-zona',tx:EN?`${kcalObj?`${kcalObj} kcal a day: that’s yours. `:''}Pick how you eat, add what you don’t want or are allergic to, and press SAVE & GENERATE.`
-                                         :`${kcalObj?`${kcalObj} kcal al día: eso es lo tuyo. `:''}Elige cómo comes, añade lo que no quieras o te dé alergia y pulsa GUARDAR Y GENERAR.`},
+          B3_generar:{g:'piensa',sel:'plan-zona',tx:EN?`${kcalObj?`${kcalObj} kcal a day: that’s yours. `:''}${menuSeHaceSolo?'I’m preparing your first menu. You’ll have it in a moment.':'Pick how you eat, add what you don’t want or are allergic to, and press SAVE & GENERATE.'}`
+                                         :`${kcalObj?`${kcalObj} kcal al día: eso es lo tuyo. `:''}${menuSeHaceSolo?'Te estoy preparando tu primer menú. En un momento lo tienes.':'Elige cómo comes, añade lo que no quieras o te dé alergia y pulsa GUARDAR Y GENERAR.'}`},
           B4_receta:{g:'guino',sel:'toma-hoy|plan-platos|plan-zona',tx:{
             'plan-platos':EN?'Done, your whole week! Tap here to see today’s meals.':'¡Hecha, toda tu semana! Toca aquí y verás lo de hoy.',
             'toma-hoy':EN?'Your first meal. Tap it: recipe and exact amounts.':'Tu primer plato. Tócalo: receta y cantidades exactas.',
@@ -12998,7 +13079,7 @@ export function GBHApp(){
         {caducoInicio&&!consejo&&<RenovarObjetivo datos={caducoInicio.datos} perfil={caducoInicio.perfil} entSabido={entrenosSabidos(profile.id)} lang={lang} bo={{equipados:boEquipados,color:boColor}}
           onListo={renovarCaduco} onNo={cerrarCaduco} onCalculadora={()=>{ cerrarCaduco(); setMedidasVista("peso"); irA("objetivo"); }}/>}
         {consejo&&<ConsejoBo consejo={consejo} lang={lang} bo={{equipados:boEquipados,color:boColor}} onIr={irDesdeConsejo} onCerrar={cerrarConsejo}/>}
-        {tab==="plan"&&<div data-tuto="plan-zona" style={{scrollMarginTop:56,paddingBottom:tutoPaso&&/^B[34]_/.test(tutoPaso)?200:0}}><React.Suspense fallback={<div style={{minHeight:240}}/>}><PlanTab bo={{equipados:boEquipados,color:boColor}} onSupl={()=>setSuplAbierta(true)} profile={profile} lang={lang} hoyKey={hoyKey} setProfile={setProfile} savedRecipes={savedRecipes} setSavedRecipes={setSavedRecipes} descartadas={descartadas} setDescartadas={setDescartadas} showT={showT} sfx={sfx} t={t} setTab={irA} onMealRegistered={onMealRegistered} vistaInicial={planVista} onVistaConsumida={()=>setPlanVista(null)} onTutoEvent={tutoEvento}/></React.Suspense></div>}
+        {tab==="plan"&&<div data-tuto="plan-zona" style={{scrollMarginTop:56,paddingBottom:tutoPaso&&/^B[34]_/.test(tutoPaso)?200:0}}><React.Suspense fallback={<div style={{minHeight:240}}/>}><PlanTab bo={{equipados:boEquipados,color:boColor}} primerMenu={primerMenu} guardaPendiente={guardaEvita} onSupl={()=>setSuplAbierta(true)} profile={profile} lang={lang} hoyKey={hoyKey} setProfile={setProfile} savedRecipes={savedRecipes} setSavedRecipes={setSavedRecipes} descartadas={descartadas} setDescartadas={setDescartadas} showT={showT} sfx={sfx} t={t} setTab={irA} onMealRegistered={onMealRegistered} vistaInicial={planVista} onVistaConsumida={()=>setPlanVista(null)} onTutoEvent={tutoEvento}/></React.Suspense></div>}
         {/* «Pregúntale a Bo» desde el bocadillo de Inicio (src/PreguntaBo.jsx). Las acciones
             solo abren pestañas que ya existen; la escritura va a bo_registro sin cola (sbDirect). */}
         {boInicio&&boActivo(profile)&&<PreguntaBo T={T} Sheep={Sheep} lang={lang} pid={profile?.id}

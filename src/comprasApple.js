@@ -60,6 +60,18 @@ export async function productoEstandarIOS() {
   } catch { return null; }
 }
 
+// Días gratis de la oferta introductoria de Apple, o null si no toca enseñarla.
+// Solo con las dos cosas a la vez: que el producto la lleve y que Apple diga que
+// ESTA persona puede usarla (introEligibility 2). Con la duda, no se promete nada.
+const DIAS_UNIDAD = { 0: 1, 1: 7, 2: 30, 3: 365, day: 1, week: 7, month: 30, year: 365 };
+export function semanaGratis(product) {
+  const o = product?.introductoryPrice;
+  if (!o || o.paymentMode !== 0 || product.introEligibility !== 2) return null;
+  const u = o.subscriptionPeriod || {};
+  const dias = (DIAS_UNIDAD[u.unit] || 0) * (Number(u.numberOfUnits) || 0) * (Number(o.numberOfPeriods) || 1);
+  return dias > 0 ? { dias } : null;
+}
+
 export async function comprarEstandarIOS({ profileId, token }) {
   if (!comprasAppleDisponibles()) return { ok: false, motivo: 'no_disponible' };
   if (!token || !profileId) return { ok: false, motivo: 'sin_sesion' };

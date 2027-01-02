@@ -20,6 +20,7 @@ import { boActivo, contieneIngrediente, filaMomento, firmaTema, marcarMomentoVis
 import { claveMemoriaCambio, elegirPlatoMenu, elegirRecetaCambio, guardarMemoriaCambio, leerMemoriaCambio, listasPlatoMenu, normNombreCambio, permitidasDePlanes, recetasParaCambio, recomponerMenu, rolPlatoMenu } from "./cambioReceta";
 import { costePorRacion, racionesDeLaLista, textosCajaRacion } from "./raciones";
 import { fusionarPlanes, persistirCelda } from "./celdaPlan";
+import { productoEstandarIOS, semanaGratis } from "./comprasApple";
 import { abrirCompraApple } from "./CompraApple"; // compra de Apple del Estándar en iOS (PEND-2026-319, 11-nov-2026)
 import { seguirEsperando } from './esperaPlan.js';
 import { BotonCompartirReceta, EnlaceAnual, ES_ANDROID_NATIVO, ES_IOS_NATIVO, ES_NATIVO, GBHApp, GBH_GEN_TOKEN, GBH_SERVER_URL, GBH_WHATSAPP, MiniListaCompra, OverlayGenerando, PLAN_CUMPL, PLAN_DIAS, PLAN_DIAS_F, PLAN_TIPO_BG, PLAN_TIPO_COLOR, PLAN_TOMAS, PLAN_TOMA_IC, PlanConfig, REDUCED_MOTION, SUPL_IC, SeguimientoView, Sheep, T, _fmtCompra, abrirCheckoutStripe, agregarListaCompra, alpha, boIA, boIAConsentir, boRegistrar, costeListaItems, costeRecetaJS, emojiPlato, enqueue, escalarIngredientesJS, escalon, eurES, fusionarIngredientesJS, getSesion, apuntarVisto, entrenosSabidos, guardarKcalAjustadas, guardarObjetivo, leerVistos, interpretarRechazados, leerCandidatasCambio, precargarCandidatasCambio, leerInstrucciones, leerRecetarioCompleto, lsGet, lsSet, menuEtiqueta, menuEtiquetaCorta, normSupl, racionEtiqueta, racionTextoJS, recetaRechazadaJS, sbDirect, sbReq, suplHechosKey, suplTrasToma, toKey, txtWebAndroid, setPerfilActualId } from "./App.jsx";
@@ -34,7 +35,7 @@ import { claveVisto, sePuedePreguntar } from "./objetivoCaduco.js"; // objetivo 
 // Registros que viven dentro del botón «Otra cosa» («cambiada» es la clave histórica de «fuera»).
 const ESTADOS_OTRA = ['menos','anadida','fuera','cambiada'];
 
-export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,setSavedRecipes,descartadas,setDescartadas,showT,sfx,t,setTab,onMealRegistered,vistaInicial,onVistaConsumida,onTutoEvent,onSupl}){
+export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,setSavedRecipes,descartadas,setDescartadas,showT,sfx,t,setTab,onMealRegistered,vistaInicial,onVistaConsumida,onTutoEvent,onSupl,primerMenu,guardaPendiente}){
   const isPremium=profile?.plan==='premium';
   const isStandard=profile?.plan==='standard';
   const tieneAcceso=isPremium||isStandard;
@@ -382,6 +383,20 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
       return;
     }
 
+    // Lo que no puede comer se guarda ANTES de pedir el menú; si no se puede, no se pide (2-ene-2027).
+    if(guardaPendiente){
+      const g=await guardaPendiente().catch(()=>({ok:false}));
+      if(!g.ok){
+        showT&&showT({icon:"⚠️",title:lang==='en'?'I couldn’t save what you can’t eat':'No he podido guardar lo que no puedes comer',
+          sub:lang==='en'?'Check your connection and try again. I won’t prepare a menu without it.':'Comprueba tu conexión y vuelve a intentarlo. Sin eso no te preparo el menú.'});
+        onTutoEvent&&onTutoEvent('plan_fallo');
+        return;
+      }
+      if(g.cambio){
+        const pc=await sbReq('GET',`patient_config?profile_id=eq.${profile.id}&select=*&limit=1`);
+        if(Array.isArray(pc)&&pc.length) setConfig(pc[0]);
+      }
+    }
     // ── Candado semanal: 1 plan por semana natural. SIN gemas ──
     // Si está bloqueado (misma semana en que se generó), no se regenera:
     // el paciente espera al lunes (gratis) o cambia recetas sueltas con gemas.
@@ -466,6 +481,15 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
         const deDos=(resp&&resp.ok ? (await resp.json().catch(()=>null))?.pareja : null)
           || (top?.plan_json?.conjunta?.con ? {estado:'juntos'} : null);
         setIdx(0);
+        // El primer menú se hace solo: nadie ha pulsado «Guardar y generar», que es quien deja marcada
+        // la configuración. Sin esta marca la pestaña volvería a «Define tu plan» con el menú ya hecho.
+        if(opts.primero){
+          const marca={config_completa:true,auto_generado:true};
+          setConfig(k=>({...(k||{}),...marca}));
+          const fila={profile_id:profile.id,...marca};
+          sbDirect("POST","patient_config?on_conflict=profile_id",fila)
+            .then(r=>r?.status===0?sbReq("POST","patient_config?on_conflict=profile_id",fila):null).catch(()=>{});
+        }
         onTutoEvent&&onTutoEvent('plan_generado');   // tour: programación creada de verdad
         sfx&&sfx("recipe");
         showT&&showT(avisoGenerada(deDos,pareja?.nombre,lang));
@@ -495,18 +519,40 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[idx]);
   React.useEffect(()=>{setOpenToma(null);setTomaReceta(null);setTomaMenu(null);},[selDay]);
+  // leidoBien: las dos lecturas llegaron. Sin eso no se sabe si ya hay menú, y no se pide ninguno solo.
+  const leidoBien=React.useRef(false), primero=React.useRef(false);
   React.useEffect(()=>{
     if(!profile) return;
     if(!tieneAcceso){setLoading(false);return;}
-    Promise.all([
+    leidoBien.current=false; setLoading(true);
+    Promise.resolve(guardaPendiente?guardaPendiente():null).catch(()=>null).then(()=>Promise.all([
       sbReq('GET',`weekly_plans?profile_id=eq.${profile.id}&select=semana,plan_json,fecha_gen,pdf_url&order=semana.desc&limit=12`),
       sbReq('GET',`patient_config?profile_id=eq.${profile.id}&select=*&limit=1`),
-    ]).then(([wp,pc])=>{
+    ])).then(([wp,pc])=>{
+      leidoBien.current=Array.isArray(wp)&&Array.isArray(pc);
       setPlanes(wp||[]);
       setConfig(pc&&pc.length?pc[0]:null);
       setLoading(false);
     });
-  },[profile?.id]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[profile?.id,tieneAcceso]);
+  // ── El primer menú se prepara solo (2-ene-2027, PEND-2026-508) ──────────────────────────────────
+  // De las altas con prueba gratis, la mitad larga no llegaba a pulsar «Generar» y nadie ha pagado sin
+  // ver antes un menú. Una sola vez por persona (`primerMenu`), solo Estándar: el premium lo hace él.
+  React.useEffect(()=>{
+    if(primero.current||!primerMenu||!isStandard||loading||!leidoBien.current||tienePlan||!tieneObjetivo) return;
+    primero.current=true;
+    primerMenu().then(si=>{ if(si) generarProgramacion({primero:true}); }).catch(()=>{});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[loading,isStandard,tienePlan,tieneObjetivo]);
+  // La semana gratis de Apple se nombra solo si la tienda dice que esta persona puede usarla.
+  const [gratisIOS,setGratisIOS]=React.useState(null);
+  React.useEffect(()=>{
+    if(!ES_IOS_NATIVO||tieneAcceso) return;
+    let v=true;
+    productoEstandarIOS().then(x=>{ if(v) setGratisIOS(semanaGratis(x)); }).catch(()=>{});
+    return()=>{ v=false; };
+  },[tieneAcceso]);
   // ── El plan se escribe por CELDAS (15-oct-2026, PEND-2026-387 · MAESTRO-2026-923) ──────────────
   // Cambiar una receta o un plato mandaba el plan_json ENTERO que la app tenía en memoria: si el
   // paciente había cambiado algo en otro dispositivo o pestaña, lo borraba (Aritz, 15-oct: su app
@@ -1262,7 +1308,11 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
         {lang==='en'?'Your weekly meal plan':'Tu programación semanal'}
       </div>
       <div style={{fontSize:13.5,color:T.t2,lineHeight:1.65,maxWidth:300,fontFamily:"'DM Sans',sans-serif"}}>
-        {ES_IOS_NATIVO
+        {ES_IOS_NATIVO&&gratisIOS
+          ? (lang==='en'
+            ?`Your weekly meal plan comes with the Standard plan. Your first ${gratisIOS.dias} days are free: I’ll prepare your first menu as soon as you start.`
+            :`La programación semanal viene con el plan Estándar. Los primeros ${gratisIOS.dias} días son gratis: te preparo tu primer menú nada más empezar.`)
+          : ES_IOS_NATIVO
           ? (lang==='en'
             ?'Your weekly meal plan comes with the Standard plan: tailored to you, with recipes and a shopping list.'
             :'La programación semanal viene con el plan Estándar: a tu medida, con recetas y lista de la compra.')
@@ -1330,7 +1380,9 @@ export default function PlanTab({bo,profile,lang,hoyKey,setProfile,savedRecipes,
       ) : (
       <button onClick={()=>{sfx&&sfx("tap");abrirCompraApple();}}
         style={{marginTop:4,width:'100%',maxWidth:300,background:`linear-gradient(135deg,${T.g1},${T.g2})`,border:'none',color:T.t1,fontWeight:900,fontSize:15,borderRadius:18,padding:'16px 20px',cursor:'pointer',boxShadow:`0 4px 0 ${T.g3}`,fontFamily:"'Nunito',sans-serif",display:'flex',alignItems:'center',justifyContent:'center',gap:10}}>
-        <span style={{fontSize:20}}>⭐</span>{lang==='en'?'See the Standard plan':'Ver el plan Estándar'}
+        <span style={{fontSize:20}}>⭐</span>{gratisIOS
+          ?(lang==='en'?`Start my ${gratisIOS.dias} free days`:`Empezar mis ${gratisIOS.dias} días gratis`)
+          :(lang==='en'?'See the Standard plan':'Ver el plan Estándar')}
       </button>))}
     </div>
   );}
