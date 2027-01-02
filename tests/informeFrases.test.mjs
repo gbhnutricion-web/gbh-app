@@ -22,6 +22,6 @@ test("los nueve idiomas tienen las mismas frases, y ninguna vacía", () => {
   for (const [l, t] of Object.entries(TEXTOS)) {
     assert.deepEqual(Object.keys(t).sort(), claves, l);
     for (const k of claves) assert.ok((l === "fi" && k === "meses") || t[k]?.length, `${l}.${k}`);   // el finés fecha con números
-    assert.equal(t.dias.length, 7, l); assert.equal(t.tomas.length, 5, l); assert.equal(t.leyenda.length, 5, l);
+    assert.equal(t.dias.length, 7, l); assert.equal(t.tomas.length, 5, l); assert.equal(t.leyenda.length, 4, l);
   }
 });

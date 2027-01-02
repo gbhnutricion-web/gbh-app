@@ -16,11 +16,13 @@ const ORO = "#E0B94B", VERDE = "#2D9B5A", CLARO = "#4DC97A", SUAVE = "rgba(255,2
 const FUERTE = "#F4D37B";
 const IC_TOMA = { Desayuno: "☀️", Almuerzo: "🍎", Comida: "🍽️", Merienda: "🥤", Cena: "🌙" };
 // Cada estado, con signo además de color: se lee igual sin distinguir los colores.
+// Son los tres botones de «Mi plan»; los registros viejos «menos» y «anadida» van como «cambiada».
 const SIGNO = {
-  seguida: ["✓", VERDE, "#fff"], menos: ["±", "#BFE8CB", "#0D3D20"], anadida: ["±", "#BFE8CB", "#0D3D20"],
+  seguida: ["✓", VERDE, "#fff"],
   fuera: ["≠", "#E9CF86", "#4A3908"], saltada: ["–", "rgba(255,255,255,0.20)", "#fff"], "": ["", "transparent", "#fff"],
 };
-const LEYENDA = ["seguida", "menos", "fuera", "saltada", ""];
+const LEYENDA = ["seguida", "fuera", "saltada", ""];
+const comoBoton = (e) => (e === "menos" || e === "anadida" ? "fuera" : e);
 const limpio = (t) => t.replace(/\u00ad/g, "");
 
 const Ico = ({ e, t = 20 }) => <span aria-hidden="true" {...conIconos("span", { children: e })} style={{ fontSize: t, lineHeight: 1, flexShrink: 0 }}/>;
@@ -34,29 +36,30 @@ function Celda({ estado, texto, nombre }) {
   return (
     <span role="cell" aria-label={nombre} style={{ display: "flex", alignItems: "center", justifyContent: "center", height: 26, borderRadius: 8, background: fondo, color,
       border: estado === "" ? "1.5px solid rgba(255,255,255,0.22)" : "1.5px solid transparent", boxSizing: "border-box",
-      fontFamily: TIT, fontSize: texto && texto.length > 2 ? 10 : texto ? 11.5 : 15, fontWeight: 900, letterSpacing: texto && texto.length > 2 ? "-0.03em" : 0 }}>{texto || s}</span>
+      fontFamily: TIT, fontSize: texto && texto.length > 2 ? "clamp(8px, 2.65vw, 10px)" : texto ? "clamp(9.5px, 3vw, 11.5px)" : "clamp(12px, 4vw, 15px)", fontWeight: 900, letterSpacing: texto && texto.length > 2 ? "-0.03em" : 0 }}>{texto || s}</span>
   );
 }
 
-const COLUMNAS = "minmax(0,1fr) repeat(7, 25px) 34px";
+// El nombre, con sitio para la palabra más larga de los nueve idiomas: partirla a mitad se lee mal.
+const COLUMNAS = "clamp(80px, 26.5vw, 108px) repeat(7, minmax(0,1fr)) 24px";
 function Fila({ icono, nombre, total, celdas }) {
   return (
     <div role="row" style={{ display: "grid", gridTemplateColumns: COLUMNAS, gap: 3, alignItems: "center", marginTop: 5 }}>
-      <span role="rowheader" style={{ display: "flex", alignItems: "center", gap: 5, minWidth: 0, fontFamily: TXT, fontSize: 11.5, lineHeight: 1.15, color: "#fff", hyphens: "manual", overflowWrap: "break-word" }}>
-        <Ico e={icono} t={15}/><span style={{ minWidth: 0 }}>{nombre}</span></span>
+      <span role="rowheader" style={{ display: "flex", alignItems: "center", gap: 4, minWidth: 0, fontFamily: TXT, fontSize: "clamp(9.6px, 3.05vw, 11.5px)", lineHeight: 1.15, color: "#fff", hyphens: "manual", overflowWrap: "break-word" }}>
+        <Ico e={icono} t={14}/><span style={{ minWidth: 0 }}>{nombre}</span></span>
       {celdas}
       <span style={{ fontFamily: TIT, fontSize: 12, fontWeight: 900, color: ORO, textAlign: "right", whiteSpace: "nowrap" }}>{total}</span>
     </div>
   );
 }
 
-function Cuadricula({ r, l, T }) {
+function Cuadricula({ r, T }) {
   const hay = r.dias, hueco = (f) => <span key={f} role="cell"/>;
   const filaToma = (t, i) => {
     const fila = r.tomas.find((x) => x[0] === t);
     if (!fila) return null;
     return <Fila key={t} icono={IC_TOMA[t]} nombre={T.tomas[i]} total={`${fila[1]}/${fila[2]}`}
-      celdas={hay.map((d) => t in d.tomas ? <Celda key={d.fecha} estado={d.tomas[t]} nombre={T.leyenda[Math.max(0, LEYENDA.indexOf(d.tomas[t] === "anadida" ? "menos" : d.tomas[t]))]}/> : hueco(d.fecha))}/>;
+      celdas={hay.map((d) => t in d.tomas ? <Celda key={d.fecha} estado={comoBoton(d.tomas[t])} nombre={T.leyenda[LEYENDA.indexOf(comoBoton(d.tomas[t]) || "")]}/> : hueco(d.fecha))}/>;
   };
   const habito = (icono, nombre, ok, texto) => {
     if (!hay.some((d) => ok(d) || texto(d))) return null;
@@ -137,7 +140,7 @@ function Cuerpo({ r, l, us, perfil, nivel }) {
       </div>}
     </Caja>
 
-    <Caja><Rotulo>{T.vistazo}</Rotulo><Cuadricula r={r} l={l} T={T}/></Caja>
+    <Caja style={{ padding: "14px 10px 15px 11px" }}><Rotulo>{T.vistazo}</Rotulo><Cuadricula r={r} T={T}/></Caja>
 
     {F.length > 0 && <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 10, marginTop: 12 }}>
       {F.map(([e, cifra, que, detalle], i) => (
